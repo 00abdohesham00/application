@@ -114,3 +114,29 @@ The public 0xAF diagnostic log provides a useful internal consistency check for 
 - Part 2: index range `[0x7CF8, 0x7D94)`; it uses newly defined vertex lists with reported counts `0xC0` and `0x100`, and draws vertex range `[0, 0x38)`.
 
 The three index ranges are contiguous and all end below the shared list's `0xB97C` count. The first two parts' vertex ranges fit within their shared `0x23AF`-vertex streams, and the third part's range fits within both newly defined streams. This supports validating draw offsets/counts as element ranges against their referenced lists. It does not prove that every game uses identical units or base conventions; the evidence is one community-published model log, not a Batman 3 retail sample.
+
+
+## Xbox 360 NXG contrast: do not reuse the DX11 reader or payload byte order
+
+The same decompiled tool repository contains a separate `ExtractNxgMESH` implementation. Its MESH 0xAF path is not a byte-for-byte alias of the DX11 path:
+
+| Observed field | DX11 extractor | NXG extractor |
+|---|---|---|
+| Structural counts and offsets | Big-endian | Big-endian |
+| Float/half vertex components | `BigEndianBitConverter` | Host `BitConverter` / `Half.ToHalf` (little-endian on Windows/.NET) |
+| 16-bit index values | Host `BitConverter.ToUInt16` (little-endian on Windows/.NET) | `BigEndianBitConverter.ToUInt16` |
+| New vertex-list record | No per-list offset word after the list body in the DX11 MESH2E path | Reads a per-list offset word after the body |
+| Vertex-list references | Reference ID plus two 32-bit words | Reference ID plus an unknown word and a per-list offset |
+| Relative-position records | DX11-specific variable record layout | Different NXG-specific variable record layout |
+| Packed color4char channel assignment | R, G, B, A | B, G, R, A |
+
+Both MESH 0xAF dispatch paths reset their shared reference counter to 5 in the inspected tool. That does not make their list records interchangeable: the NXG reader uses each vertex-list reference's byte offset to calculate a per-stream vertex base when the part-level vertex offset is zero. It also interprets nonzero part-level vertex offsets differently from those calculated offsets.
+
+The NXG reader's relative-position parser has a different field sequence and reference-counter increment pattern from the DX11 parser. A target-side parser/writer must therefore have its own bounded cursor and tests; reusing the DX11 relative-position reader would misalign the stream and potentially corrupt all following part records.
+
+Source files inspected:
+- DX11: https://github.com/AlubJ/TTGames-Extraction-Tools/blob/e878076477ac88c6b5efdd8aa4b34a587589e63c/ExtractDx11MESH/ExtractDx11MESH.MESHs/MESH2E.cs
+- NXG: https://github.com/AlubJ/TTGames-Extraction-Tools/blob/e878076477ac88c6b5efdd8aa4b34a587589e63c/ExtractNgxMESH/ExtractNxgMESH.MESHs/MESH2E.cs
+- NXG MESH 0xAF part and relative-position overrides: https://github.com/AlubJ/TTGames-Extraction-Tools/blob/e878076477ac88c6b5efdd8aa4b34a587589e63c/ExtractNgxMESH/ExtractNxgMESH.MESHs/MESHAF.cs
+
+These differences are community extractor behavior, not a verified Batman 3 resource specification. They are a concrete conversion hypothesis to test against paired PS4 and Xbox 360 retail samples. Porting Studio's current `TtGamesDx11MeshAfReader` is source-side DX11 structural inventory only; it must not be used as an NXG target writer.
