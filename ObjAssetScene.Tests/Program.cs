@@ -1649,6 +1649,12 @@ f 1 2 3
         string manifestJson = manifestReader.ReadToEnd();
         Check("TT Games raw-payload exporter archives exact DX11, NXG and relative-position byte ranges",
             rawExportSummary.PayloadCount == 7 &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11VertexEntryName).MarkerOffset == 0 &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11VertexEntryName).ElementCount == 3 &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11VertexEntryName).Stride == 12 &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == nxgVertexEntryName).MarkerOffset == nxgCombinedMarkerOffset &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == nxgVertexEntryName).ElementCount == 3 &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == nxgVertexEntryName).Stride == 12 &&
             dx11EntryBytes.ToArray().AsSpan().SequenceEqual(
                 combinedRawPayloadSource.AsSpan(
                     checked((int)combinedDx11Summary.VertexLists.Single().DataOffset), 36)) &&
