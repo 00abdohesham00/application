@@ -2023,7 +2023,7 @@ f 1 2 3
         partPositionWindowOutOfRangeRejected);
 
     var mixedIndexEvidenceCandidate = new TtGamesMeshAfPartDataCandidate(
-        "LegacyDX11MESHAF", 9, 3, 7, 4, 3,
+        "LegacyDX11MESHAF", 9, 3, 7, 1, 3,
         Array.Empty<System.Numerics.Vector3>(), 0, 3,
         new ushort[] { 1, 2, 0xFFFF },
         "little", "unresolved", "unresolved", "unknown", Array.Empty<string>());
@@ -2041,6 +2041,7 @@ f 1 2 3
 
     var globalIndexEvidenceCandidate = mixedIndexEvidenceCandidate with
     {
+        FirstVertex = 4,
         RawIndices = new ushort[] { 4, 5, 6 },
         IndexCount = 3
     };
