@@ -609,6 +609,24 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
         JsonElement root = document.RootElement;
         JsonElement meshBlock = root.GetProperty("NuRenderMeshBlocks")[0];
         JsonElement hypotheses = meshBlock.GetProperty("IndexInterpretations");
+        JsonElement bigEndian16 = hypotheses.EnumerateArray().First(item =>
+            item.GetProperty("ElementSize").GetInt32() == 2 &&
+            item.GetProperty("ByteOrder").GetString() == "big-endian");
+        JsonElement littleEndian16 = hypotheses.EnumerateArray().First(item =>
+            item.GetProperty("ElementSize").GetInt32() == 2 &&
+            item.GetProperty("ByteOrder").GetString() == "little-endian");
+        JsonElement bigEndianSamples = bigEndian16.GetProperty("SampleValues");
+        JsonElement littleEndianSamples = littleEndian16.GetProperty("SampleValues");
+        if (bigEndianSamples.GetArrayLength() != 3 ||
+            bigEndianSamples[0].GetUInt32() != 0 ||
+            bigEndianSamples[1].GetUInt32() != 1 ||
+            bigEndianSamples[2].GetUInt32() != 2 ||
+            littleEndianSamples.GetArrayLength() != 3 ||
+            littleEndianSamples[0].GetUInt32() != 0 ||
+            littleEndianSamples[1].GetUInt32() != 256 ||
+            littleEndianSamples[2].GetUInt32() != 512)
+            throw new Exception("NuRenderMesh sample previews did not preserve the candidate byte-order distinction.");
+
         if (result.PartCount != 0 || result.IndexValuesAnalyzed != 0 ||
             result.NuRenderMeshHypothesisCount != 4 ||
             root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v4" ||
