@@ -115,15 +115,16 @@ public sealed class TtGamesNuRenderMeshBlockReader
             cursor.Skip(6, $"vertex buffer {i} descriptor trailer");
             int stride = 0;
             foreach (TtGamesNuVertexAttribute attribute in attributes)
+            {
+                if (attribute.SizeBytes == 0)
+                    continue;
+                if (attribute.Offset != stride)
+                    throw new InvalidDataException(
+                        $"Vertex buffer {i} attribute {attribute.Semantic} starts at offset {attribute.Offset}, but the inspected sequential layout expects offset {stride}; its vertex stride cannot be inferred safely.");
                 stride = checked(stride + attribute.SizeBytes);
+            }
             if (vertexCount > 0 && stride <= 0)
                 throw new InvalidDataException($"Vertex buffer {i} has vertices but no non-empty attributes.");
-            foreach (TtGamesNuVertexAttribute attribute in attributes)
-            {
-                if (attribute.SizeBytes > 0 && attribute.Offset + attribute.SizeBytes > stride)
-                    throw new InvalidDataException(
-                        $"Vertex buffer {i} attribute {attribute.Semantic} exceeds the sequential stride {stride}.");
-            }
 
             long payloadLength = checked((long)vertexCount * stride);
             long payloadOffset = cursor.Position;
@@ -176,7 +177,9 @@ public sealed class TtGamesNuRenderMeshBlockReader
         {
             "Layout is inferred from the MIT TTGames Explorer Rebirth NuRenderMesh reader; it has not been validated against a retail LEGO Batman 3 sample.",
             "Vertex and index payload bytes are preserved by offset/length only. Their byte order and index decoding remain unresolved.",
-            "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established."
+            "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established.",
+            "The preceding word is treated as the outer MESH block byte extent by this experimental reader; that boundary convention is not confirmed against a retail sample.",
+            "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed."
         };
         if (trailingBytes > 0)
             warnings.Add($"The parsed NuRenderMesh fields leave {trailingBytes:N0} trailing byte(s) inside the declared outer MESH block.");
