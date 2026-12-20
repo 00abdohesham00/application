@@ -3,7 +3,40 @@ using System.Buffers.Binary;
 namespace PortingStudio.Services;
 
 public sealed record TtGamesMeshAfVertexAttribute(
-    byte Semantic, byte Type, byte Offset, int SizeBytes);
+    byte Semantic, byte Type, byte Offset, int SizeBytes)
+{
+    public string SemanticName => Semantic switch
+    {
+        0 => "position",
+        1 => "normal",
+        2 => "colorSet0",
+        3 => "tangent",
+        4 => "colorSet1",
+        5 => "uvSet01",
+        6 => "unknown6",
+        7 => "uvSet2",
+        8 => "unknown8",
+        9 => "blendIndices0",
+        10 => "blendWeight0",
+        11 => "unknown11",
+        12 => "lightDirSet",
+        13 => "lightColSet",
+        _ => $"unknown_{Semantic}"
+    };
+
+    public string TypeName => Type switch
+    {
+        2 => "vec2float",
+        3 => "vec3float",
+        4 => "vec4float",
+        5 => "vec2half",
+        6 => "vec4half",
+        7 => "vec4char",
+        8 => "vec4mini",
+        9 => "color4char",
+        _ => $"unknown_{Type}"
+    };
+}
 
 public sealed record TtGamesDx11MeshAfVertexList(
     int Id, uint VertexCount, int Stride,
