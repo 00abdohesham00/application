@@ -193,6 +193,80 @@ public partial class MainWindow
             report.IsSafeToExtractAsListed ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
+    private async void ExportZipAssetCandidates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select an authorized ZIP archive for candidate export",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Choose the parent folder for a new ZIP candidate export directory",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true) return;
+        string destination = Path.Combine(folderDialog.FolderName,
+            Path.GetFileNameWithoutExtension(archiveDialog.FileName) + ".asset-candidates");
+        if (Directory.Exists(destination) || File.Exists(destination))
+        {
+            MessageBox.Show(this, $"The export directory already exists and will not be overwritten:\n{destination}",
+                "ZIP candidate export", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Exporting ZIP asset candidates...";
+            FooterText.Text = "Revalidating archive safety, copying bounded candidate bytes, hashing outputs, and staging a manifest.";
+            ZipArchiveCandidateExportManifest manifest = await Task.Run(
+                () => new ZipArchiveCandidateExportService().ExportCandidates(archiveDialog.FileName, destination, token), token);
+            token.ThrowIfCancellationRequested();
+            string summary =
+                "ZIP CANDIDATE EXPORT COMPLETE\n\n" +
+                $"Source: {archiveDialog.FileName}\n" +
+                $"Output: {destination}\n" +
+                $"Files copied: {manifest.ExportedFileCount:N0}\n" +
+                $"Bytes copied: {manifest.ExportedBytes:N0}\n" +
+                $"Source SHA-256: {manifest.SourceArchiveSha256}\n\n" +
+                "Each exported file has a SHA-256 entry in candidate-export-manifest.json. " +
+                "The files were copied from ZIP entries after path and size checks. Their extensions are only candidate classifications; file signatures, formats, and asset semantics were not verified. " +
+                "No native Xbox 360 conversion was performed.";
+            InspectionText.Text = summary;
+            StatusText.Text = "ZIP candidate export complete; payload formats remain unverified";
+            FooterText.Text = $"Published {manifest.ExportedFileCount:N0} files to {destination}; source archive unchanged.";
+            MessageBox.Show(this, summary, "ZIP candidate export", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "ZIP candidate export cancelled";
+            FooterText.Text = "Staged files were discarded; the source archive was not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP candidate export failed";
+            FooterText.Text = "No incomplete export directory was published.";
+            MessageBox.Show(this, ex.Message, "ZIP candidate export failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
     private void CancelZipInventory_Click(object sender, RoutedEventArgs e)
     {
         _zipInventoryCancellation?.Cancel();
