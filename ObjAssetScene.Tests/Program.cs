@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -1725,6 +1726,109 @@ f 1 2 3
         catch (OperationCanceledException) { rawExportCancelled = true; }
         Check("TT Games raw-payload exporter honors pre-cancellation without publishing output",
             rawExportCancelled && !File.Exists(cancelledRawExportPath));
+    }
+
+
+    byte[] dx11PositionPayload = new byte[24];
+    BinaryPrimitives.WriteInt32LittleEndian(dx11PositionPayload.AsSpan(0, 4), BitConverter.SingleToInt32Bits(1.25f));
+    BinaryPrimitives.WriteInt32LittleEndian(dx11PositionPayload.AsSpan(4, 4), BitConverter.SingleToInt32Bits(-2.5f));
+    BinaryPrimitives.WriteInt32LittleEndian(dx11PositionPayload.AsSpan(8, 4), BitConverter.SingleToInt32Bits(3.75f));
+    BinaryPrimitives.WriteInt32LittleEndian(dx11PositionPayload.AsSpan(12, 4), BitConverter.SingleToInt32Bits(4.5f));
+    BinaryPrimitives.WriteInt32LittleEndian(dx11PositionPayload.AsSpan(16, 4), BitConverter.SingleToInt32Bits(5.25f));
+    BinaryPrimitives.WriteInt32LittleEndian(dx11PositionPayload.AsSpan(20, 4), BitConverter.SingleToInt32Bits(-6.0f));
+    var dx11PositionList = new TtGamesDx11MeshAfVertexList(
+        9, 2, 12, 0, 24, [new TtGamesMeshAfVertexAttribute(0, 3, 0, 12)]);
+    TtGamesMeshAfPositionList decodedDx11Positions =
+        TtGamesMeshAfPositionDecoder.DecodeDx11(dx11PositionPayload, dx11PositionList);
+    Check("DX11 position-only decoder reads little-endian vec3float without altering source coordinates",
+        decodedDx11Positions.Parser == "LegacyDX11MESHAF" &&
+        decodedDx11Positions.ByteOrder == "little" &&
+        decodedDx11Positions.Positions.Count == 2 &&
+        decodedDx11Positions.Positions[0].X == 1.25f &&
+        decodedDx11Positions.Positions[0].Y == -2.5f &&
+        decodedDx11Positions.Positions[0].Z == 3.75f &&
+        decodedDx11Positions.Positions[1].X == 4.5f &&
+        decodedDx11Positions.Positions[1].Y == 5.25f &&
+        decodedDx11Positions.Positions[1].Z == -6.0f);
+
+    byte[] nxgPositionPayload = new byte[24];
+    BinaryPrimitives.WriteInt32BigEndian(nxgPositionPayload.AsSpan(0, 4), BitConverter.SingleToInt32Bits(-10.5f));
+    BinaryPrimitives.WriteInt32BigEndian(nxgPositionPayload.AsSpan(4, 4), BitConverter.SingleToInt32Bits(11.25f));
+    BinaryPrimitives.WriteInt32BigEndian(nxgPositionPayload.AsSpan(8, 4), BitConverter.SingleToInt32Bits(12.0f));
+    BinaryPrimitives.WriteInt32BigEndian(nxgPositionPayload.AsSpan(12, 4), BitConverter.SingleToInt32Bits(13.5f));
+    BinaryPrimitives.WriteInt32BigEndian(nxgPositionPayload.AsSpan(16, 4), BitConverter.SingleToInt32Bits(-14.25f));
+    BinaryPrimitives.WriteInt32BigEndian(nxgPositionPayload.AsSpan(20, 4), BitConverter.SingleToInt32Bits(15.75f));
+    var nxgPositionList = new TtGamesNxgMeshAfVertexList(
+        12, 2, 12, 0, 24, [new TtGamesMeshAfVertexAttribute(0, 3, 0, 12)]);
+    TtGamesMeshAfPositionList decodedNxgPositions =
+        TtGamesMeshAfPositionDecoder.DecodeNxg(nxgPositionPayload, nxgPositionList);
+    Check("NXG position-only decoder reads big-endian vec3float without altering source coordinates",
+        decodedNxgPositions.Parser == "NXGMESHAF" &&
+        decodedNxgPositions.ByteOrder == "big" &&
+        decodedNxgPositions.Positions.Count == 2 &&
+        decodedNxgPositions.Positions[0].X == -10.5f &&
+        decodedNxgPositions.Positions[0].Y == 11.25f &&
+        decodedNxgPositions.Positions[0].Z == 12.0f &&
+        decodedNxgPositions.Positions[1].X == 13.5f &&
+        decodedNxgPositions.Positions[1].Y == -14.25f &&
+        decodedNxgPositions.Positions[1].Z == 15.75f);
+
+    byte[] paddedPositionPayload = new byte[36];
+    BinaryPrimitives.WriteInt32LittleEndian(paddedPositionPayload.AsSpan(8, 4), BitConverter.SingleToInt32Bits(2.0f));
+    BinaryPrimitives.WriteInt32LittleEndian(paddedPositionPayload.AsSpan(12, 4), BitConverter.SingleToInt32Bits(4.0f));
+    BinaryPrimitives.WriteInt32LittleEndian(paddedPositionPayload.AsSpan(16, 4), BitConverter.SingleToInt32Bits(6.0f));
+    BinaryPrimitives.WriteInt32LittleEndian(paddedPositionPayload.AsSpan(24, 4), BitConverter.SingleToInt32Bits(8.0f));
+    BinaryPrimitives.WriteInt32LittleEndian(paddedPositionPayload.AsSpan(28, 4), BitConverter.SingleToInt32Bits(10.0f));
+    BinaryPrimitives.WriteInt32LittleEndian(paddedPositionPayload.AsSpan(32, 4), BitConverter.SingleToInt32Bits(12.0f));
+    var paddedPositionList = new TtGamesDx11MeshAfVertexList(
+        13, 2, 16, 4, 32, [new TtGamesMeshAfVertexAttribute(0, 3, 4, 12)]);
+    TtGamesMeshAfPositionList decodedPaddedPositions =
+        TtGamesMeshAfPositionDecoder.DecodeDx11(paddedPositionPayload, paddedPositionList);
+    Check("MESH 0xAF position-only decoder honors nonzero source and attribute offsets",
+        decodedPaddedPositions.Positions[0].X == 2.0f &&
+        decodedPaddedPositions.Positions[0].Y == 4.0f &&
+        decodedPaddedPositions.Positions[0].Z == 6.0f &&
+        decodedPaddedPositions.Positions[1].X == 8.0f &&
+        decodedPaddedPositions.Positions[1].Y == 10.0f &&
+        decodedPaddedPositions.Positions[1].Z == 12.0f);
+
+    bool unsupportedPositionTypeRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfPositionDecoder.DecodeDx11(
+            dx11PositionPayload,
+            dx11PositionList with
+            {
+                Attributes = [new TtGamesMeshAfVertexAttribute(0, 5, 0, 4)]
+            });
+    }
+    catch (NotSupportedException) { unsupportedPositionTypeRejected = true; }
+    Check("MESH 0xAF position-only decoder refuses unverified half-float position conversion",
+        unsupportedPositionTypeRejected);
+
+    bool shortPositionPayloadRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfPositionDecoder.DecodeDx11(
+            dx11PositionPayload,
+            dx11PositionList with { DataLength = 20 });
+    }
+    catch (InvalidDataException) { shortPositionPayloadRejected = true; }
+    Check("MESH 0xAF position-only decoder rejects inconsistent vertex payload lengths",
+        shortPositionPayloadRejected);
+
+    using (var positionDecodeCancellation = new CancellationTokenSource())
+    {
+        positionDecodeCancellation.Cancel();
+        bool positionDecodeCancelled = false;
+        try
+        {
+            _ = TtGamesMeshAfPositionDecoder.DecodeDx11(
+                dx11PositionPayload, dx11PositionList, positionDecodeCancellation.Token);
+        }
+        catch (OperationCanceledException) { positionDecodeCancelled = true; }
+        Check("MESH 0xAF position-only decoder honors pre-cancellation",
+            positionDecodeCancelled);
     }
     
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
