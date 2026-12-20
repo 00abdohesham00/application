@@ -66,6 +66,46 @@ try
     catch (InvalidDataException) { unlistedCandidateRejected = true; }
     File.Delete(unlistedPath);
     Check("Rejects unlisted files added to a candidate export directory", unlistedCandidateRejected);
+
+    string exportManifestPath = Path.Combine(candidateExportPath, "candidate-export-manifest.json");
+    string originalExportManifest = File.ReadAllText(exportManifestPath);
+    File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\\"schema\\":", "\\"schema\\":\\"tampered\\",\\"schema\\":", StringComparison.Ordinal));
+    bool duplicateExportJsonRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
+    catch (InvalidDataException) { duplicateExportJsonRejected = true; }
+    File.WriteAllText(exportManifestPath, originalExportManifest);
+    Check("Rejects duplicate JSON properties in candidate export manifests", duplicateExportJsonRejected);
+
+    File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\\"outputPath\\": \\"models/hero.glb\\"", "\\"outputPath\\": \\"../escape.glb\\"", StringComparison.Ordinal));
+    bool traversalManifestRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
+    catch (InvalidDataException) { traversalManifestRejected = true; }
+    File.WriteAllText(exportManifestPath, originalExportManifest);
+    Check("Rejects candidate export manifest paths that traverse outside the export directory", traversalManifestRejected);
+
+    string missingCandidatePath = Path.Combine(candidateExportPath, "models", "hero.glb");
+    byte[] missingCandidateBytes = File.ReadAllBytes(missingCandidatePath);
+    File.Delete(missingCandidatePath);
+    bool missingCandidateRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
+    catch (FileNotFoundException) { missingCandidateRejected = true; }
+    File.WriteAllBytes(missingCandidatePath, missingCandidateBytes);
+    Check("Rejects candidate export directories with missing manifest-listed files", missingCandidateRejected);
+
+    string changedSourcePath = Path.Combine(root, "changed-source.zip");
+    File.Copy(safePath, changedSourcePath);
+    using (var stream = new FileStream(changedSourcePath, FileMode.Append, FileAccess.Write)) stream.WriteByte(0x42);
+    bool changedSourceRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, changedSourcePath); }
+    catch (InvalidDataException) { changedSourceRejected = true; }
+    Check("Rejects candidate exports when the selected source archive fingerprint changes", changedSourceRejected);
+
+    using var cancelledExportVerification = new CancellationTokenSource();
+    cancelledExportVerification.Cancel();
+    bool exportVerificationCancellationObserved = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath, cancelledExportVerification.Token); }
+    catch (OperationCanceledException) { exportVerificationCancellationObserved = true; }
+    Check("Honors pre-cancellation during candidate export verification", exportVerificationCancellationObserved);
     bool existingExportRejected = false;
     try { _ = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath); }
     catch (IOException) { existingExportRejected = true; }
