@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using PortingStudio.Services;
 
 string root = Path.Combine(Path.GetTempPath(), "PortingStudioZipInventory_" + Guid.NewGuid().ToString("N"));
@@ -36,12 +37,17 @@ try
     var verifiedInventory = inventoryFiles.VerifyAgainstArchive(inventoryReportPath, safePath);
     Check("Revalidates a saved ZIP inventory against the unchanged source archive", verifiedInventory.EntryCount == safe.EntryCount);
     string candidateExportPath = Path.Combine(root, "candidate-export");
+    string sourceHashBeforeExport = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(safePath)));
     var exportManifest = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath);
+    string exportedGlbPath = Path.Combine(candidateExportPath, "models", "hero.glb");
+    string exportedGlbHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exportedGlbPath)));
     Check("Exports inventoried candidate bytes into a new staged directory with per-file SHA-256 evidence",
         exportManifest.ExportedFileCount == safe.AssetCandidates.Count &&
         File.ReadAllText(Path.Combine(candidateExportPath, "textures", "albedo.dds")) == "fixture" &&
-        exportManifest.Files.Any(item => item.ArchivePath == "models/hero.glb" && item.Sha256.Length == 64) &&
-        File.Exists(Path.Combine(candidateExportPath, "candidate-export-manifest.json")));
+        exportManifest.Files.Any(item => item.ArchivePath == "models/hero.glb" && item.Sha256 == exportedGlbHash) &&
+        File.Exists(Path.Combine(candidateExportPath, "candidate-export-manifest.json")) &&
+        exportManifest.SourceArchiveSha256 == sourceHashBeforeExport &&
+        Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(safePath))) == sourceHashBeforeExport);
     bool existingExportRejected = false;
     try { _ = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath); }
     catch (IOException) { existingExportRejected = true; }
