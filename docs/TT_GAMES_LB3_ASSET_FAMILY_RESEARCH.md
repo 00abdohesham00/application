@@ -19,7 +19,7 @@ The profiles therefore describe asset families separately:
 
 | Asset kind | PS4 source profile | Xbox 360 target profile | Confidence |
 |---|---|---|---|
-| Models | DX11 GHG/GSC, byte order unknown | NXG GHG/GSC, big-endian hypothesis | Hypothesis; no retail sample verified |
+| Models | DX11 GHG/GSC, per-field byte order unknown | NXG GHG/GSC, per-field byte order still requires retail verification | Hypothesis; no retail sample verified |
 | Animations | NXG animation; byte order unknown | NXG animation; byte order unknown | Hypothesis; keep byte order unknown |
 | Texture sheets | NuTextureSheet v4 / DDS atlas | NuTextureSheet v4 / DDS atlas | Hypothesis; platform payload equivalence unverified |
 
@@ -87,7 +87,7 @@ See [TT_GAMES_DX11_MESH_AF_RESEARCH.md](TT_GAMES_DX11_MESH_AF_RESEARCH.md) for t
 
 ## Byte-order evidence correction (2026-12-20)
 
-The first profile draft assigned little-endian to PS4 DX11 model data based on an over-interpretation of the forum discussion. That claim has been withdrawn. The public decompiled DX11 extractor routes structural values, vertex floats/halves and 16-bit indices through `BigEndianBitConverter`; the forum statement only says the DX11 vertex/index byte order changed relative to NXG and does not specify which direction. The PS4 DX11 model family therefore records byte order as `unknown` until a retail PS4 sample is examined. This avoids a false conversion recommendation in readiness reports.
+The first profile draft assigned little-endian to PS4 DX11 model data based on an over-interpretation of the forum discussion. That claim has been withdrawn. Direct inspection of the decompiled DX11 part-oriented 0xAF path shows big-endian structural fields and vertex float/half scalars, but 16-bit index values are read with host `BitConverter.ToUInt16` (little-endian on Windows/.NET). The separate NXG path reads vertex float/half scalars with host-little-endian methods and 16-bit indices with `BigEndianBitConverter`. Both tools use big-endian structural fields. These are community extractor behaviors, not a retail file specification. The PS4 DX11 and Xbox 360 NXG profiles therefore keep their byte-order confidence at the per-field hypothesis level until paired retail samples are examined.
 
 
 ## Bounded GHG metadata parsing
@@ -95,7 +95,7 @@ The first profile draft assigned little-endian to PS4 DX11 model data based on a
 The GHG/GSC inspector now goes beyond signature inventory for two small metadata blocks described by the NXG-era community notes: INFO (version plus two length-prefixed UTF-8 strings, author/date) and NTBL (version plus a length-prefixed UTF-8 name table). The parser enforces a 4 MiB per-string limit, strict UTF-8 decoding and remaining-buffer checks. NTBL text is preserved verbatim; the delimiter/encoding of individual names is not specified by the reference notes, so the inspector does not split it into guessed entries. Candidate markers that do not satisfy these layouts are reported as warnings and are not treated as valid blocks. This is metadata-only parsing based on the community NXG format notes; it does not validate the outer RESH size, block ordering, MESH offsets or payload boundaries, and it is not retail Batman 3 sample verification.
 
 
-The byte-order uncertainty is now supported by two distinct community codebases: the older decompiled ExtractDx11MESH reader uses BigEndianBitConverter for vertex/index reads, while the newer MIT TTGames Explorer Rebirth NuRenderMesh path uses little-endian BinaryReader methods for vertex scalars and explicitly leaves index decoding unfinished. The forum only reports that DX11 changed byte order relative to NXG. The profile therefore stays unknown; see [DX11 MESH 0xAF research](TT_GAMES_DX11_MESH_AF_RESEARCH.md).
+The byte-order evidence must be separated by layout: the older DX11 part-oriented 0xAF reader uses big-endian vertex scalar reads and little-endian index reads; the NXG counterpart uses little-endian vertex scalar reads and big-endian index reads; the newer MIT TTGames Explorer Rebirth NuRenderMesh path uses little-endian BinaryReader methods for vertex scalars and explicitly leaves index decoding unfinished. The forum only reports that DX11 changed byte order relative to NXG. This supports per-field platform differences but does not establish a retail Batman 3 profile. See [DX11 MESH 0xAF research](TT_GAMES_DX11_MESH_AF_RESEARCH.md) and [legacy DX11/NXG part-layout research](TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md).
 
 
 The format reference defines STR32 as a big-endian 32-bit byte length followed by that many string bytes, but does not define how the NTBL string separates individual names or specify a character encoding. The inspector therefore preserves the NTBL string as one value and does not infer NUL-separated entries. Strict UTF-8 decoding remains a conservative display constraint for the current metadata reader; non-UTF-8 retail samples will be surfaced as warnings rather than silently replaced.
