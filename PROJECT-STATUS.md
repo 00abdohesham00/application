@@ -20,7 +20,7 @@
 - Added synthetic tests for shared vertex/index references, per-stream offset derivation and alignment rejection, the NXG relative-position layout, cancellation, and explicit opt-in inventory integration.
 - The inspector's NXG checkbox is separate from the DX11 and NuRenderMesh checkboxes. All three are disabled by default for MESH 0xAF. The NXG reader is not a writer and does not decode payload values or construct AssetScene geometry.
 - No retail Xbox 360 Batman 3 sample has validated the target layout, byte order, per-stream offset conventions or relative-position records. The parsed end offset is not proof of the complete enclosing MESH block boundary.
-- **Verification:** no successful Windows CI run has been observed for the current reader/UI/test changes; build and test verification remain outstanding.
+- **Verification:** the workflow contains build/run steps for both `ObjAssetScene.Tests` and `PortingStudio.CoreAssetModel.Tests`, but the latest push-triggered run (`50567269868`, commit `8885a187`) was cancelled before any job was created. No successful Windows build or test result is available for this checkpoint; verification remains outstanding.
 
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
