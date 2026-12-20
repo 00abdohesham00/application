@@ -78,6 +78,7 @@ public sealed class PreparedPackageGeometryPipelineService
         string skeletalManifest = Path.Combine(root, PreparedPackageSkeletalAssetService.PackageManifestFileName);
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
             File.Exists(meshOutput) || Directory.Exists(assetSceneOutput) || File.Exists(assetSceneOutput) ||
+            Directory.Exists(assetSceneXenosTextureOutput) || File.Exists(assetSceneXenosTextureOutput) ||
             Directory.Exists(assetSceneXenosBlockTextureOutput) || File.Exists(assetSceneXenosBlockTextureOutput) ||
             Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
             Directory.Exists(textureOutput) || File.Exists(textureOutput) ||
