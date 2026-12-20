@@ -15,7 +15,9 @@ The implementation follows a deliberately narrow subset of the public MIT-licens
 - [NuVertexBuffer.cs](https://github.com/AcK77/TTGames-Explorer-Rebirth/blob/main/src/TTGamesExplorerRebirthLib/Formats/NuCore/NuVertexBuffer.cs) reads `Float3` components using `BinaryReader.ReadSingle()`, which reads little-endian IEEE-754 single-precision values on .NET.
 - [NuVertex.cs](https://github.com/AcK77/TTGames-Explorer-Rebirth/blob/main/src/TTGamesExplorerRebirthLib/Formats/NuCore/NuVertex.cs) emits the Position/Float3 value as an OBJ `v` record.
 
-This is community-tool behavior, not a normative TT Games specification. The source itself contains unfinished areas in NuRenderMesh/index handling. The point-cloud implementation therefore does not interpret index payloads or draw metadata.
+This is community-tool behavior, not a normative TT Games specification. The reference `NuVertexBuffer` reader consumes attributes sequentially and uses `BinaryReader.ReadSingle()` for Float3 values; the local structural reader only permits packed attribute offsets that agree with that sequential layout before using the descriptor's Position offset.
+
+The reference `NuIndexBuffer` implementation contains an explicit TODO noting index issues in some cases, and its own `NuRenderMesh` reader marks draw/index metadata as wrong in some cases. Therefore the point-cloud implementation deliberately does not interpret index payloads, primitive type, draw ranges, or vertex-buffer base offsets. Those fields remain raw/diagnostic data until retail samples establish their semantics.
 
 ## Safety and rejection rules
 
