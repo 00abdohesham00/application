@@ -83,6 +83,46 @@ byte[] MakeDx11ReaderFixture(out int reservedFieldOffset, out long vertexPayload
     return stream.ToArray();
 }
 
+
+byte[] MakeNxgReaderFixture(out int reservedFieldOffset, out long vertexPayloadOffset, out long indexPayloadOffset)
+{
+    using var stream = new MemoryStream();
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAF);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    WriteU32BigEndian(stream, 1);
+    stream.WriteByte(0);
+    stream.WriteByte(3);
+    stream.WriteByte(0);
+    vertexPayloadOffset = stream.Position;
+    stream.Write(new byte[24]);
+    WriteU32BigEndian(stream, 12);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    WriteU32BigEndian(stream, 0);
+    indexPayloadOffset = stream.Position;
+    stream.Write(new byte[] { 0, 0, 0, 1 });
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    WriteU32BigEndian(stream, 0);
+    reservedFieldOffset = checked((int)stream.Position);
+    WriteU16BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    stream.Write(new byte[36]);
+    return stream.ToArray();
+}
+
 byte[] MakeSource(bool bigEndian, out TtGamesDx11MeshAfSummary dxSummary,
     out TtGamesNxgMeshAfSummary nxgSummary)
 {
@@ -172,6 +212,46 @@ Check("DX11 MESH 0xAF reader rejects a nonzero reserved part field", () =>
     BinaryPrimitives.WriteUInt16BigEndian(invalid.AsSpan(dxReservedOffset, 2), 1);
     Expect<InvalidDataException>(() => new TtGamesDx11MeshAfReader().Read(invalid, 0));
 });
+
+
+byte[] nxgReaderFixture = MakeNxgReaderFixture(
+    out int nxgReservedOffset, out long nxgVertexPayloadOffset, out long nxgIndexPayloadOffset);
+
+Check("NXG MESH 0xAF structural reader parses bounded layout and per-stream byte offset", () =>
+{
+    var summary = new TtGamesNxgMeshAfReader().Read(nxgReaderFixture, 0);
+    TtGamesNxgMeshAfVertexListReference reference = summary.Parts[0].VertexLists[0];
+    if (summary.Version != 0xAF || summary.PartCount != 1 ||
+        summary.VertexLists.Count != 1 || summary.IndexLists.Count != 1 ||
+        summary.VertexLists[0].Id != 5 || summary.VertexLists[0].VertexCount != 2 ||
+        summary.VertexLists[0].Stride != 12 ||
+        summary.VertexLists[0].DataOffset != nxgVertexPayloadOffset ||
+        summary.IndexLists[0].Id != 6 || summary.IndexLists[0].IndexCount != 2 ||
+        summary.IndexLists[0].DataOffset != nxgIndexPayloadOffset ||
+        reference.Id != 5 || reference.RawByteOffset != 12 ||
+        reference.EffectiveVertexOffset != 1 ||
+        summary.Parts[0].VertexCount != 1 ||
+        summary.ParsedEndOffset != nxgReaderFixture.Length)
+        throw new Exception("NXG MESH 0xAF parsed summary did not preserve the per-stream byte offset.");
+});
+
+Check("NXG MESH 0xAF reader rejects a truncated trailing record", () =>
+{
+    byte[] truncated = nxgReaderFixture[..^1];
+    Expect<InvalidDataException>(() => new TtGamesNxgMeshAfReader().Read(truncated, 0));
+});
+
+Check("NXG MESH 0xAF reader rejects a nonzero reserved part field", () =>
+{
+    byte[] invalid = (byte[])nxgReaderFixture.Clone();
+    BinaryPrimitives.WriteUInt16BigEndian(invalid.AsSpan(nxgReservedOffset, 2), 1);
+    Expect<InvalidDataException>(() => new TtGamesNxgMeshAfReader().Read(invalid, 0));
+});
+
+Check("NXG MESH 0xAF reader honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        new TtGamesNxgMeshAfReader().Read(nxgReaderFixture, 0,
+            cancellationToken: new CancellationToken(true))));
 
 Check("DX11 MESH 0xAF reader honors pre-cancellation", () =>
     Expect<OperationCanceledException>(() =>
