@@ -5,7 +5,8 @@ using System.Text.Json;
 namespace PortingStudio.Services;
 
 public sealed record TtGamesRawPayloadExportEntry(
-    string Parser, string Kind, string Id, long SourceOffset, long Length,
+    string Parser, string Kind, string Id, long MarkerOffset,
+    long SourceOffset, long Length, uint? ElementCount, int? Stride,
     string ArchiveEntry, string Sha256);
 
 public sealed record TtGamesRawPayloadExportSummary(
@@ -139,7 +140,8 @@ public static class TtGamesMeshAfRawPayloadExporter
                         }
 
                         exported.Add(new TtGamesRawPayloadExportEntry(
-                            range.Parser, range.Kind, range.Id, range.Offset, range.Length,
+                            range.Parser, range.Kind, range.Id, range.MarkerOffset,
+                            range.Offset, range.Length, range.ElementCount, range.Stride,
                             range.ArchiveEntry, Convert.ToHexString(payloadHash.GetHashAndReset())));
                     }
 
@@ -189,11 +191,15 @@ public static class TtGamesMeshAfRawPayloadExporter
         {
             string marker = block.MarkerOffset.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
             foreach (TtGamesNuVertexBufferSummary buffer in block.VertexBuffers)
-                Add("NuRenderMesh", "vertex-buffer", buffer.Index.ToString(), buffer.DataOffset,
-                    buffer.DataLength, $"nu-render-mesh-{marker}-vertex-buffer-{buffer.Index:D4}.bin");
+                Add("NuRenderMesh", "vertex-buffer", buffer.Index.ToString(), block.MarkerOffset,
+                    buffer.DataOffset, buffer.DataLength,
+                    $"nu-render-mesh-{marker}-vertex-buffer-{buffer.Index:D4}.bin",
+                    buffer.VertexCount, buffer.Stride);
             foreach (TtGamesNuIndexBufferSummary buffer in block.IndexBuffers)
-                Add("NuRenderMesh", "index-buffer", buffer.Index.ToString(), buffer.DataOffset,
-                    buffer.DataLength, $"nu-render-mesh-{marker}-index-buffer-{buffer.Index:D4}.bin");
+                Add("NuRenderMesh", "index-buffer", buffer.Index.ToString(), block.MarkerOffset,
+                    buffer.DataOffset, buffer.DataLength,
+                    $"nu-render-mesh-{marker}-index-buffer-{buffer.Index:D4}.bin",
+                    buffer.IndexCount);
         }
 
         foreach (TtGamesLegacyDx11MeshAfObservation observation in inventory.LegacyDx11MeshAfBlocks)
@@ -202,16 +208,21 @@ public static class TtGamesMeshAfRawPayloadExporter
                 continue;
             string marker = summary.MarkerOffset.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
             foreach (TtGamesDx11MeshAfVertexList buffer in summary.VertexLists)
-                Add("LegacyDX11MESHAF", "vertex-list", buffer.Id.ToString(), buffer.DataOffset,
-                    buffer.DataLength, $"dx11-mesh-af-{marker}-vertex-list-{buffer.Id:D5}.bin");
+                Add("LegacyDX11MESHAF", "vertex-list", buffer.Id.ToString(), summary.MarkerOffset,
+                    buffer.DataOffset, buffer.DataLength,
+                    $"dx11-mesh-af-{marker}-vertex-list-{buffer.Id:D5}.bin",
+                    buffer.VertexCount, buffer.Stride);
             foreach (TtGamesDx11MeshAfIndexList buffer in summary.IndexLists)
-                Add("LegacyDX11MESHAF", "index-list", buffer.Id.ToString(), buffer.DataOffset,
-                    buffer.DataLength, $"dx11-mesh-af-{marker}-index-list-{buffer.Id:D5}.bin");
+                Add("LegacyDX11MESHAF", "index-list", buffer.Id.ToString(), summary.MarkerOffset,
+                    buffer.DataOffset, buffer.DataLength,
+                    $"dx11-mesh-af-{marker}-index-list-{buffer.Id:D5}.bin",
+                    buffer.IndexCount);
             foreach (TtGamesDx11MeshAfPart part in summary.Parts)
                 if (part.RelativePositionLength > 0)
                     Add("LegacyDX11MESHAF", "relative-position-region", part.Index.ToString(),
-                        part.RelativePositionOffset, part.RelativePositionLength,
-                        $"dx11-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin");
+                        summary.MarkerOffset, part.RelativePositionOffset, part.RelativePositionLength,
+                        $"dx11-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin",
+                        part.RelativePositionListCount);
         }
 
         foreach (TtGamesNxgMeshAfObservation observation in inventory.NxgMeshAfBlocks)
@@ -220,32 +231,42 @@ public static class TtGamesMeshAfRawPayloadExporter
                 continue;
             string marker = summary.MarkerOffset.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
             foreach (TtGamesNxgMeshAfVertexList buffer in summary.VertexLists)
-                Add("NXGMESHAF", "vertex-list", buffer.Id.ToString(), buffer.DataOffset,
-                    buffer.DataLength, $"nxg-mesh-af-{marker}-vertex-list-{buffer.Id:D5}.bin");
+                Add("NXGMESHAF", "vertex-list", buffer.Id.ToString(), summary.MarkerOffset,
+                    buffer.DataOffset, buffer.DataLength,
+                    $"nxg-mesh-af-{marker}-vertex-list-{buffer.Id:D5}.bin",
+                    buffer.VertexCount, buffer.Stride);
             foreach (TtGamesNxgMeshAfIndexList buffer in summary.IndexLists)
-                Add("NXGMESHAF", "index-list", buffer.Id.ToString(), buffer.DataOffset,
-                    buffer.DataLength, $"nxg-mesh-af-{marker}-index-list-{buffer.Id:D5}.bin");
+                Add("NXGMESHAF", "index-list", buffer.Id.ToString(), summary.MarkerOffset,
+                    buffer.DataOffset, buffer.DataLength,
+                    $"nxg-mesh-af-{marker}-index-list-{buffer.Id:D5}.bin",
+                    buffer.IndexCount);
             foreach (TtGamesNxgMeshAfPart part in summary.Parts)
                 if (part.RelativePositionLength > 0)
                     Add("NXGMESHAF", "relative-position-region", part.Index.ToString(),
-                        part.RelativePositionOffset, part.RelativePositionLength,
-                        $"nxg-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin");
+                        summary.MarkerOffset, part.RelativePositionOffset, part.RelativePositionLength,
+                        $"nxg-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin",
+                        part.RelativePositionListCount);
         }
 
         return ranges;
 
-        void Add(string parser, string kind, string id, long offset, long length, string archiveEntry)
+        void Add(
+            string parser, string kind, string id, long markerOffset,
+            long offset, long length, string archiveEntry,
+            uint? elementCount = null, int? stride = null)
         {
             if (length <= 0)
                 return;
             if (!names.Add(archiveEntry))
                 throw new InvalidDataException($"Duplicate raw-payload archive entry '{archiveEntry}'.");
-            ranges.Add(new PayloadRange(parser, kind, id, offset, length, archiveEntry));
+            ranges.Add(new PayloadRange(
+                parser, kind, id, markerOffset, offset, length, elementCount, stride, archiveEntry));
         }
     }
 
     private sealed record PayloadRange(
-        string Parser, string Kind, string Id, long Offset, long Length, string ArchiveEntry);
+        string Parser, string Kind, string Id, long MarkerOffset,
+        long Offset, long Length, uint? ElementCount, int? Stride, string ArchiveEntry);
 
     private sealed record RawPayloadManifest(
         string Schema, string SourceFile, long SourceBytes, string SourceSha256,
