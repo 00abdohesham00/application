@@ -395,7 +395,6 @@ public sealed class TtGamesNxgMeshAfReader
                 if (positionByteLength > MaximumPayloadBytes)
                     throw new InvalidDataException(
                         $"NXG part {partIndex} relative-position byte length {positionByteLength:N0} exceeds the {MaximumPayloadBytes:N0}-byte limit.");
-                cursor.Skip(4, $"NXG part {partIndex} relative-position byte-region header");
                 cursor.Skip(positionByteLength, $"NXG part {partIndex} relative-position raw bytes");
                 referenceCounterIncrements++;
 
@@ -403,7 +402,6 @@ public sealed class TtGamesNxgMeshAfReader
                 uint tupleCount = cursor.ReadUInt32($"NXG part {partIndex} relative-position tuple count");
                 ValidateCount(tupleCount, MaximumRelativeRecordCount,
                     $"NXG part {partIndex} relative-position tuple count");
-                cursor.Skip(4, $"NXG part {partIndex} relative-position tuple header");
                 cursor.Skip(checked((long)tupleCount * 4),
                     $"NXG part {partIndex} relative-position tuples");
                 if (tupleCount > 0)
