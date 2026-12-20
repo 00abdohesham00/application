@@ -342,6 +342,14 @@
                     Margin="0,0,10,0"
                     Background="#28745B"
                     ToolTip="Revalidate ZIP safety, export bounded extension-classified candidate entries into a new directory, and write per-file SHA-256 evidence. Payload formats are not verified and no game-native conversion is performed."/>
+            <Button DockPanel.Dock="Right"
+                    Content="Verify ZIP Candidate Export"
+                    Click="VerifyZipCandidateExport_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#426B64"
+                    ToolTip="Verify the source archive fingerprint, strict export manifest, every candidate file size and SHA-256, and reject unlisted files or reparse-point paths."/>
             <Button x:Name="AnalyzePkgSourceButton"
                     DockPanel.Dock="Right"
                     Content="Analyze PS4 PKG"
