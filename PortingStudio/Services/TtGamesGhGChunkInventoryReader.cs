@@ -139,6 +139,10 @@ public sealed class TtGamesGhGChunkInventoryReader
         }
         candidateChunks.Sort((left, right) => left.MarkerOffset.CompareTo(right.MarkerOffset));
 
+        var metadataWarnings = new List<string>();
+        List<TtGamesGhGInfoBlock> infoBlocks = ReadInfoBlocks(data, markerOffsets["INFO"], metadataWarnings, cancellationToken);
+        List<TtGamesGhGNameTableBlock> nameTables = ReadNameTables(data, markerOffsets["NTBL"], metadataWarnings, cancellationToken);
+
         var warnings = new List<string>
         {
             "This is a marker/version inventory only. It does not validate chunk sizes, pointers, nested records, vertex/index buffers, skeletons or materials.",
@@ -163,7 +167,11 @@ public sealed class TtGamesGhGChunkInventoryReader
             Convert.ToHexString(SHA256.HashData(bytes)),
             resourceHeaders.AsReadOnly(), nu20Versions.AsReadOnly(),
             mesh.AsReadOnly(), txgh.AsReadOnly(), ivl5.AsReadOnly(),
-            candidateChunks.AsReadOnly(), warnings.AsReadOnly());
+            candidateChunks.AsReadOnly(), warnings.AsReadOnly())
+        {
+            InfoBlocks = infoBlocks.AsReadOnly(),
+            NameTables = nameTables.AsReadOnly()
+        };
     }
 
     private static List<TtGamesGhGChunkObservation> ReadObservations(
