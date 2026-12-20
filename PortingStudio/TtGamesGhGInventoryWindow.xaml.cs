@@ -48,7 +48,9 @@ public partial class TtGamesGhGInventoryWindow : Window
         try
         {
             TtGamesGhGChunkInventory result = await Task.Run(
-                () => new TtGamesGhGChunkInventoryReader().Read(source, cancellation.Token),
+                () => new TtGamesGhGChunkInventoryReader().Read(
+                source, cancellation.Token,
+                includeLegacyDx11MeshAf: LegacyMeshAfCheckBox.IsChecked == true),
                 cancellation.Token);
             ReportBox.Text = JsonSerializer.Serialize(
                 result, new JsonSerializerOptions { WriteIndented = true });
@@ -57,6 +59,7 @@ public partial class TtGamesGhGInventoryWindow : Window
                 $"TXGH: {result.TxghChunks.Count}; IVL5: {result.Ivl5Chunks.Count}; " +
                 $"parsed INFO: {result.InfoBlocks.Count}; parsed NTBL: {result.NameTables.Count}; " +
                 $"NuRenderMesh layouts: {result.NuRenderMeshBlocks.Count}; " +
+                $"legacy DX11 MESH 0xAF candidates parsed: {result.LegacyDx11MeshAfBlocks.Count}; " +
                 $"other candidate markers: {result.CandidateChunks.Count}. " +
                 $"SHA-256: {result.SourceSha256}.";
         }
