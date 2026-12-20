@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -82,7 +83,9 @@ public partial class MainWindow
                 $"Verified output bytes: {result.Verified.OutputBytes:N0}\n" +
                 $"Explicit endian mode: {endianMode}\n" +
                 $"Output directory: {result.Converted.OutputDirectory}\n" +
-                $"Verification report: {result.ReportPath}\n\n" +
+                $"Verification report: {result.ReportPath}\n" +
+                (result.Verified.Skipped.Count == 0 ? "Skipped sources: none\n\n" :
+                    "Skipped sources (first 20):\n" + string.Join("\n", result.Verified.Skipped.Take(20)) + "\n\n") +
                 "Outputs are verified Xenos-tiled BC intermediates, not native XPR/XG resources or a runnable Xbox 360 game package.";
             InspectionText.Text = summary;
             StatusText.Text = "AssetScene BC texture batch completed and verified";
