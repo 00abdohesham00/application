@@ -900,6 +900,60 @@ Check("NuRenderMesh position decoder honors a nonzero packed Position attribute 
         throw new Exception("Array or streaming decoder did not honor the nonzero Position descriptor offset.");
 });
 
+Check("NuRenderMesh position decoder supports Float4 attributes and preserves XYZ", () =>
+{
+    int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+    byte[] fixture = new byte[nuRenderPositionFixture.Length + 8];
+    Array.Copy(nuRenderPositionFixture, 0, fixture, 0, payloadOffset);
+    float[] values = [1f, 2f, 3f, 1f, 4f, 5f, 6f, 1f];
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(
+            fixture.AsSpan(payloadOffset + i * 4, 4),
+            BitConverter.SingleToInt32Bits(values[i]));
+    Array.Copy(nuRenderPositionFixture, payloadOffset + 24,
+        fixture, payloadOffset + 32, nuRenderPositionFixture.Length - payloadOffset - 24);
+
+    var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Stride = 16,
+        DataLength = 32,
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+    };
+    TtGamesNuRenderMeshPositionBuffer decoded =
+        TtGamesNuRenderMeshPositionDecoder.Decode(fixture, buffer);
+    using var stream = new MemoryStream(fixture, writable: false);
+    System.Numerics.Vector3[] streamed =
+        TtGamesNuRenderMeshPositionDecoder.DecodePositions(stream, fixture.Length, buffer).ToArray();
+    if (decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f) ||
+        !streamed.SequenceEqual(decoded.Positions))
+        throw new Exception("Float4 position decoder did not preserve the XYZ components.");
+});
+
+Check("NuRenderMesh position decoder rejects non-finite Float4 W components", () =>
+{
+    byte[] fixture = (byte[])nuRenderPositionFixture.Clone();
+    int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+    byte[] expanded = new byte[fixture.Length + 8];
+    Array.Copy(fixture, 0, expanded, 0, payloadOffset);
+    float[] values = [1f, 2f, 3f, float.NaN, 4f, 5f, 6f, 1f];
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(
+            expanded.AsSpan(payloadOffset + i * 4, 4),
+            BitConverter.SingleToInt32Bits(values[i]));
+    Array.Copy(fixture, payloadOffset + 24,
+        expanded, payloadOffset + 32, fixture.Length - payloadOffset - 24);
+
+    var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Stride = 16,
+        DataLength = 32,
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+    };
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(expanded, buffer));
+});
+
 Check("NuRenderMesh streaming position decoder reads Float3 values without materializing a vertex array", () =>
 {
     using var stream = new MemoryStream(nuRenderPositionFixture, writable: false);
