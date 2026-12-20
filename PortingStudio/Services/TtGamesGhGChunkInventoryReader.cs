@@ -38,6 +38,7 @@ public sealed class TtGamesGhGChunkInventoryReader
 {
     public const long MaximumFileBytes = 512L * 1024 * 1024;
     public const int MaximumObservationsPerTag = 4096;
+    public const int MaximumLegacyAfParseAttempts = 64;
 
     private static readonly HashSet<uint> CommunityObservedMeshVersions =
     [
@@ -168,7 +169,11 @@ public sealed class TtGamesGhGChunkInventoryReader
         if (includeLegacyDx11MeshAf)
         {
             var legacyReader = new TtGamesDx11MeshAfReader();
-            foreach (TtGamesGhGChunkObservation meshChunk in mesh.Where(item => item.Version == 0xAF))
+            TtGamesGhGChunkObservation[] legacyCandidates =
+                mesh.Where(item => item.Version == 0xAF)
+                    .Take(MaximumLegacyAfParseAttempts)
+                    .ToArray();
+            foreach (TtGamesGhGChunkObservation meshChunk in legacyCandidates)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
@@ -187,6 +192,11 @@ public sealed class TtGamesGhGChunkInventoryReader
                         new TtGamesLegacyDx11MeshAfObservation(meshChunk.MarkerOffset, null, warning));
                 }
             }
+
+            int skippedLegacyCandidates = mesh.Count(item => item.Version == 0xAF) - legacyCandidates.Length;
+            if (skippedLegacyCandidates > 0)
+                metadataWarnings.Add(
+                    $"{skippedLegacyCandidates:N0} additional MESH 0xAF candidate(s) were not passed to the experimental parser because the {MaximumLegacyAfParseAttempts} attempt limit was reached.");
         }
 
         var warnings = new List<string>
