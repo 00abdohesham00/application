@@ -42,6 +42,7 @@ public sealed class TtGamesGhGChunkInventoryReader
     public const long MaximumFileBytes = 512L * 1024 * 1024;
     public const int MaximumObservationsPerTag = 4096;
     public const int MaximumLegacyAfParseAttempts = 64;
+    public const int MaximumNuRenderMeshParseAttempts = 64;
 
     private static readonly HashSet<uint> CommunityObservedMeshVersions =
     [
@@ -156,8 +157,11 @@ public sealed class TtGamesGhGChunkInventoryReader
         List<TtGamesGhGNameTableBlock> nameTables = ReadNameTables(data, markerOffsets["NTBL"], metadataWarnings, cancellationToken);
         var nuRenderMeshBlocks = new List<TtGamesNuRenderMeshBlockSummary>();
         var nuRenderMeshReader = new TtGamesNuRenderMeshBlockReader();
-        foreach (TtGamesGhGChunkObservation meshChunk in mesh.Where(
-            item => item.Version >= 0xAD && (item.Version != 0xAF || includeNuRenderMeshAf)))
+        TtGamesGhGChunkObservation[] nuRenderMeshCandidates = mesh.Where(
+                item => item.Version >= 0xAD && (item.Version != 0xAF || includeNuRenderMeshAf))
+            .Take(MaximumNuRenderMeshParseAttempts)
+            .ToArray();
+        foreach (TtGamesGhGChunkObservation meshChunk in nuRenderMeshCandidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -169,6 +173,11 @@ public sealed class TtGamesGhGChunkInventoryReader
                 metadataWarnings.Add($"Candidate MESH 0x{meshChunk.Version:X} at 0x{meshChunk.MarkerOffset:X} was not parsed as a bounded NuRenderMesh block: {ex.Message}");
             }
         }
+        int skippedNuRenderMeshCandidates = mesh.Count(item =>
+            item.Version >= 0xAD && (item.Version != 0xAF || includeNuRenderMeshAf)) - nuRenderMeshCandidates.Length;
+        if (skippedNuRenderMeshCandidates > 0)
+            metadataWarnings.Add(
+                $"{skippedNuRenderMeshCandidates:N0} additional NuRenderMesh candidate(s) were not parsed because the {MaximumNuRenderMeshParseAttempts} attempt limit was reached.");
 
         var legacyDx11MeshAfBlocks = new List<TtGamesLegacyDx11MeshAfObservation>();
         if (includeLegacyDx11MeshAf)
