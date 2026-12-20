@@ -71,7 +71,7 @@ public sealed class ZipArchiveInventoryReportFileService
         ZipArchiveInventoryDocument? document = JsonSerializer.Deserialize<ZipArchiveInventoryDocument>(bytes, Options);
         if (document is null || document.Schema != Schema || document.Report is null ||
             document.Report.Entries is null || document.Report.AssetCandidates is null || document.Report.Warnings is null ||
-            document.ArchiveSha256.Length != 64 || !document.ArchiveSha256.All(Uri.IsHexDigit) ||
+            string.IsNullOrWhiteSpace(document.ArchiveSha256) || document.ArchiveSha256.Length != 64 || !document.ArchiveSha256.All(Uri.IsHexDigit) ||
             document.Report.EntryCount != document.Report.Entries.Count ||
             document.Report.AssetCandidates.Count > document.Report.EntryCount ||
             document.Report.EntryCount > ZipArchiveInventoryService.MaximumEntries)
