@@ -169,12 +169,8 @@ public sealed class PreparedPackageVertexStreamBatchService
             // been checked for symbolic links or other reparse points.
             try
             {
-                if (Directory.Exists(stagingRoot))
-                {
-                    FileSystemPathSafety.RejectReparsePoints(
-                        stagingRoot, "Vertex-stream batch staging cleanup");
-                    Directory.Delete(stagingRoot, true);
-                }
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingRoot, "Vertex-stream batch staging cleanup");
             }
             catch { }
         }
