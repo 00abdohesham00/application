@@ -680,7 +680,8 @@ public sealed class Xbox360MaterialShaderGenerator
         finally
         {
             if (Directory.Exists(temporary))
-                Directory.Delete(temporary, recursive: true);
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    temporary, "Shader generator temporary cleanup");
         }
     }
 }
