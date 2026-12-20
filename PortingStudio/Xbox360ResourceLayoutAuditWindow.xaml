@@ -1,0 +1,69 @@
+<Window x:Class="PortingStudio.Xbox360ResourceLayoutAuditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Xenos Resource Layout Audit"
+        Closing="Window_Closing"
+        Width="820" Height="650" MinWidth="700" MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="#10141D" Foreground="#F1F4FA">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="XENOS RESOURCE VALIDATION" Foreground="#8BE0B0"
+                       FontSize="11" FontWeight="Bold"/>
+            <TextBlock Text="Audit an explicit resource layout" FontSize="23"
+                       FontWeight="Bold" Margin="0,5,0,0"/>
+            <TextBlock Text="Select a schema-v1 JSON layout and its package file. After package length and SHA-256 verification, the audit compares subresource address bounds and reports separate Xenia-reference guest storage estimates for supported 2D/cube and 3D layouts."
+                       Foreground="#B8C7DF" TextWrapping="Wrap" Margin="0,7,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="#191F2B" CornerRadius="9" Padding="13" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="RESOURCE LAYOUT JSON" Foreground="#A6B0C2" FontSize="10" FontWeight="Bold"/>
+                    <TextBox x:Name="LayoutBox" Height="33" Margin="0,6,8,0" VerticalContentAlignment="Center"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Browse..." Click="BrowseLayout_Click" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Background="#191F2B" CornerRadius="9" Padding="13" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="RESOURCE PACKAGE FILE" Foreground="#A6B0C2" FontSize="10" FontWeight="Bold"/>
+                    <TextBox x:Name="PackageBox" Height="33" Margin="0,6,8,0" VerticalContentAlignment="Center"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Browse..." Click="BrowsePackage_Click" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="3" Background="#191F2B" CornerRadius="9" Padding="13">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="AUDIT REPORT" Foreground="#8BE0B0" FontWeight="Bold" FontSize="10"/>
+                    <TextBlock x:Name="StatusText" Text="Choose a layout and package, then run the audit."
+                               TextWrapping="Wrap" Foreground="#B8C7DF" Margin="0,7,0,9"/>
+                </StackPanel>
+                <TextBox Grid.Row="1" x:Name="ReportBox" IsReadOnly="True"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         Background="#111722" Foreground="#E1E8F3" BorderThickness="0"
+                         FontFamily="Consolas" FontSize="12" Padding="10"/>
+            </Grid>
+        </Border>
+        <DockPanel Grid.Row="4" Margin="0,14,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="A passing audit is not proof of native XPR/XG or game compatibility."
+                       Foreground="#E5C58A" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="AuditButton" Content="Run Audit" Click="Audit_Click" Background="#28634F"/>
+                <Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" IsEnabled="False" Background="#713C43"/>
+                <Button Content="Close" Click="Close_Click" Background="#33415F" Margin="0"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

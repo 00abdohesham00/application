@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../PortingStudio/Services/Xbox360DdsBaseLevelTiler.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TiledDdsMipPackageWriter.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TiledDdsMipPackageVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360DdsMipResourcePackageAssembler.cs" />
+    <Compile Include="../PortingStudio/Services/DdsTextureInspector.cs" />
+    <Compile Include="../PortingStudio/Services/DdsToXbox360TextureConversionService.cs" />
+    <Compile Include="../PortingStudio/Services/DdsXbox360TextureConversionVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/FileSystemPathSafety.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureSurfaceEncoder.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureSurfaceConverter.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360Texture3DTiling.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureUntiler.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureTiling.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureEndian.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceLayoutReader.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceStoragePlanner.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceAddressAuditor.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceLayoutDescriptorWriter.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourcePackageVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/TgaTextureDecoder.cs" />
+    <Compile Include="../PortingStudio/Services/TgaToXbox360TiledSurfaceEncoder.cs" />
+    <Compile Include="../PortingStudio/Services/TgaXbox360TexturePackageBuilder.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureAddressExtentCalculator.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360PackedMipTailPlanner.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360PackedMipTailExtentCalculator.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360PackedMipTailStorageAuditor.cs" />
+  </ItemGroup>
+</Project>

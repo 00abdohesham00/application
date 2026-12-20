@@ -1,0 +1,37 @@
+name: Nightly full regression
+
+# Runs the complete regression suite nightly and on demand so the full safety net is exercised
+# even though pushes to development branches may skip it. Scheduled runs only fire once this file
+# is on the default branch (main); until then use "Run workflow" manually.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  full-regression:
+    runs-on: windows-latest
+    steps:
+      - name: Check out claude-code-development
+        uses: actions/checkout@v4
+        with:
+          ref: claude-code-development
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build WPF application
+        run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
+      - name: Run full regression suite
+        run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
+      - name: Run focused suites
+        shell: pwsh
+        run: |
+          $projects = Get-ChildItem -Directory -Filter "*.Tests" | Where-Object { $_.Name -ne "Tests" } | ForEach-Object { $_.Name }
+          $failed = @()
+          foreach ($p in $projects) {
+            Write-Host "=== $p ==="
+            dotnet run --project "$p/$p.csproj" --configuration Release
+            if ($LASTEXITCODE -ne 0) { $failed += $p }
+          }
+          if ($failed.Count -gt 0) { Write-Error ("Failed suites: " + ($failed -join ", ")); exit 1 }

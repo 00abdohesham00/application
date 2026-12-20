@@ -1,0 +1,120 @@
+<Window x:Class="PortingStudio.TtGamesGhGInventoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TT Games GHG/GSC Structure Inventory"
+        Width="860" Height="680" MinWidth="720" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="#10141D" Foreground="#F1F4FA"
+        Closing="Window_Closing">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="TT GAMES MODEL RESOURCES" Foreground="#8BE0B0"
+                       FontSize="11" FontWeight="Bold"/>
+            <TextBlock Text="Inspect GHG/GSC chunk markers and versions" FontSize="23"
+                       FontWeight="Bold" Margin="0,5,0,0"/>
+            <TextBlock Text="Performs a bounded signature inventory for RESH, 02UN, TXGH, MESH and IVL5 markers. Ambiguous MESH 0xAF layouts and newer NuRenderMesh-style MESH 0xAD+ candidates can be tried through separate optional diagnostics. Export raw buffers, candidate HSEM samples, position-only OBJ point clouds, provisional triangle candidates, or structurally validated AssetScene hypotheses. Geometry assumptions and unverified retail conventions remain explicitly labelled."
+                       Foreground="#B8C7DF" TextWrapping="Wrap" Margin="0,7,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="#191F2B" CornerRadius="9"
+                Padding="13" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="SOURCE GHG/GSC FILE" Foreground="#A6B0C2"
+                               FontSize="10" FontWeight="Bold"/>
+                    <TextBox x:Name="SourceBox" Height="33" Margin="0,6,8,0"
+                             VerticalContentAlignment="Center"
+                             TextChanged="SourceBox_TextChanged"/>
+                    <CheckBox x:Name="LegacyMeshAfCheckBox"
+                              Content="Also try the experimental legacy DX11 MESH 0xAF part-layout reader"
+                              Foreground="#E5C58A" Margin="0,8,8,0"
+                              ToolTip="Optional diagnostic only. MESH 0xAF overlaps with another community-described layout; this does not decode geometry." Checked="InspectionOptions_Changed" Unchecked="InspectionOptions_Changed"/>
+                    <CheckBox x:Name="NxgMeshAfCheckBox"
+                              Content="Also try the experimental NXG MESH 0xAF part-layout reader"
+                              Foreground="#E5C58A" Margin="0,6,8,0"
+                              ToolTip="Optional target-side diagnostic only. NXG has different per-stream offsets and relative-position records; this does not decode geometry." Checked="InspectionOptions_Changed" Unchecked="InspectionOptions_Changed"/>
+                    <CheckBox x:Name="NuRenderMeshAfCheckBox"
+                              Content="Also try the newer NuRenderMesh-style MESH 0xAD+ reader"
+                              Foreground="#E5C58A" Margin="0,6,8,0"
+                              ToolTip="Optional diagnostic only for MESH versions 0xAD and newer. Its version coverage overlaps other layouts; version 0xAF alone cannot identify the correct parser." Checked="InspectionOptions_Changed" Unchecked="InspectionOptions_Changed"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Browse..."
+                        Click="BrowseSource_Click" VerticalAlignment="Bottom"/>
+                <Button Grid.Column="2" Content="Inspect"
+                        Click="Inspect_Click" VerticalAlignment="Bottom"
+                        Background="#28634F"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Background="#191F2B" CornerRadius="9" Padding="13">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="STRUCTURE INVENTORY" Foreground="#8BE0B0"
+                               FontWeight="Bold" FontSize="10"/>
+                    <TextBlock x:Name="StatusText"
+                               Text="Choose a .GHG or .GSC file to inspect."
+                               TextWrapping="Wrap" Foreground="#B8C7DF"
+                               Margin="0,7,0,9"/>
+                </StackPanel>
+                <TextBox Grid.Row="1" x:Name="ReportBox" IsReadOnly="True"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         Background="#111722" Foreground="#E1E8F3"
+                         BorderThickness="0" FontFamily="Consolas"
+                         FontSize="12" Padding="10"/>
+            </Grid>
+        </Border>
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+            <TextBlock DockPanel.Dock="Left"
+                       Text="Experimental geometry previews and provisional scene hypotheses only. No retail-verified mesh conversion or native Xbox 360 resources."
+                       Foreground="#E5C58A" VerticalAlignment="Center"
+                       TextWrapping="Wrap"/>
+            <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                <Button x:Name="ExportRawPayloadsButton" Content="Export raw buffers..."
+                        Click="ExportRawPayloads_Click" IsEnabled="False"
+                        Background="#28634F" Margin="0,0,8,0"/>
+                <Button x:Name="ExportNuRenderMeshBlockSamplesButton" Content="Export HSEM samples..."
+                        Click="ExportNuRenderMeshBlockSamples_Click" IsEnabled="False"
+                        Background="#28634F" Margin="0,0,8,0"
+                        ToolTip="Packages size-prefixed MESH candidates, including candidates the optional NuRenderMesh parser could not parse. The outer-size boundary remains provisional."/>
+                <Button x:Name="ExportIndexDiagnosticReportButton" Content="Export index report..."
+                        Click="ExportIndexDiagnosticReport_Click" IsEnabled="False"
+                        Background="#28634F" Margin="0,0,8,0"
+                        ToolTip="Exports machine-readable DX11/NXG raw-index range diagnostics. Does not infer faces, topology or index-base semantics."/>
+                <Button x:Name="ExportPointCloudButton" Content="Export point cloud OBJ..."
+                        Click="ExportPointCloud_Click" IsEnabled="False"
+                        Background="#4B5576" Margin="0,0,8,0"/>
+                <Button x:Name="ExportTriangleCandidatesButton" Content="Triangle candidates OBJ..."
+                        Click="ExportTriangleCandidates_Click" IsEnabled="False"
+                        Background="#4B5576" Margin="0,0,8,0"
+                        ToolTip="Exports provisional triangle-list previews under every viable index-base hypothesis. Not verified retail geometry or target-ready output."/>
+                <Button x:Name="ExportAssetSceneButton" Content="Provisional AssetScene JSON..."
+                        Click="ExportAssetScene_Click" IsEnabled="False"
+                        Background="#4B5576" Margin="0,0,8,0"
+                        ToolTip="Builds a structurally validated AssetScene with separate meshes for competing index-base hypotheses. Provenance remains Hypothesis; not retail-verified geometry."/>
+                <Button x:Name="ExportNuRenderMeshPointCloudButton" Content="NuRenderMesh positions..."
+                        Click="ExportNuRenderMeshPointCloud_Click" IsEnabled="False"
+                        Background="#4B5576" Margin="0,0,8,0"/>
+                <Button x:Name="CancelButton" Content="Cancel"
+                        Click="Cancel_Click" IsEnabled="False"
+                        Background="#713C43" Margin="0,0,8,0"/>
+                <Button Content="Close" Click="Close_Click"
+                        Background="#33415F" Margin="0"/>
+            </WrapPanel>
+        </DockPanel>
+    </Grid>
+</Window>

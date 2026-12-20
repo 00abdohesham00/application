@@ -1,0 +1,5 @@
+{
+  "gameName": "Porting Studio Demo",
+  "platform": "Test Assets",
+  "assets": ["DemoCube.obj", "DemoTexture.ppm"]
+}
