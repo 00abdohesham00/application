@@ -1,3 +1,10 @@
+## 2026-12-20 — GHG/GSC metadata decoding now has an aggregate allocation budget
+
+- The marker inventory already bounded each INFO/NTBL string and the number of candidate markers, but repeated false-positive NTBL markers could each reference a large in-file region. Added a shared **16 MiB aggregate decoded metadata-string budget** across INFO and NTBL parsing, in addition to the existing 4 MiB per-string/table cap.
+- The budget is checked before allocating each decoded string. A candidate that would exceed the aggregate limit is skipped with a warning; already accepted metadata remains available.
+- Added a focused synthetic GHG fixture with five 4 MiB NTBL regions. The test expects only four tables (16 MiB total) to be retained and verifies that the fifth is rejected with an aggregate-budget warning.
+- This hardens bounded metadata inventory against memory amplification from overlapping/false-positive markers. It does not establish GHG/GSC chunk boundaries or retail layout compatibility.
+
 ## 2026-12-20 — Raw payload ZIPs are verified before publication
 
 - The raw MESH payload exporter now reopens its completed temporary ZIP before replacing the destination. It rejects unexpected, duplicate, missing, directory and empty entries; checks that every payload length matches its inventoried source range; and recomputes SHA-256 for each payload. It drains the manifest and structure entries as well, exercising ZIP decompression/CRC validation before publication.
