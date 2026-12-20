@@ -72,7 +72,9 @@ Current safe conclusion:
 - the forum reports a byte-order change relative to NXG but does not establish direction;
 - the NXG community format notes describe big-endian data for a different title/build, which is not sufficient to resolve the Batman 3 DX11-vs-NXG pair.
 
-Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retail-sample verification**. Keep the decoder's byte order explicit/configurable at field level, but do not implement a guessed little-endian payload path. Compare known values from the same model on PS4 and Xbox 360 before promoting either profile from hypothesis.
+A second, newer community implementation is also relevant: [TTGames Explorer Rebirth](https://github.com/AcK77/TTGames-Explorer-Rebirth) is MIT-licensed and has a `NuMeshSceneBlock` path for versions `>= 0xAD`. Its `NuVertexBuffer` reader uses big-endian reads for buffer headers/counts, then host-little-endian `BinaryReader.ReadSingle` / `ReadInt16` for vertex float/half payloads. Its `NuIndexBuffer` decoder is explicitly marked TODO and does not reliably honor the declared index width. Its mesh reader also labels one nested size field as unknown. This is independent evidence for a mixed-endian MESH layout, but the code is incomplete and does not prove that the exact Batman 3 PS4 0xAF resource follows every assumption.
+
+Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retail-sample verification**. The old decompiled extractor and newer MIT implementation disagree about vertex scalar decoding. Keep byte order explicit per field and per layout version; do not promote either implementation's assumptions into a universal rule. Compare known values from the same model on PS4 and Xbox 360 before promoting either profile from hypothesis.
 
 ## Known gaps in the historical extractor
 
@@ -84,7 +86,7 @@ Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retai
 ## Safe implementation plan
 
 1. Keep the existing marker inventory as discovery only; do not make it the parser.
-2. Add a bounded cursor with explicit per-field byte-order selection; default no byte-order assumption for vertex/index payloads until retail samples resolve the conflicting evidence.
+2. Add a bounded cursor with explicit per-field byte-order selection; keep the legacy MESH 0xAF part-reader path separate from the newer NuRenderMesh-style >=0xAD path until samples establish which layout applies to the target title.
 3. Dispatch the MESH payload by its exact version and reject unsupported versions.
 4. Parse vertex-list definitions into explicit descriptors; validate semantic/type IDs, offsets, computed stride, vertex counts, and all byte ranges before allocation.
 5. Track new-object IDs and back-references with a bounded object table; reject forward, missing, duplicate or out-of-range references.
@@ -95,3 +97,8 @@ Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retai
 ## Current Porting Studio status
 
 The application still does not import MESH 0xAF geometry. Its GHG/GSC window reports candidate markers and version words only. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
+
+
+## Newer NuRenderMesh-style implementation lead
+
+TTGames Explorer Rebirth (MIT) provides a second MESH path for versions `>= 0xAD`: its scene-block reader consumes an additional size field and then reads a render-mesh structure containing vertex-buffer and index-buffer arrays. Vertex-buffer headers/descriptors are big-endian, while the implementation decodes float/half vertex components through little-endian `BinaryReader` methods. The index-buffer decoder is explicitly marked unfinished and its index-size handling is not reliable. This differs from the older decompiled `ExtractDx11MESH` reader, which uses `BigEndianBitConverter` for vertex/index payloads. Porting Studio therefore records byte order as unknown and keeps the legacy MESHAF cursor layout distinct from the newer NuRenderMesh-style layout. Reference: https://github.com/AcK77/TTGames-Explorer-Rebirth (MIT license; inspected as research, not copied).
