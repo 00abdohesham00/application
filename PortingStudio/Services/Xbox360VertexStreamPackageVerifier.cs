@@ -66,7 +66,7 @@ public sealed class Xbox360VertexStreamPackageVerifier
             string sourceHash = HashSourceStream(sourceStream, cancellationToken);
             if (!string.Equals(sourceHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetFileName(source), manifest.SourceFileName, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("The supplied PSMB does not match the source identity and SHA-256 recorded in the vertex-stream manifest.");
+                throw new InvalidDataException("Source PSMB identity/hash does not match the filename and SHA-256 recorded in the vertex-stream manifest.");
 
             IndexedMeshBufferDocument sourceDocument = new IndexedMeshBufferReader().Read(source, cancellationToken);
             if (manifest.SourcePsmbVersion != sourceDocument.Version)
