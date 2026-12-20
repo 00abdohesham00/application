@@ -82,7 +82,6 @@ public sealed class Ps4PkgSourceIntakeService
         }
         finally
         {
-            cancellationToken.ThrowIfCancellationRequested();
             TryDeleteTemporaryDirectory(temporaryRoot);
         }
 
