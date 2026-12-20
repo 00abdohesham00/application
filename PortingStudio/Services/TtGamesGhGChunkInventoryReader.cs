@@ -164,7 +164,7 @@ public sealed class TtGamesGhGChunkInventoryReader
             "This is a bounded marker and metadata inventory. It validates candidate INFO/NTBL strings and supported NuRenderMesh-style MESH extents, but does not parse every chunk, pointer, vertex/index value, skeleton or material.",
             "The reversed FourCC byte markers and big-endian version words are community-derived observations; confirm them against the exact game/platform sample.",
             "A matching marker inside opaque payload bytes may be a false positive; offsets are leads for a full bounded chunk parser, not proof of chunk boundaries.",
-            "INFO and NTBL candidates are tentatively parsed only when their documented metadata fields pass bounded length and UTF-8 checks; all other candidate markers remain inventory-only and outer block boundaries are not validated.",
+            "INFO and NTBL candidates are tentatively parsed only when their versioned ASCII strings or bounded name-table regions pass validation; other candidate markers remain inventory-only and their chunk boundaries are not validated.",
             "No GHG/GSC geometry is decoded or converted to NXG, DX11, PSMB or Xbox 360 native resources."
         };
         if (truncatedCandidateMarkers > 0)
