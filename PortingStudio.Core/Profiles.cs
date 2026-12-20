@@ -35,7 +35,7 @@ public static class Profiles
         AssetFamilies = new[]
         {
             new GameAssetFamilyProfile("model", "DX11 GHG/GSC", "unknown", ConfidenceLevel.Hypothesis,
-                "DX11 extractor source uses BigEndianBitConverter for structural and vertex/index reads, while community discussion only reports a change relative to NXG without establishing direction; exact PS4 sample verification is required."),
+                "The older DX11 extractor uses BigEndianBitConverter for vertex/index reads, while the newer MIT NuRenderMesh implementation uses little-endian BinaryReader methods for vertex scalars and leaves index decoding unfinished; community discussion only says the order changed relative to NXG. Exact PS4 sample verification is required."),
             new GameAssetFamilyProfile("animation", "NXG animation", "unknown", ConfidenceLevel.Hypothesis,
                 "TTGames Workshop reports Batman 3 mixes DX11 models with NXG animations; animation byte order is not established without a platform sample."),
             new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
