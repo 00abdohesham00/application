@@ -159,3 +159,12 @@ The unified prepared-package geometry pipeline now invokes both AssetScene textu
 
 
 The BC batch is also exposed as a standalone WPF action for packages that already contain AssetScene documents. The action asks for an explicit endian mode, supports cancellation, runs conversion and then runs the independent verifier before reporting success. This is a convenience workflow around the same service; it does not change the intermediate/native-resource boundary described above.
+
+
+## Separate standalone XDS texture-resource reference
+
+A separate MIT-licensed community project, CuteTenshii/xds, documents a standalone .xds texture-resource layout used by Forza Horizon. Its reader describes a 52-byte big-endian D3DBaseTexture header and a six-word texture fetch constant, and its README claims validation against 9,656 Forza Horizon .xds files.
+
+This is useful additional evidence that a real Xbox 360 title can store texture state in a title-specific standalone resource header. It is not an XPR/XPR2 specification, does not establish LEGO Batman 3's resource layout, and does not prove that the current .bc.xenos or .rgba8.xenos payloads can be wrapped directly. No XDS code has been copied or integrated.
+
+Reference: https://github.com/CuteTenshii/xds
