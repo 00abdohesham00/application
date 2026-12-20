@@ -313,6 +313,7 @@ try
         Math.Abs(glbMaterial.Parameters["baseColorFactor"][1] - 0.5f) < 0.0001f &&
         glbMaterial.TextureSlots.TryGetValue("baseColor", out string? baseColorTextureId) &&
         baseColorTextureId == glbTexture.Id &&
+        glbAssetScene.Meshes.SelectMany(mesh => mesh.SubMeshes).Any(subMesh => subMesh.MaterialId == glbMaterial.Id) &&
         glbTexture.Format == TextureFormat.Bgra8 &&
         glbTexture.ColorSpace == ColorSpace.Srgb &&
         glbTexture.Width == 1 && glbTexture.Height == 1 && glbTexture.Data.Length == 4);
