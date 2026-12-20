@@ -1,0 +1,61 @@
+# LEGO Batman 3 cross-platform asset-family research
+
+## Why one game profile is not enough
+
+LEGO Batman 3: Beyond Gotham is listed in the TT Games Cinema family on both platforms, but the platform sub-variants differ:
+
+- Xbox 360 is listed under Cinema DX9.
+- PlayStation 4 is listed under Cinema DX11.
+
+The TTModding community engine matrix is the source for this distinction. It is community documentation, not an official TT Games specification, and the Porting Studio profiles remain hypothesis-level until checked against retail samples.
+
+Reference: https://ttmodding.com/engine.html
+
+## Per-asset families
+
+The asset family is not uniform across the whole game. The TTGames Workshop build notes explicitly state that Batman 3 uses DX11 models and NXG animations. Community platform/file-family observations also distinguish DX11 GHG/GSC models on PS4 from NXG GHG/GSC models on Xbox 360.
+
+The profiles therefore describe asset families separately:
+
+| Asset kind | PS4 source profile | Xbox 360 target profile | Confidence |
+|---|---|---|---|
+| Models | DX11 GHG/GSC, little-endian hypothesis | NXG GHG/GSC, big-endian hypothesis | Hypothesis; no retail sample verified |
+| Animations | NXG animation; byte order unknown | NXG animation; byte order unknown | Hypothesis; keep byte order unknown |
+| Texture sheets | NuTextureSheet v4 / DDS atlas | NuTextureSheet v4 / DDS atlas | Hypothesis; platform payload equivalence unverified |
+
+This distinction prevents the readiness report from treating the same-title engine family as proof that model, animation and texture assets are interchangeable. Profiles.Compare now reports the DX11-to-NXG model-family conversion and the model byte-order difference separately. It deliberately does not infer the animation byte order.
+
+References:
+- TTGames Workshop build notes: https://github.com/Loomirr/TTGames-Workshop/blob/main/builds/README.md
+- TTModding TSH documentation: https://ttmodding.com/fileformats/tsh.html
+- Community report on Batman 3 DX9/DX11 GHG/GSC variants and changed vertex/index byte order: https://rockraidersunited.com/topic/5644-tt-games-explorer/page/3/
+
+## TSH v4
+
+Community TSH documentation identifies NuTextureSheet v4 as introduced with LEGO Batman 3. The current Porting Studio reader supports the documented v4/v5 table and embedded conventional DDS atlas extraction, and the crop workflow exports atlas regions while retaining UV/trim/name-hash metadata.
+
+The surrounding resource header is not fully interpreted, and TSH repacking is not implemented. Extracting a DDS atlas or PNG crop is not equivalent to producing a target-ready Xbox 360 texture sheet.
+
+Reference: https://ttmodding.com/fileformats/tsh.html
+
+## GHG/GSC model conversion status
+
+Public community tooling and research identify versioned MESH sections in TT Games GHG/GSC resources; one DX11 extraction tool dispatches MESH version 0xAF among other versions. A community report describes changes to vertex/index byte order in the DX11 model variant. These findings are useful reverse-engineering leads, not a normative binary specification.
+
+This repository still has no retail-sample-verified DX11 GHG/GSC importer, NXG GHG/GSC writer, or game-runtime registration path. The OBJ, GLB and PSMB interchange bridges do not close that gap. Do not label a converted OBJ/GLB/PSMB asset as a Batman 3 native model.
+
+Reference leads:
+- DX11 GHG/GSC community extraction-tool source (used as research only; no code copied): https://github.com/AlubJ/TTGames-Extraction-Tools
+- GHG structure notes: https://github.com/xMcacutt/TTgames-GHG-Documentation
+- NXG GHG/GSC format notes: https://github.com/JaanDev/lego-tt-nxg-formats
+
+## Required evidence before native conversion
+
+1. Obtain legally owned, matching PS4 and Xbox 360 retail samples of the same model, animation and texture-sheet assets.
+2. Record the exact source file names, resource versions, hashes, byte order, vertex/index layouts, skeleton bindings and material/texture references.
+3. Validate a bounded DX11 GHG/GSC reader against the PS4 sample and a separate NXG reader/writer against the Xbox 360 sample.
+4. Preserve animation-family identity and determine its byte order from the files rather than inheriting the platform default.
+5. Repack TSH only after the complete target resource header, atlas placement, crop metadata and runtime registration rules are evidenced.
+6. Validate the output in the target game or a trustworthy target-runtime loader.
+
+Until those steps are completed, the platform asset-family mappings are research hypotheses, not a conversion certificate.
