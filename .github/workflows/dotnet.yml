@@ -71,6 +71,10 @@ jobs:
         run: dotnet build Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
       - name: Run Xbox 360 vertex-stream focused tests
         run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
+      - name: Build TT Games MESH 0xAF focused tests
+        run: dotnet build TtGamesMeshAf.Tests/TtGamesMeshAf.Tests.csproj --configuration Release
+      - name: Run TT Games MESH 0xAF focused tests
+        run: dotnet run --project TtGamesMeshAf.Tests/TtGamesMeshAf.Tests.csproj --configuration Release
       - name: Build PS4 metadata focused test project
         run: dotnet build Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
       - name: Run PS4 metadata focused checks
