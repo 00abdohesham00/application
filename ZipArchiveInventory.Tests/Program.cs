@@ -51,6 +51,16 @@ try
     var conflict = new ZipArchiveInventoryService().Inspect(conflictPath);
     Check("Rejects file-versus-directory path conflicts", conflict.PathConflictCount == 1 && !conflict.IsSafeToExtractAsListed);
 
+    string reverseConflictPath = Path.Combine(root, "reverse-conflict.zip");
+    using (var stream = File.Create(reverseConflictPath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        zip.CreateEntry("assets/texture.dds");
+        zip.CreateEntry("assets");
+    }
+    var reverseConflict = new ZipArchiveInventoryService().Inspect(reverseConflictPath);
+    Check("Rejects reverse-ordered file-versus-directory path conflicts", reverseConflict.PathConflictCount == 1 && !reverseConflict.IsSafeToExtractAsListed);
+
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     bool cancellationObserved = false;

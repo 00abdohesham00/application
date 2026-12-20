@@ -73,7 +73,12 @@ public sealed class ZipArchiveInventoryService
                     pathConflicts++;
                     assessment += " File/directory type conflict for the same normalized path.";
                 }
-                else pathKinds[collisionKey] = isDirectory;
+                if (!isDirectory && pathKinds.Keys.Any(existing => existing.StartsWith(collisionKey + "/", StringComparison.OrdinalIgnoreCase)))
+                {
+                    pathConflicts++;
+                    assessment += " This file path is an ancestor of an already inventoried entry.";
+                }
+                pathKinds[collisionKey] = isDirectory;
             }
             long compressed = entry.CompressedLength, uncompressed = entry.Length;
             if (compressed < 0 || uncompressed < 0) throw new InvalidDataException($"ZIP entry '{original}' has a negative declared size.");
