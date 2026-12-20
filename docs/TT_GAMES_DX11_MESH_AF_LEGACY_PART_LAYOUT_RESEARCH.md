@@ -184,3 +184,10 @@ The public DX11 and NXG `VertexDefinition` enums use the following semantic IDs 
 | 13 | lightColSet | Consumed, then discarded |
 
 This table describes the old extractor's semantic names and behavior, not a complete GPU input-layout specification. In particular, the historical reader does not preserve tangent, UV2, skinning, or lighting attributes in its OBJ output. A lossless AssetScene importer must retain the original semantic/type/offset descriptors and raw stream data until each mapping is validated.
+
+
+### 0xAF-specific relative-position override (important inheritance distinction)
+
+The DX11 `MESHAF` class overrides the inherited `MESH2E.ReadRelativePositionList` method. The 0xAF reader must follow the override, not the older inherited cursor sequence. In the override, the relative-position header is followed by a sentinel table and terminator; each list then begins directly with its record count. For an empty list, the parser skips one 4-byte preamble, reads the position-byte length and payload, reads a tuple count and tuple array, then reads an additional unknown-value count and its 4-byte array before a final 4-byte trailer. The reference counter advances for the position payload, optionally for a non-empty tuple array, and once more for the trailing unknown-value array record. For a non-empty list, the override advances twice, consumes 12 bytes per vector record, then skips a 21-byte trailer.
+
+The diagnostic reader now follows this `MESHAF` override, including bounded validation of both tuple and trailing unknown-value counts. Its synthetic fixtures cover empty records, non-empty vector records, and non-empty tuple/unknown-value arrays. This distinction is easy to miss when reading the inheritance chain because `MESH2E` contains a different older relative-position implementation.
