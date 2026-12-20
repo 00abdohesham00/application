@@ -621,6 +621,12 @@
                         VerticalAlignment="Center"
                         Background="#765A36"
                         ToolTip="Extract supported LEGO-era TT Games TSH v4/v5 DDS atlases and crop/trim metadata into a new verified folder"/>
+                <Button Grid.Column="25"
+                        Content="Inspect TT GHG/GSC"
+                        Click="OpenTtGamesGhGInventory_Click"
+                        VerticalAlignment="Center"
+                        Background="#5B526F"
+                        ToolTip="Inventory bounded RESH, 02UN, TXGH, MESH and IVL5 markers and versions; does not decode geometry or convert models"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
