@@ -157,6 +157,11 @@ public static class TtGamesMeshAfRawPayloadExporter
                         "manifest.json", CompressionLevel.Optimal);
                     using Stream manifestStream = manifestEntry.Open();
                     JsonSerializer.Serialize(manifestStream, manifest, ManifestJsonOptions);
+
+                    ZipArchiveEntry structureEntry = archive.CreateEntry(
+                        "structure.json", CompressionLevel.Optimal);
+                    using Stream structureStream = structureEntry.Open();
+                    JsonSerializer.Serialize(structureStream, inventory, ManifestJsonOptions);
                 }
 
                 if (source.Length != inventory.SourceBytes)
