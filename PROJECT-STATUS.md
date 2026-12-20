@@ -1321,3 +1321,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Corrected the DX11 MESH research note after inspecting the decompiled community extractor: it calls `BigEndianBitConverter` for structural values, vertex float/half values and 16-bit index values. The community forum says DX11 changed vertex/index byte order relative to NXG but does not state direction. The previous little-endian assertion was unsupported and has been withdrawn.
 - Changed the PS4 DX11 model profile byte order to `unknown` pending an exact retail sample. This prevents the profile comparison from issuing a false byte-swap recommendation. The Xbox 360 NXG entry remains a hypothesis, not sample-verified.
 - No parser byte order is hard-coded from this unresolved evidence.
+
+
+## 2026-12-20 — Bounded TT Games INFO/NTBL metadata extraction
+
+- Extended the GHG/GSC inspector to parse candidate INFO author/date strings and NTBL name tables using the community-documented big-endian length-prefixed UTF-8 layout.
+- Added strict UTF-8 decoding, a 4 MiB per-string ceiling, remaining-buffer checks, and a 100,000-entry name-table cap. Invalid candidate markers produce warnings rather than aborting the inventory.
+- Added synthetic tests for successful INFO/NTBL extraction and a malicious oversized INFO string length. Updated the WPF inspector status summary to show parsed INFO/NTBL counts.
+- This is metadata-only parsing based on NXG-era community documentation. It does not validate outer RESH/block extents or parse geometry; retail Batman 3 samples remain required.
+- Windows CI verification pending.
