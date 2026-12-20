@@ -736,7 +736,7 @@ f 1 2 3
 
     string originalBlockLayout = File.ReadAllText(generatedBlockLayoutPath);
     string alteredBlockLayout = originalBlockLayout.Replace(
-        blockBatchResult.Items.Single().OutputSha256,
+        blockBatchResult.Items.Single().OutputSha256.ToLowerInvariant(),
         new string('0', 64), StringComparison.Ordinal);
     bool alteredBlockLayoutRejected = false;
     if (!string.Equals(alteredBlockLayout, originalBlockLayout, StringComparison.Ordinal))
@@ -803,8 +803,9 @@ f 1 2 3
             Mips = mips
         };
     }
-    AssetScene allBcFormatsScene = scene with
+    AssetScene allBcFormatsScene = new()
     {
+        Name = "BC1 BC2 BC3 BC5 batch coverage",
         Textures = new[]
         {
             CreateBatchBcTexture(TextureFormat.Bc1, 8),
