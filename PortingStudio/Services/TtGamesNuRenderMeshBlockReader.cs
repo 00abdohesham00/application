@@ -237,7 +237,8 @@ public sealed class TtGamesNuRenderMeshBlockReader
                 $"({diagnosticVertexCount:N0}); candidate range {(candidate.FitsDeclaredOuterBlock ? "fits" : "exceeds")} " +
                 "the provisional outer block" +
                 (candidate.ReadsBeyondProvisionalExtent ? " and reads beyond the current two-byte payload extent" : "") +
-                ". No index interpretation is selected.");
+                (candidate.DecodedCount == 0 ? $". {candidate.Caveat}" : "") +
+                " No index interpretation is selected.");
         }
         if (nonEmptyIndexCount > 0 && nonEmptyVertexCount > 0 &&
             (nonEmptyIndexCount != 1 || nonEmptyVertexCount != 1))
