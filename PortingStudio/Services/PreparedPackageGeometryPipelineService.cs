@@ -128,9 +128,38 @@ public sealed class PreparedPackageGeometryPipelineService
                 assetSceneXenosTextures = new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
                     root, assetSceneTextureEndianMode.Value, cancellationToken);
                 assetSceneXenosTexturesPublished = Directory.Exists(assetSceneXenosTextureOutput);
+                cancellationToken.ThrowIfCancellationRequested();
+                PreparedPackageAssetSceneXenosTextureReport textureReport =
+                    new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+                        root,
+                        Path.Combine(assetSceneXenosTextureOutput,
+                            PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName),
+                        cancellationToken);
+                if (textureReport.ScenesDiscovered != assetSceneXenosTextures.ScenesDiscovered ||
+                    textureReport.TexturesDiscovered != assetSceneXenosTextures.TexturesDiscovered ||
+                    textureReport.TexturesConverted != assetSceneXenosTextures.TexturesConverted ||
+                    textureReport.UnsupportedTexturesSkipped != assetSceneXenosTextures.UnsupportedTexturesSkipped ||
+                    textureReport.OutputBytes != assetSceneXenosTextures.OutputBytes)
+                    throw new InvalidDataException(
+                        "The AssetScene Xenos RGBA texture batch did not match its independently verified report.");
+
                 assetSceneXenosBlockTextures = new PreparedPackageAssetSceneXenosBlockTextureBatchService()
                     .Convert(root, assetSceneTextureEndianMode.Value, cancellationToken);
                 assetSceneXenosBlockTexturesPublished = Directory.Exists(assetSceneXenosBlockTextureOutput);
+                cancellationToken.ThrowIfCancellationRequested();
+                PreparedPackageAssetSceneXenosBlockTextureReport blockTextureReport =
+                    new PreparedPackageAssetSceneXenosBlockTextureBatchService().Verify(
+                        root,
+                        Path.Combine(assetSceneXenosBlockTextureOutput,
+                            PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName),
+                        cancellationToken);
+                if (blockTextureReport.ScenesDiscovered != assetSceneXenosBlockTextures.ScenesDiscovered ||
+                    blockTextureReport.TexturesDiscovered != assetSceneXenosBlockTextures.TexturesDiscovered ||
+                    blockTextureReport.TexturesConverted != assetSceneXenosBlockTextures.TexturesConverted ||
+                    blockTextureReport.UnsupportedTexturesSkipped != assetSceneXenosBlockTextures.UnsupportedTexturesSkipped ||
+                    blockTextureReport.OutputBytes != assetSceneXenosBlockTextures.OutputBytes)
+                    throw new InvalidDataException(
+                        "The AssetScene Xenos block-compressed texture batch did not match its independently verified report.");
             }
             else
             {
