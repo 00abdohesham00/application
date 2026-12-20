@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PortingStudio.Services;
 
 void WritePsmbFixture(string path, ushort version)
