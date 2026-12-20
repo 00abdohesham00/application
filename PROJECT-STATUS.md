@@ -1,3 +1,8 @@
+## 2026-12-20 — Direct part-position window decoding passed Windows CI
+
+- The part-data candidate builder now decodes only the requested vertex window directly from the source buffer instead of decoding the entire vertex list and allocating a second sliced array. It still validates the full list payload range, descriptor layout, part window and finite position values.
+- Windows CI run `50571007736` passed with WPF Release 0 warnings / 0 errors and `ObjAssetScene.Tests` 131/131. The CoreAssetModel and CoreBridge suites passed 138/138 and 17/17 respectively; all other configured focused suites passed. General regression execution remains skipped by workflow policy.
+
 ## 2026-12-20 — DX11/NXG per-part data candidates passed Windows CI
 
 - Added a bounded candidate builder that resolves exactly one position-semantic vertex list referenced by each part, decodes the supported `vec3float` position stream, slices the part's declared vertex window, and joins it with the validated raw 16-bit index draw window.
@@ -77,7 +82,7 @@
 - The inspector's NXG checkbox is separate from the DX11 and NuRenderMesh checkboxes. All three are disabled by default for MESH 0xAF. The NXG reader is not a writer and does not decode payload values or construct AssetScene geometry.
 - No retail Xbox 360 Batman 3 sample has validated the target layout, byte order, per-stream offset conventions or relative-position records. The parsed end offset is not proof of the complete enclosing MESH block boundary.
 - Cross-checked the legacy OBJ exporters: they iterate the selected index-list slice but use inconsistent bases for face indices (`index - NumberVertices`) versus color lookup (`OffsetVertices + index`). The structural readers intentionally preserve raw index bytes rather than copying this unverified formula. Semantic IDs and descriptor type names are now exposed in diagnostic metadata; the research note records the historical decoder's discarded tangent, UV2, skinning and lighting attributes.
-- **Verification:** Windows CI run `50570612029` passed on code commit `073ed48e`, including the new DX11/NXG part-data candidate builder. WPF Release and all configured focused build steps reported 0 warnings / 0 errors; `ObjAssetScene.Tests` passed 131/131, `PortingStudio.CoreAssetModel.Tests` passed 138/138, and `PortingStudio.CoreBridge.Tests` passed 17/17. The other configured focused suites also passed. The general regression execution was explicitly skipped by the branch workflow policy. Earlier run `50569426149` exposed an open ZIP-entry stream lifetime bug; the exporter now disposes each payload entry before creating the next, and run `50569701045` verified the correction.
+- **Verification:** Windows CI run `50571007736` passed on code commit `6eae37cc`, including direct per-part position-window decoding. WPF Release and all configured focused build steps reported 0 warnings / 0 errors; `ObjAssetScene.Tests` passed 131/131, `PortingStudio.CoreAssetModel.Tests` passed 138/138, and `PortingStudio.CoreBridge.Tests` passed 17/17. The other configured focused suites also passed. The general regression execution was explicitly skipped by the branch workflow policy. Earlier run `50569426149` exposed an open ZIP-entry stream lifetime bug; the exporter now disposes each payload entry before creating the next, and run `50569701045` verified the correction.
 
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
