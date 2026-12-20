@@ -48,7 +48,7 @@ public sealed record PreparedPackageAssetSceneXenosBlockTextureResult(
 /// <summary>
 /// Converts embedded AssetScene BC1/BC2/BC3/BC5 textures into verified Xenos-tiled
 /// BC block-compressed intermediates. Outputs are staged and published as one directory.
-/// Pitch is padded to 32 pixels; endian mode is always supplied by the caller.
+/// Block pitch is padded to 32 blocks; endian mode is always supplied by the caller.
 /// </summary>
 public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
 {
