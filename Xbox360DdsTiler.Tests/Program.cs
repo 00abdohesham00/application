@@ -989,5 +989,110 @@ catch (Exception ex)
     Console.WriteLine(ex);
 }
 
+string texture3DPackageRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio-Texture3DMipPackageTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(texture3DPackageRoot);
+try
+{
+    byte[] linearVolume = Enumerable.Range(0, 2 * 2 * 2 * 4)
+        .Select(index => (byte)(index * 7 + 3)).ToArray();
+    byte[] tiledVolume = Xbox360Texture3DTiling.Tile3D(
+        linearVolume, widthInBlocks: 2, heightInBlocks: 2, depthInBlocks: 2,
+        pitchInBlocks: 32, bytesPerBlock: 4);
+    string volumeSourcePath = Path.Combine(texture3DPackageRoot, "volume.xenos.bin");
+    File.WriteAllBytes(volumeSourcePath, tiledVolume);
+
+    string validPlanPath = Path.Combine(texture3DPackageRoot, "volume-plan.json");
+    File.WriteAllText(validPlanPath, JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        levels = new[]
+        {
+            new
+            {
+                dataOffset = 0L,
+                dataLength = tiledVolume.Length,
+                widthInBlocks = 2,
+                heightInBlocks = 2,
+                depthInBlocks = 2,
+                pitchInBlocks = 32,
+                bytesPerBlock = 4,
+                endianMode = "None"
+            }
+        }
+    }));
+    IReadOnlyList<Xbox360Texture3DMipLevelDescriptor> volumePlan =
+        new Xbox360Texture3DMipPackagePlanReader().Read(validPlanPath);
+    Check("3D mip plan reader accepts an explicitly bounded volume level",
+        volumePlan.Count == 1 && volumePlan[0].DepthInBlocks == 2 &&
+        volumePlan[0].DataLength == tiledVolume.Length);
+
+    string overlappingPlanPath = Path.Combine(texture3DPackageRoot, "overlapping-volume-plan.json");
+    File.WriteAllText(overlappingPlanPath, JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        levels = new[]
+        {
+            new
+            {
+                dataOffset = 0L, dataLength = tiledVolume.Length,
+                widthInBlocks = 2, heightInBlocks = 2, depthInBlocks = 2,
+                pitchInBlocks = 32, bytesPerBlock = 4, endianMode = "None"
+            },
+            new
+            {
+                dataOffset = 0L, dataLength = tiledVolume.Length,
+                widthInBlocks = 2, heightInBlocks = 2, depthInBlocks = 2,
+                pitchInBlocks = 32, bytesPerBlock = 4, endianMode = "None"
+            }
+        }
+    }));
+    bool overlappingVolumePlanRejected = false;
+    try { _ = new Xbox360Texture3DMipPackagePlanReader().Read(overlappingPlanPath); }
+    catch (InvalidDataException) { overlappingVolumePlanRejected = true; }
+    Check("3D mip plan reader rejects overlapping source subresource ranges",
+        overlappingVolumePlanRejected);
+
+    string volumeOutputDirectory = Path.Combine(texture3DPackageRoot, "volume-package");
+    Xbox360TextureMipPackageResult volumePackage =
+        new Xbox360Texture3DMipPackageBuilder().Build(
+            volumeSourcePath, volumeOutputDirectory, volumePlan);
+    Xbox360TextureMipPackageVerificationReport volumeVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, volumeSourcePath);
+    Check("3D mip package builder publishes a source-verified package",
+        volumeVerification.IsValid && volumeVerification.SourceVerified &&
+        volumeVerification.ActualSourceBytes == tiledVolume.Length &&
+        volumeVerification.ActualSourceSha256 == volumePackage.Manifest.SourceSha256);
+    Check("3D mip package payload round-trips to the exact linear volume block order",
+        File.ReadAllBytes(volumePackage.TextureDataPath).SequenceEqual(linearVolume) &&
+        volumePackage.Manifest.Levels.Single().DepthInBlocks == 2);
+
+    File.WriteAllBytes(volumeSourcePath, tiledVolume.Select(value => (byte)(value ^ 0x5A)).ToArray());
+    Xbox360TextureMipPackageVerificationReport changedVolumeSource =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, volumeSourcePath);
+    Check("3D mip package source verification rejects a changed original volume",
+        !changedVolumeSource.IsValid && !changedVolumeSource.SourceVerified);
+}
+catch (Exception ex)
+{
+    Check("Explicit 3D mip package integration tests complete", false);
+    Console.WriteLine(ex);
+}
+finally
+{
+    try
+    {
+        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+            texture3DPackageRoot, "3D texture package test cleanup");
+    }
+    catch (Exception ex)
+    {
+        Check("3D texture package test cleanup", false);
+        Console.WriteLine(ex);
+    }
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
