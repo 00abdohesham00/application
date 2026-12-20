@@ -60,15 +60,19 @@ The extractor's variable-type table gives these byte widths:
 
 Unknown type IDs must be rejected; never infer a stride from the file's remaining length.
 
-## Mixed byte order: do not normalize the whole block
+## Byte order: resolve the contradictory evidence before decoding
 
-The decompiled DX11 reader uses big-endian reads for structural counts and offsets, but host-little-endian `BitConverter` reads for float/half vertex values and 16-bit index values. This matches the community report that DX11 changed vertex and index data byte order relative to NXG. It is evidence for a **mixed-endian layout**, not permission to byte-swap the entire MESH block.
+The community discussion says the DX11 variant changed vertex and index byte order relative to NXG, but does not state the direction in the quoted post. The decompiled `ExtractDx11MESH` source consistently calls `BigEndianBitConverter` for structural counts, vertex float/half values, and 16-bit index values. Its vertex-list reader also uses that helper for the numeric payloads; the part reader uses it for the index-list values. The helper is supplied as a DLL in that repository, so the exact implementation is not present alongside the decompiled source.
 
-A future parser should name byte order per field:
-- structural counts, offsets and descriptor fields: big-endian in the referenced reader;
-- vertex scalar payloads: little-endian in the referenced reader;
-- index payload: little-endian in the referenced reader;
-- any exceptions must be confirmed from real samples.
+These two pieces of evidence do **not** justify the previous claim that DX11 vertex/index payloads are little-endian. The parser must not assume a mixed-endian layout based on host `BitConverter` behavior: the decompiled source does not call host `BitConverter` directly for those values.
+
+Current safe conclusion:
+- the DX11 extractor treats the structural fields as big-endian;
+- the DX11 extractor also routes vertex scalar and index reads through a helper explicitly named `BigEndianBitConverter`;
+- the forum reports a byte-order change relative to NXG but does not establish direction;
+- the NXG community format notes describe big-endian data for a different title/build, which is not sufficient to resolve the Batman 3 DX11-vs-NXG pair.
+
+Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retail-sample verification**. Keep the decoder's byte order explicit/configurable at field level, but do not implement a guessed little-endian payload path. Compare known values from the same model on PS4 and Xbox 360 before promoting either profile from hypothesis.
 
 ## Known gaps in the historical extractor
 
@@ -80,7 +84,7 @@ A future parser should name byte order per field:
 ## Safe implementation plan
 
 1. Keep the existing marker inventory as discovery only; do not make it the parser.
-2. Add a bounded cursor with explicit big-endian structural reads and little-endian vertex/index reads.
+2. Add a bounded cursor with explicit per-field byte-order selection; default no byte-order assumption for vertex/index payloads until retail samples resolve the conflicting evidence.
 3. Dispatch the MESH payload by its exact version and reject unsupported versions.
 4. Parse vertex-list definitions into explicit descriptors; validate semantic/type IDs, offsets, computed stride, vertex counts, and all byte ranges before allocation.
 5. Track new-object IDs and back-references with a bounded object table; reject forward, missing, duplicate or out-of-range references.
