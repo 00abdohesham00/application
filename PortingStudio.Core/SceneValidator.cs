@@ -9,9 +9,10 @@ public sealed record SceneValidationReport(IReadOnlyList<SceneValidationIssue> I
 
 public static class SceneValidator
 {
-    public static SceneValidationReport Validate(SceneModel scene)
+    public static SceneValidationReport Validate(SceneModel scene, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
         var issues = new List<SceneValidationIssue>();
         void Add(string code, string path, string message) => issues.Add(new(code, path, message));
 
@@ -19,19 +20,26 @@ public static class SceneValidator
         if (string.IsNullOrWhiteSpace(scene.SourceGame)) Add("SOURCE_GAME", "sourceGame", "Source game is required.");
         if (string.IsNullOrWhiteSpace(scene.SourceAsset)) Add("SOURCE_ASSET", "sourceAsset", "Source asset identity is required.");
 
-        var materialIds = UniqueIds(scene.Materials.Select(x => x.Id), "materials", Add);
-        var textureIds = UniqueIds(scene.Textures.Select(x => x.Id), "textures", Add);
-        var skeletonIds = UniqueIds(scene.Skeletons.Select(x => x.Id), "skeletons", Add);
-        UniqueIds(scene.Meshes.Select(x => x.Id), "meshes", Add);
-        UniqueIds(scene.Animations.Select(x => x.Id), "animations", Add);
+        var materialIds = UniqueIds(scene.Materials.Select(x => x.Id), "materials", Add, cancellationToken);
+        var textureIds = UniqueIds(scene.Textures.Select(x => x.Id), "textures", Add, cancellationToken);
+        var skeletonIds = UniqueIds(scene.Skeletons.Select(x => x.Id), "skeletons", Add, cancellationToken);
+        UniqueIds(scene.Meshes.Select(x => x.Id), "meshes", Add, cancellationToken);
+        UniqueIds(scene.Animations.Select(x => x.Id), "animations", Add, cancellationToken);
 
         foreach (var material in scene.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             foreach (var slot in material.TextureSlots)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!textureIds.Contains(slot.Value))
                     Add("TEXTURE_REFERENCE", $"materials[{material.Id}].textureSlots[{slot.Key}]", $"Texture '{slot.Value}' does not exist.");
+            }
+        }
 
         foreach (var texture in scene.Textures)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (texture.Width <= 0 || texture.Height <= 0)
                 Add("TEXTURE_DIMENSIONS", $"textures[{texture.Id}]", "Texture dimensions must be positive.");
             if (!string.IsNullOrEmpty(texture.ContentSha256) &&
@@ -41,6 +49,7 @@ public static class SceneValidator
 
         foreach (var mesh in scene.Meshes)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string path = $"meshes[{mesh.Id}]";
             if (mesh.VertexCount < 0 || mesh.IndexCount < 0 || mesh.VertexStride <= 0)
                 Add("MESH_COUNTS", path, "Counts must be non-negative and vertex stride must be positive.");
@@ -58,20 +67,24 @@ public static class SceneValidator
         var bonesBySkeleton = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (var skeleton in scene.Skeletons)
         {
-            var ids = UniqueIds(skeleton.Bones.Select(x => x.Id), $"skeletons[{skeleton.Id}].bones", Add);
+            cancellationToken.ThrowIfCancellationRequested();
+            var ids = UniqueIds(skeleton.Bones.Select(x => x.Id), $"skeletons[{skeleton.Id}].bones", Add, cancellationToken);
             bonesBySkeleton[skeleton.Id] = ids;
             for (int i = 0; i < skeleton.Bones.Count; i++)
             {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                 int parent = skeleton.Bones[i].ParentIndex;
                 if (parent < -1 || parent >= skeleton.Bones.Count || parent == i)
                     Add("BONE_PARENT", $"skeletons[{skeleton.Id}].bones[{i}]", "Bone parent index is outside the skeleton or self-referential.");
             }
             for (int i = 0; i < skeleton.Bones.Count; i++)
             {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                 var visited = new HashSet<int>();
                 int current = i;
                 while (current >= 0 && current < skeleton.Bones.Count)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!visited.Add(current))
                     {
                         Add("BONE_CYCLE", $"skeletons[{skeleton.Id}].bones[{i}]", "Bone hierarchy contains a parent cycle.");
@@ -84,6 +97,7 @@ public static class SceneValidator
 
         foreach (var animation in scene.Animations)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string path = $"animations[{animation.Id}]";
             if (!skeletonIds.Contains(animation.SkeletonId))
             {
@@ -95,11 +109,13 @@ public static class SceneValidator
             if (!bonesBySkeleton.TryGetValue(animation.SkeletonId, out var boneIds)) continue;
             foreach (var track in animation.Tracks)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!boneIds.Contains(track.BoneId))
                     Add("ANIMATION_BONE", path, $"Bone '{track.BoneId}' does not exist in the referenced skeleton.");
                 double previous = -1;
                 foreach (double time in track.KeyTimesSeconds)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (!double.IsFinite(time) || time < 0 || time < previous || time > animation.DurationSeconds)
                         Add("ANIMATION_KEY_TIME", path, "Key times must be finite, ordered, non-negative and within the animation duration.");
                     previous = time;
@@ -109,6 +125,7 @@ public static class SceneValidator
 
         foreach (var provenance in scene.Provenance)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(provenance.AssetId) || string.IsNullOrWhiteSpace(provenance.SourcePath) ||
                 string.IsNullOrWhiteSpace(provenance.Decoder))
                 Add("PROVENANCE_REQUIRED", "provenance", "Asset id, source path and decoder are required.");
@@ -120,12 +137,13 @@ public static class SceneValidator
     }
 
     private static HashSet<string> UniqueIds(IEnumerable<string> values, string path,
-        Action<string, string, string> add)
+        Action<string, string, string> add, CancellationToken cancellationToken)
     {
         var result = new HashSet<string>(StringComparer.Ordinal);
         int index = 0;
         foreach (string id in values)
         {
+            if ((index & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(id))
                 add("ID_REQUIRED", $"{path}[{index}]", "Stable non-empty id is required.");
             else if (!result.Add(id))
