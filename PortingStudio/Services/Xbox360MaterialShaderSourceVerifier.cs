@@ -9,6 +9,8 @@ public sealed record Xbox360MaterialShaderSourceVerificationReport(
     bool IsValid,
     int MaterialsVerified,
     int ShaderFilesVerified,
+    int TexturesVerified,
+    long TextureBytesVerified,
     IReadOnlyList<string> Issues);
 
 /// <summary>
@@ -58,8 +60,56 @@ public sealed class Xbox360MaterialShaderSourceVerifier
                 ?? throw new InvalidDataException("MTL inspection returned no material descriptions.");
             Xbox360ShaderPackage expected = new Xbox360MaterialShaderGenerator().Generate(
                 descriptions, cancellationToken: cancellationToken);
+            string assetRoot = Path.GetFullPath(assetRootDirectory ?? Path.GetDirectoryName(mtl)!);
+            FileSystemPathSafety.RejectReparsePoints(assetRoot, "Source-aware material texture root");
+            var bundledTextures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var bundledMaterials = new List<Xbox360MaterialBinding>(expected.Materials.Count);
+            long bundledTextureBytes = 0;
+            int nextTextureId = 0;
+            foreach (Xbox360MaterialBinding materialBinding in expected.Materials)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (materialBinding.SourceIndex < 0 || materialBinding.SourceIndex >= descriptions.Count)
+                    throw new InvalidDataException("Regenerated material binding has an invalid source index.");
+                ConvertedMaterialDescription sourceMaterial = descriptions[materialBinding.SourceIndex];
+                var samplers = new List<Xbox360SamplerBinding>(materialBinding.Samplers.Count);
+                foreach (Xbox360SamplerBinding sampler in materialBinding.Samplers)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    MaterialTextureReference? texture = sourceMaterial.Textures.FirstOrDefault(candidate =>
+                        candidate.Property.Equals(sampler.Property, StringComparison.OrdinalIgnoreCase) &&
+                        candidate.RelativePath.Equals(sampler.RelativePath, StringComparison.Ordinal));
+                    if (texture is null || !texture.Exists || string.IsNullOrWhiteSpace(texture.ResolvedPath))
+                        throw new InvalidDataException(
+                            $"Material '{materialBinding.MaterialName}' sampler '{sampler.Property}' has no safely resolved source texture.");
+                    string sourceTexture = Path.GetFullPath(texture.ResolvedPath);
+                    string rootPrefix = assetRoot.EndsWith(Path.DirectorySeparatorChar)
+                        ? assetRoot : assetRoot + Path.DirectorySeparatorChar;
+                    if (!sourceTexture.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) &&
+                        !sourceTexture.Equals(assetRoot, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Texture '{texture.RelativePath}' resolves outside the selected asset root.");
+                    FileSystemPathSafety.RejectReparsePoints(sourceTexture, "Source-aware material texture");
+                    if (!bundledTextures.TryGetValue(sourceTexture, out string? packagePath))
+                    {
+                        var info = new FileInfo(sourceTexture);
+                        if (info.Length is < 0 or > MaximumAggregateShaderBytes * 16 ||
+                            bundledTextureBytes > 512L * 1024 * 1024 - info.Length)
+                            throw new InvalidDataException("Source material textures exceed the 512 MiB package limit.");
+                        string extension = Path.GetExtension(sourceTexture).ToLowerInvariant();
+                        if (extension.Length > 16 ||
+                            extension.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch != '.'))
+                            extension = ".bin";
+                        packagePath = $"textures/texture_{nextTextureId++:D4}{extension}";
+                        bundledTextures.Add(sourceTexture, packagePath);
+                        bundledTextureBytes = checked(bundledTextureBytes + info.Length);
+                    }
+                    samplers.Add(sampler with { RelativePath = packagePath });
+                }
+                bundledMaterials.Add(materialBinding with { Samplers = samplers });
+            }
             expected = expected with
             {
+                Materials = bundledMaterials,
                 Limitations = expected.Limitations.Concat(new[]
                 {
                     "Referenced source textures are bundled unchanged under textures/; this is not Xenos tiling, endian conversion, mip packing or native GPU texture output."
@@ -129,10 +179,49 @@ public sealed class Xbox360MaterialShaderSourceVerifier
                 shaderFilesVerified++;
             }
 
+            int texturesVerified = 0;
+            long textureBytesVerified = 0;
+            foreach ((string sourceTexture, string packagePath) in bundledTextures)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string packagedTexture = Path.Combine(
+                    root, packagePath.Replace('/', Path.DirectorySeparatorChar));
+                FileSystemPathSafety.RejectReparsePoints(sourceTexture, "Source-aware material texture input");
+                FileSystemPathSafety.RejectReparsePoints(packagedTexture, "Source-aware bundled material texture");
+                using var sourceStream = new FileStream(
+                    sourceTexture, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.SequentialScan);
+                using var packageStream = new FileStream(
+                    packagedTexture, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.SequentialScan);
+                if (sourceStream.Length != packageStream.Length)
+                    throw new InvalidDataException(
+                        $"Bundled texture '{packagePath}' length differs from its original source.");
+                byte[] sourceBuffer = new byte[128 * 1024];
+                byte[] packageBuffer = new byte[128 * 1024];
+                long remaining = sourceStream.Length;
+                while (remaining > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int count = (int)Math.Min(sourceBuffer.Length, remaining);
+                    sourceStream.ReadExactly(sourceBuffer.AsSpan(0, count));
+                    packageStream.ReadExactly(packageBuffer.AsSpan(0, count));
+                    if (!sourceBuffer.AsSpan(0, count).SequenceEqual(packageBuffer.AsSpan(0, count)))
+                        throw new InvalidDataException(
+                            $"Bundled texture '{packagePath}' differs from its original source bytes.");
+                    remaining -= count;
+                }
+                textureBytesVerified = checked(textureBytesVerified + sourceStream.Length);
+                if (textureBytesVerified > 512L * 1024 * 1024)
+                    throw new InvalidDataException("Source-verified bundled textures exceed the 512 MiB aggregate limit.");
+                texturesVerified++;
+            }
+
             if (!string.Equals(HashFile(mtl, cancellationToken), sourceHash, StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Original MTL source changed during source-aware shader verification.");
             FileSystemPathSafety.RejectReparsePoints(root, "Source-aware material shader package");
-            return new(true, materialsVerified, shaderFilesVerified, issues.AsReadOnly());
+            return new(true, materialsVerified, shaderFilesVerified,
+                texturesVerified, textureBytesVerified, issues.AsReadOnly());
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
@@ -141,7 +230,8 @@ public sealed class Xbox360MaterialShaderSourceVerifier
             System.Security.SecurityException or DecoderFallbackException)
         {
             issues.Add(ex.Message);
-            return new(false, materialsVerified, shaderFilesVerified, issues.AsReadOnly());
+            return new(false, materialsVerified, shaderFilesVerified,
+                0, 0, issues.AsReadOnly());
         }
     }
 
