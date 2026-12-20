@@ -30,6 +30,22 @@ try
     Check("Persists ZIP inventory as strict JSON with a source SHA-256", reopenedInventory.Report.EntryCount == safe.EntryCount && reopenedInventory.ArchiveSha256.Length == 64);
     var verifiedInventory = inventoryFiles.VerifyAgainstArchive(inventoryReportPath, safePath);
     Check("Revalidates a saved ZIP inventory against the unchanged source archive", verifiedInventory.EntryCount == safe.EntryCount);
+    string candidateExportPath = Path.Combine(root, "candidate-export");
+    var exportManifest = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath);
+    Check("Exports inventoried candidate bytes into a new staged directory with per-file SHA-256 evidence",
+        exportManifest.ExportedFileCount == safe.AssetCandidates.Count &&
+        File.ReadAllText(Path.Combine(candidateExportPath, "textures", "albedo.dds")) == "fixture" &&
+        exportManifest.Files.Any(item => item.ArchivePath == "models/hero.glb" && item.Sha256.Length == 64) &&
+        File.Exists(Path.Combine(candidateExportPath, "candidate-export-manifest.json")));
+    bool existingExportRejected = false;
+    try { _ = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath); }
+    catch (IOException) { existingExportRejected = true; }
+    Check("Refuses to merge with or overwrite an existing candidate export directory", existingExportRejected);
+    bool hostileExportRejected = false;
+    try { _ = new ZipArchiveCandidateExportService().ExportCandidates(hostilePath, Path.Combine(root, "hostile-export")); }
+    catch (InvalidDataException) { hostileExportRejected = true; }
+    Check("Blocks candidate export from archives with unsafe paths or duplicate targets", hostileExportRejected);
+
 
     string modifiedArchivePath = Path.Combine(root, "modified.zip");
     File.Copy(safePath, modifiedArchivePath);
