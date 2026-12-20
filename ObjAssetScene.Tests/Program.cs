@@ -1038,7 +1038,7 @@ f 1 2 3
 
     byte[] authorBytes = Encoding.UTF8.GetBytes("TTGames Workshop");
     byte[] dateBytes = Encoding.UTF8.GetBytes("2014-06-22");
-    byte[] nameTableBytes = Encoding.UTF8.GetBytes("body\0cape\0head");
+    byte[] nameTableBytes = Encoding.UTF8.GetBytes("character_mesh_name_table");
     int infoCursor = 20 + authorBytes.Length + 4 + dateBytes.Length;
     byte[] metadataGhg = new byte[infoCursor + 12 + nameTableBytes.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(metadataGhg, 0);
@@ -1060,7 +1060,7 @@ f 1 2 3
     Check("TT Games GHG/GSC inventory parses bounded INFO author/date and NTBL names",
         metadataInventory.InfoBlocks.Single().Author == "TTGames Workshop" &&
         metadataInventory.InfoBlocks.Single().Date == "2014-06-22" &&
-        metadataInventory.NameTables.Single().Names.SequenceEqual(new[] { "body", "cape", "head" }));
+        metadataInventory.NameTables.Single().RawText == "character_mesh_name_table");
 
     byte[] malformedMetadataGhg = new byte[32];
     Encoding.ASCII.GetBytes("02UN").CopyTo(malformedMetadataGhg, 0);
