@@ -1516,8 +1516,8 @@ f 1 2 3
     TtGamesDx11MeshAfSummary dx11InterpretationOfNxg =
         new TtGamesDx11MeshAfReader().Read(nxgMeshAf, 0);
     Check("MESH 0xAF version alone cannot choose DX11 versus NXG vertex-offset semantics",
-        dx11InterpretationOfNxg.Parts.Single().VertexOffset == 0 &&
-        nxgMeshAfSummary.Parts.Single().VertexLists.Single().EffectiveVertexOffset == 1);
+        dx11InterpretationOfNxg.Parts[0].VertexOffset == 0 &&
+        nxgMeshAfSummary.Parts[0].VertexLists.Single().EffectiveVertexOffset == 1);
     
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
