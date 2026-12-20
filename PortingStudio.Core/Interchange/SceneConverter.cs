@@ -20,14 +20,18 @@ public sealed record SceneToAssetResult(AssetScene? Asset, ConversionReport Repo
 public static class SceneConverter
 {
     // ------------------------------------------------------------------ AssetScene -> SceneModel
-    public static AssetToSceneResult ToScene(AssetScene a, ConversionOptions? options = null)
+    public static AssetToSceneResult ToScene(AssetScene a, ConversionOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(a);
+        cancellationToken.ThrowIfCancellationRequested();
         options ??= new ConversionOptions();
         var rep = new ConversionReport();
-        var v = AssetSceneValidator.Validate(a);
+        var v = AssetSceneValidator.Validate(a, cancellationToken);
         foreach (var f in v.Findings)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Add(DiagnosticKind.Invalid, f.Severity, "SRC-" + f.RuleId, f.Location, f.Message);
+        }
         if (!v.IsValid) return new AssetToSceneResult(null, null, null, rep);
 
         var bb = new SceneBufferBuilder();
@@ -36,8 +40,15 @@ public static class SceneConverter
 
         foreach (var m in a.Meshes)
         {
-            var streams = m.Streams.Select(s => { var seg = bb.Add(s.Data); return new StreamSidecar(s.Index, s.Stride, s.VertexCount, s.Elements, seg.Offset, seg.Length); }).ToList();
-            var wide = SceneBuffers.WidenIndices(m.Indices);
+            cancellationToken.ThrowIfCancellationRequested();
+            var streams = new List<StreamSidecar>();
+            foreach (var s in m.Streams)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var seg = bb.Add(s.Data);
+                streams.Add(new StreamSidecar(s.Index, s.Stride, s.VertexCount, s.Elements, seg.Offset, seg.Length));
+            }
+            var wide = SceneBuffers.WidenIndices(m.Indices, cancellationToken);
             var iseg = bb.Add(wide);
             var idx = new IndexSidecar(m.Indices.Format, m.Indices.Primitive, m.Indices.Count, iseg.Offset, iseg.Length);
             if (m.Indices.Format == IndexFormat.UInt16)
@@ -58,6 +69,7 @@ public static class SceneConverter
             var subSide = new List<SubMeshSidecar>();
             for (int k = 0; k < subs.Count; k++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var sm = subs[k];
                 string sceneId = subs.Count == 1 ? m.Id : $"{m.Id}#sub{k}";
                 if (sm.BaseVertex > streams[0].VertexCount)
@@ -73,6 +85,7 @@ public static class SceneConverter
         var texSide = new List<TextureSidecar>();
         foreach (var t in a.Textures)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var seg = bb.Add(t.Data);
             texSide.Add(new TextureSidecar(t.Id, t.Name, t.Provenance, t.Kind, t.Format, t.ColorSpace, t.Alpha, t.Layout, t.Width, t.Height, t.Depth, t.ArraySize, t.Mips, seg.Offset, seg.Length));
             rep.Info(DiagnosticKind.Relocated, "TEX-ATTRS", t.Id, "Mip chain, colour space, alpha mode, memory layout, surface kind and pixel data are preserved in the sidecar/buffer set only.");
@@ -83,11 +96,15 @@ public static class SceneConverter
         }
         var matSide = a.Materials.Select(x => new MaterialSidecar(x.Id, x.Name, x.Provenance, x.Alpha, x.TwoSided, x.Parameters, x.SourceFeatures)).ToList();
         foreach (var x in a.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             if (x.Parameters.Count > 0 || x.SourceFeatures.Count > 0 || x.Alpha != AlphaMode.None || x.TwoSided)
                 rep.Info(DiagnosticKind.Relocated, "MAT-PARAMS", x.Id, "Scalar/vector parameters, source features, alpha mode and two-sided state are preserved in the sidecar only.");
+        }
         var sklSide = a.Skeletons.Select(x => new SkeletonSidecar(x.Id, x.Name, x.Provenance, x.Coordinates, x.Joints)).ToList();
         foreach (var x in a.Skeletons)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Info(DiagnosticKind.Transformed, "SKL-BONEIDS", x.Id, "Bone ids were generated deterministically as '<skeleton>/bone<N>'.");
             rep.Info(DiagnosticKind.Relocated, "SKL-TRANSFORMS", x.Id, "Local transforms and inverse-bind matrices are preserved in the sidecar only.");
         }
@@ -117,6 +134,7 @@ public static class SceneConverter
         var animations = new List<SceneAnimation>();
         foreach (var c in a.Clips)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             double maxKey = c.Channels.Count == 0 ? 0 : c.Channels.Max(ch => (double)ch.Times[^1]);
             double dur = Math.Max(c.DurationSeconds, maxKey);
             if (dur > c.DurationSeconds)
@@ -137,7 +155,10 @@ public static class SceneConverter
         var prov = new List<AssetProvenance>();
         foreach (var (id, p) in a.Meshes.Select(x => (x.Id, x.Provenance)).Concat(a.Materials.Select(x => (x.Id, x.Provenance)))
                      .Concat(a.Textures.Select(x => (x.Id, x.Provenance))).Concat(a.Skeletons.Select(x => (x.Id, x.Provenance))).Concat(a.Clips.Select(x => (x.Id, x.Provenance))))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             prov.Add(MapProvenance(id, p, rep));
+        }
 
         var scene = new SceneModel
         {
@@ -154,7 +175,7 @@ public static class SceneConverter
             Name = a.Name, GameProfileId = a.GameProfileId, BufferLength = len, BufferSha256 = SafeIo.Sha256Hex(blob),
             Meshes = meshSide, Textures = texSide, Materials = matSide, Skeletons = sklSide, Clips = clipSide,
         };
-        foreach (var i in SceneValidator.Validate(scene).Issues)
+        foreach (var i in SceneValidator.Validate(scene, cancellationToken).Issues)
             rep.Error(DiagnosticKind.Invalid, "SCN-" + i.Code, i.Path, i.Message);
         return new AssetToSceneResult(scene, side, blob, rep);
     }
@@ -179,12 +200,17 @@ public static class SceneConverter
     }
 
     // ------------------------------------------------------------------ SceneModel (+ sidecar) -> AssetScene
-    public static SceneToAssetResult FromScene(SceneModel scene, SceneSidecar? sidecar, byte[]? buffers, ConversionOptions? options = null)
+    public static SceneToAssetResult FromScene(SceneModel scene, SceneSidecar? sidecar, byte[]? buffers, ConversionOptions? options = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        cancellationToken.ThrowIfCancellationRequested();
         options ??= new ConversionOptions();
         var rep = new ConversionReport();
-        foreach (var i in SceneValidator.Validate(scene).Issues) rep.Error(DiagnosticKind.Invalid, "SCN-" + i.Code, i.Path, i.Message);
+        foreach (var i in SceneValidator.Validate(scene, cancellationToken).Issues)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            rep.Error(DiagnosticKind.Invalid, "SCN-" + i.Code, i.Path, i.Message);
+        }
         if (rep.HasErrors) return new SceneToAssetResult(null, rep);
 
         if (sidecar != null)
@@ -225,19 +251,24 @@ public static class SceneConverter
         var claimed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var ms in sidecar?.Meshes ?? Array.Empty<MeshSidecar>())
         {
-            foreach (var x in ms.SubMeshes) claimed.Add(x.SceneMeshId);
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var x in ms.SubMeshes) { cancellationToken.ThrowIfCancellationRequested(); claimed.Add(x.SceneMeshId); }
             var present = ms.SubMeshes.Where(x => sceneMeshes.ContainsKey(x.SceneMeshId)).ToList();
             if (present.Count == 0) { rep.Info(DiagnosticKind.Discarded, "MSH-REMOVED", ms.Id, "Mesh was removed from the SceneModel and is not part of the result."); continue; }
-            var m = RebuildMesh(ms, present, sceneMeshes, buffers!, rep);
+            var m = RebuildMesh(ms, present, sceneMeshes, buffers!, rep, cancellationToken);
             if (m != null) meshes.Add(m);
         }
         foreach (var sm in scene.Meshes.Where(x => !claimed.Contains(x.Id)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Error(DiagnosticKind.Missing, "MSH-NO-LAYOUT", sm.Id, "SceneModel mesh has no sidecar entry: vertex semantics, element formats and index format are unknown, so the mesh was not converted (it was not guessed).");
+        }
 
         // ---- textures
         var seenTex = new HashSet<string>(StringComparer.Ordinal);
         foreach (var ts in sidecar?.Textures ?? Array.Empty<TextureSidecar>())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             seenTex.Add(ts.Id);
             if (!sceneTex.TryGetValue(ts.Id, out var st)) { rep.Info(DiagnosticKind.Discarded, "TEX-REMOVED", ts.Id, "Texture was removed from the SceneModel and is not part of the result."); continue; }
             if (!SceneBuffers.TrySlice(buffers!, ts.Offset, ts.Length, out var data)) { rep.Error(DiagnosticKind.Invalid, "SC-RANGE", ts.Id, "Texture data range lies outside the buffer set."); continue; }
@@ -256,6 +287,7 @@ public static class SceneConverter
             rep.Info(DiagnosticKind.Discarded, "MAT-REMOVED", removed, "Material was removed from the SceneModel and is not part of the result.");
         foreach (var sm in scene.Materials)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (msById.TryGetValue(sm.Id, out var side))
                 materials.Add(new MaterialAsset(sm.Id, sm.Name, ProvFor(sm.Id, side.Provenance), side.Alpha, side.TwoSided, new Dictionary<string, string>(sm.TextureSlots, StringComparer.Ordinal), side.Parameters, side.SourceFeatures));
             else if (options.AllowApproximation)
@@ -272,12 +304,14 @@ public static class SceneConverter
             rep.Info(DiagnosticKind.Discarded, "SKL-REMOVED", removed, "Skeleton was removed from the SceneModel and is not part of the result.");
         foreach (var sk in scene.Skeletons)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (ssById.TryGetValue(sk.Id, out var side))
             {
                 if (side.Joints.Count != sk.Bones.Count) { rep.Error(DiagnosticKind.Invalid, "SKL-SCENE-MISMATCH", sk.Id, $"SceneModel has {sk.Bones.Count} bones but the sidecar has {side.Joints.Count} joints."); continue; }
                 var joints = new List<Joint>();
                 for (int i = 0; i < sk.Bones.Count; i++)
                 {
+                    if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                     var j = side.Joints[i];
                     if (j.ParentIndex != sk.Bones[i].ParentIndex) rep.Info(DiagnosticKind.Transformed, "SKL-PARENT-EDITED", sk.Id, $"Bone {i} parent was changed in the SceneModel; the SceneModel value is used.");
                     joints.Add(j with { Name = sk.Bones[i].Name, ParentIndex = sk.Bones[i].ParentIndex });
@@ -299,12 +333,14 @@ public static class SceneConverter
             rep.Info(DiagnosticKind.Discarded, "ANM-REMOVED", removed, "Animation was removed from the SceneModel and is not part of the result.");
         foreach (var an in scene.Animations)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!csById.TryGetValue(an.Id, out var side)) { rep.Error(DiagnosticKind.Missing, "ANM-NO-KEYS", an.Id, "No sidecar entry: key values are unavailable and cannot be approximated; animation not converted."); continue; }
             if (side.Channels.Count != an.Tracks.Count) { rep.Error(DiagnosticKind.Invalid, "ANM-SCENE-MISMATCH", an.Id, $"SceneModel has {an.Tracks.Count} tracks but the sidecar has {side.Channels.Count} channels."); continue; }
             var bones = sceneSkl[an.SkeletonId].Bones;
             var channels = new List<AnimationChannel>(); bool ok = true;
             for (int i = 0; i < an.Tracks.Count && ok; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var tr = an.Tracks[i]; var ch = side.Channels[i];
                 int joint = bones.FindIndex(b => b.Id == tr.BoneId);
                 if (tr.KeyTimesSeconds.Count != ch.Times.Length || tr.KeyTimesSeconds.Where((t, k) => (float)t != ch.Times[k]).Any())
@@ -321,6 +357,7 @@ public static class SceneConverter
         var sklIds = skeletons.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         for (int i = 0; i < materials.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var dead = materials[i].TextureSlots.Where(kv => !texIds.Contains(kv.Value)).Select(kv => kv.Key).ToList();
             if (dead.Count == 0) continue;
             foreach (var slot in dead) rep.Warn(DiagnosticKind.Discarded, "REF-TEXTURE-DROPPED", materials[i].Id, $"Texture slot '{slot}' was dropped because its texture was not converted.");
@@ -328,6 +365,7 @@ public static class SceneConverter
         }
         for (int i = 0; i < meshes.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var m = meshes[i];
             var subs = m.SubMeshes.Select(s =>
             {
@@ -349,16 +387,21 @@ public static class SceneConverter
             GameProfileId = sidecar?.GameProfileId ?? (scene.SourceGame == "unknown" ? null : scene.SourceGame),
             Meshes = meshes, Materials = materials, Textures = textures, Skeletons = skeletons, Clips = clips,
         };
-        var v = AssetSceneValidator.Validate(asset);
-        foreach (var f in v.Findings) rep.Add(DiagnosticKind.Invalid, f.Severity, "DST-" + f.RuleId, f.Location, f.Message);
+        var v = AssetSceneValidator.Validate(asset, cancellationToken);
+        foreach (var f in v.Findings)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            rep.Add(DiagnosticKind.Invalid, f.Severity, "DST-" + f.RuleId, f.Location, f.Message);
+        }
         return new SceneToAssetResult(v.IsValid ? asset : null, rep);
     }
 
-    private static MeshAsset? RebuildMesh(MeshSidecar ms, List<SubMeshSidecar> present, Dictionary<string, SceneMesh> sceneMeshes, byte[] buffers, ConversionReport rep)
+    private static MeshAsset? RebuildMesh(MeshSidecar ms, List<SubMeshSidecar> present, Dictionary<string, SceneMesh> sceneMeshes, byte[] buffers, ConversionReport rep, CancellationToken cancellationToken)
     {
         var streams = new List<VertexStream>();
         foreach (var s in ms.Streams)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!SceneBuffers.TrySlice(buffers, s.Offset, s.Length, out var d)) { rep.Error(DiagnosticKind.Invalid, "SC-RANGE", ms.Id, $"Vertex stream {s.Index} lies outside the buffer set."); return null; }
             streams.Add(new VertexStream(s.Index, s.Stride, s.VertexCount, s.Elements, d.ToArray()));
         }
@@ -371,6 +414,7 @@ public static class SceneConverter
             ib = new byte[ix.Count * 2];
             for (int i = 0; i < ix.Count; i++)
             {
+                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                 uint val = BitConverter.ToUInt32(iw.Span.Slice(i * 4, 4));
                 if (val > ushort.MaxValue) { rep.Error(DiagnosticKind.Invalid, "IDX-NARROW", ms.Id, $"Index {i} value {val} cannot be narrowed back to 16 bits."); return null; }
                 BitConverter.TryWriteBytes(ib.AsSpan(i * 2, 2), (ushort)val);
@@ -383,6 +427,7 @@ public static class SceneConverter
         var subs = new List<SubMesh>(); string? skl = null; bool sklSet = false;
         foreach (var p in present)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var sc = sceneMeshes[p.SceneMeshId];
             long expVOff = s0.Offset + (long)p.SubMesh.BaseVertex * s0.Stride;
             if (sc.VertexOffset != expVOff || sc.VertexCount != s0.VertexCount - p.SubMesh.BaseVertex || sc.VertexStride != s0.Stride
