@@ -21,6 +21,14 @@ This is community-tool behavior, not a normative TT Games specification. The ref
 
 The reference `NuIndexBuffer` implementation contains an explicit TODO noting index issues in some cases, and its own `NuRenderMesh` reader marks draw/index metadata as wrong in some cases. Therefore the point-cloud implementation deliberately does not interpret index payloads, primitive type, draw ranges, or vertex-buffer base offsets. Those fields remain raw/diagnostic data until retail samples establish their semantics.
 
+## Competing HSEM scene-layout research
+
+A second public reference, [Superposition28/Lego — ConvertGhgGscToGlb.py](https://github.com/Superposition28/Lego/blob/main/operations/ConvertGhgGscToGlb.py), describes a different HSEM interpretation and claims empirical coverage across 17 game builds, including Batman 3-era HSEM versions. Its parser treats the post-header count as a mesh count, then reads per-mesh vertex-buffer slots, shared `0xC000xxxx` references, an index-buffer record, draw ranges, a primitive-type field, and optional per-mesh trailing data. It interprets index elements as big-endian 16- or 32-bit values and distinguishes triangle lists from triangle strips.
+
+That conflicts with the simpler `NuRenderMesh` array interpretation in TTGames Explorer Rebirth, whose own reader comments that the outer size is unexplained and that index/draw fields are wrong in some cases. The two interpretations may describe different revisions or layers of the HSEM container; synthetic fixtures built for one layout do not validate the other.
+
+This is now the primary research lead for real triangle extraction. Do not merge the alternative parser's heuristics into the current decoder until the layout is reconciled against actual PS4 LEGO Batman 3 GHG/GSC files and independently checked against known vertex/index counts. In particular, do not treat its endianness detection, shared-buffer resolution, LOD filtering, material binding, or topology assumptions as validated by this application's tests.
+
 ## Safety and rejection rules
 
 - The source file must match the filename, byte length and SHA-256 captured by the inventory.
