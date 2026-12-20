@@ -221,8 +221,7 @@ public static class TtGamesMeshAfRawPayloadExporter
                 if (part.RelativePositionLength > 0)
                     Add("LegacyDX11MESHAF", "relative-position-region", part.Index.ToString(),
                         summary.MarkerOffset, part.RelativePositionOffset, part.RelativePositionLength,
-                        $"dx11-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin",
-                        part.RelativePositionListCount);
+                        $"dx11-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin");
         }
 
         foreach (TtGamesNxgMeshAfObservation observation in inventory.NxgMeshAfBlocks)
@@ -244,8 +243,7 @@ public static class TtGamesMeshAfRawPayloadExporter
                 if (part.RelativePositionLength > 0)
                     Add("NXGMESHAF", "relative-position-region", part.Index.ToString(),
                         summary.MarkerOffset, part.RelativePositionOffset, part.RelativePositionLength,
-                        $"nxg-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin",
-                        part.RelativePositionListCount);
+                        $"nxg-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin");
         }
 
         return ranges;
