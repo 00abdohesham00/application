@@ -37,7 +37,7 @@ try
     };
     string xenosAuditScenePath = Path.Combine(missingAssetSceneXenosDirectory,
         "xenos-audit-fixture.assetscene.v1.json");
-    File.WriteAllText(xenosAuditScenePath, AssetSceneJson.Serialize(xenosAuditScene));
+    File.WriteAllBytes(xenosAuditScenePath, AssetSceneJson.Serialize(xenosAuditScene));
     Xbox360PreparedPackageReadinessReport missingAssetSceneXenosReadiness =
         new Xbox360PreparedPackageReadinessAuditor().Audit(missingAssetSceneXenosRoot);
     Check("Readiness audit detects missing RGBA and BC Xenos stages from embedded AssetScene sources",
@@ -49,7 +49,7 @@ try
     string texturelessAssetSceneDirectory = Path.Combine(texturelessAssetSceneRoot,
         "Xbox360-Preparation", "AssetScenes");
     Directory.CreateDirectory(texturelessAssetSceneDirectory);
-    File.WriteAllText(Path.Combine(texturelessAssetSceneDirectory, "empty.assetscene.v1.json"),
+    File.WriteAllBytes(Path.Combine(texturelessAssetSceneDirectory, "empty.assetscene.v1.json"),
         AssetSceneJson.Serialize(new AssetScene { Name = "textureless-fixture" }));
     Xbox360PreparedPackageReadinessReport texturelessAssetSceneReadiness =
         new Xbox360PreparedPackageReadinessAuditor().Audit(texturelessAssetSceneRoot);
