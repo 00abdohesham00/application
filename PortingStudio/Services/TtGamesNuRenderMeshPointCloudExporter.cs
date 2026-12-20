@@ -27,6 +27,7 @@ public static class TtGamesNuRenderMeshPositionDecoder
     public const long MaximumSourceBytes = TtGamesNuRenderMeshBlockReader.MaximumBlockBytes;
     private const byte PositionSemantic = 0;
     private const byte Float3Type = 3;
+    private const byte Float4Type = 4;
 
     public static TtGamesNuRenderMeshPositionBuffer Decode(
         ReadOnlySpan<byte> source,
@@ -50,7 +51,10 @@ public static class TtGamesNuRenderMeshPositionDecoder
             float x = ReadFloatLittleEndian(source.Slice(offset, 4));
             float y = ReadFloatLittleEndian(source.Slice(offset + 4, 4));
             float z = ReadFloatLittleEndian(source.Slice(offset + 8, 4));
-            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+            float w = position.Type == 4
+                ? ReadFloatLittleEndian(source.Slice(offset + 12, 4))
+                : 1f;
+            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || !float.IsFinite(w))
                 throw new InvalidDataException(
                     $"Position vertex {vertex} contains a non-finite coordinate.");
             decoded[vertex] = new Vector3(x, y, z);
@@ -98,7 +102,11 @@ public static class TtGamesNuRenderMeshPositionDecoder
                 BinaryPrimitives.ReadInt32LittleEndian(vertexBytes.AsSpan(attributeOffset + 4, 4)));
             float z = BitConverter.Int32BitsToSingle(
                 BinaryPrimitives.ReadInt32LittleEndian(vertexBytes.AsSpan(attributeOffset + 8, 4)));
-            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+            float w = position.Type == 4
+                ? BitConverter.Int32BitsToSingle(
+                    BinaryPrimitives.ReadInt32LittleEndian(vertexBytes.AsSpan(attributeOffset + 12, 4)))
+                : 1f;
+            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) || !float.IsFinite(w))
                 throw new InvalidDataException(
                     $"Position vertex {vertex} contains a non-finite coordinate.");
             yield return new Vector3(x, y, z);
@@ -124,10 +132,11 @@ public static class TtGamesNuRenderMeshPositionDecoder
         if (positions.Length != 1)
             throw new InvalidDataException("Vertex buffer has multiple Position attributes; refusing to choose one.");
         TtGamesNuVertexAttribute position = positions[0];
-        if (position.Type != Float3Type || position.SizeBytes != 12)
+        if ((position.Type != Float3Type && position.Type != Float4Type) ||
+            position.SizeBytes != (position.Type == Float4Type ? 16 : 12))
             throw new NotSupportedException(
-                $"Position attribute type {position.Type} is not the supported Float3 type 3.");
-        if (position.Offset > buffer.Stride - 12)
+                $"Position attribute type {position.Type} is not a supported Float3/Float4 type (3/4).");
+        if (position.Offset > buffer.Stride - position.SizeBytes)
             throw new InvalidDataException("Position attribute extends beyond the declared vertex stride.");
 
         long expectedLength = checked((long)buffer.VertexCount * buffer.Stride);
