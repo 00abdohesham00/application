@@ -83,9 +83,9 @@ These sources disagree. Porting Studio must keep structural fields, vertex scala
 
 ## Current Porting Studio status
 
-Porting Studio has a bounded structural reader for the newer NuRenderMesh-style >= 0xAD layout. It does not yet parse this legacy part-oriented 0xAF layout, resolve reusable list IDs, decode index values, preserve relative-position records in a typed asset model, or create geometry from either MESH layout.
+Porting Studio now has two separate structural paths: the newer NuRenderMesh-style >= 0xAD reader and an opt-in legacy part-oriented DX11 MESH 0xAF reader. The legacy reader inventories new vertex/index list definitions, resolves backward references using the decompiled tool's shared reference-counter model (default initial value 5), validates the observed draw ranges against referenced list counts, records raw payload offsets, and traverses relative-position records with explicit count/extent limits. It does not decode vertex or index values, interpret relative-position semantics, or create geometry. It is not automatically selected by version because the two community layouts overlap in version coverage.
 
-No retail Batman 3 sample has been validated. No PS4 DX11-to-Xbox 360 NXG geometry conversion, native NXG writer, animation conversion, or playable package is claimed.
+No retail Batman 3 sample has been validated. The legacy reader does not establish the complete enclosing chunk boundary; its parsed end offset is only the end of the fields it consumed. No PS4 DX11-to-Xbox 360 NXG geometry conversion, native NXG writer, animation conversion, or playable package is claimed.
 
 
 ## Decompiled 0xAF cursor reconstruction (2026-12-20)
