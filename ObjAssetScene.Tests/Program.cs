@@ -1271,7 +1271,6 @@ f 1 2 3
         }
         void NewIndexList()
         {
-            U32(0);          // new-list preamble
             U32(0); U32(0);  // unknown words
             U32(3);          // index count
             U32(0);          // payload preamble
