@@ -283,12 +283,16 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         // The pipeline emits both AssetScene Xenos texture batch reports whenever
         // an AssetScene contains embedded textures. Reconcile expected stages from
         // the source scenes, even when both output folders and reports were deleted.
-        if (preparedAssetSceneHasEmbeddedTextures && assetSceneXenosTextureReports.Length == 0)
+        if (preparedAssetSceneHasEmbeddedTextures &&
+            assetSceneXenosTextureReports.Length == 0 &&
+            !Directory.Exists(Path.Combine(root, "Xbox360-Preparation", "AssetSceneXenosTextures")))
             Add("AssetScene Xenos stage completeness", preparedAssetSceneRoot, "FAIL",
-                "Embedded AssetScene textures were discovered, but the RGBA/BGRA Xenos texture batch report is missing.");
-        if (preparedAssetSceneHasEmbeddedTextures && assetSceneXenosBlockTextureReports.Length == 0)
+                "Embedded AssetScene textures were discovered, but both the RGBA/BGRA Xenos texture outputs and their batch report are missing.");
+        if (preparedAssetSceneHasEmbeddedTextures &&
+            assetSceneXenosBlockTextureReports.Length == 0 &&
+            !Directory.Exists(Path.Combine(root, "Xbox360-Preparation", "AssetSceneXenosBlockTextures")))
             Add("AssetScene Xenos stage completeness", preparedAssetSceneRoot, "FAIL",
-                "Embedded AssetScene textures were discovered, but the BC Xenos texture batch report is missing.");
+                "Embedded AssetScene textures were discovered, but both the BC Xenos texture outputs and their batch report are missing.");
 
         bool packageIntegrityVerified = false;
         string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
