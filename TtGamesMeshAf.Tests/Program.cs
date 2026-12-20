@@ -28,6 +28,61 @@ void Expect<TException>(Action action) where TException : Exception
     throw new Exception($"Expected {typeof(TException).Name}.");
 }
 
+
+void WriteU32BigEndian(Stream stream, uint value)
+{
+    Span<byte> bytes = stackalloc byte[4];
+    BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
+    stream.Write(bytes);
+}
+
+void WriteU16BigEndian(Stream stream, ushort value)
+{
+    Span<byte> bytes = stackalloc byte[2];
+    BinaryPrimitives.WriteUInt16BigEndian(bytes, value);
+    stream.Write(bytes);
+}
+
+byte[] MakeDx11ReaderFixture(out int reservedFieldOffset, out long vertexPayloadOffset, out long indexPayloadOffset)
+{
+    using var stream = new MemoryStream();
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAF);
+    WriteU32BigEndian(stream, 1); // one part
+    WriteU32BigEndian(stream, 0); // unknown leading word
+    WriteU32BigEndian(stream, 1); // one vertex-list slot
+    stream.Write(new byte[8]);    // new vertex-list preamble
+    WriteU32BigEndian(stream, 2); // vertex count
+    stream.Write(new byte[12]);   // vertex-list body prefix
+    WriteU32BigEndian(stream, 1); // one attribute
+    stream.WriteByte(0);          // position semantic
+    stream.WriteByte(3);          // vec3float type
+    stream.WriteByte(0);          // packed offset
+    stream.Write(new byte[6]);    // descriptor trailer
+    vertexPayloadOffset = stream.Position;
+    stream.Write(new byte[24]);   // two packed vec3float vertices
+    stream.Write(new byte[4]);    // new vertex-list trailer
+    WriteU32BigEndian(stream, 0); // unknown before index-list slot
+    WriteU32BigEndian(stream, 0); // index-list unknown word 0
+    WriteU32BigEndian(stream, 0); // index-list unknown word 1
+    WriteU32BigEndian(stream, 2); // index count
+    WriteU32BigEndian(stream, 0); // index payload preamble
+    indexPayloadOffset = stream.Position;
+    stream.Write(new byte[] { 0, 0, 1, 0 }); // raw index bytes
+    WriteU32BigEndian(stream, 0); // first index
+    WriteU32BigEndian(stream, 2); // draw index count
+    WriteU32BigEndian(stream, 0); // first vertex
+    reservedFieldOffset = checked((int)stream.Position);
+    WriteU16BigEndian(stream, 0); // required zero
+    WriteU32BigEndian(stream, 2); // draw vertex count
+    WriteU32BigEndian(stream, 0); // unknown before byte region
+    WriteU32BigEndian(stream, 0); // byte-region length
+    WriteU32BigEndian(stream, 0); // no relative-position region
+    WriteU32BigEndian(stream, 0); // absent relative-position trailer
+    stream.Write(new byte[36]);   // fixed trailing region
+    return stream.ToArray();
+}
+
 byte[] MakeSource(bool bigEndian, out TtGamesDx11MeshAfSummary dxSummary,
     out TtGamesNxgMeshAfSummary nxgSummary)
 {
@@ -77,6 +132,53 @@ void WriteFloat(Span<byte> destination, float value, bool bigEndian)
 
 byte[] little = MakeSource(false, out var dx, out var unusedNx);
 byte[] big = MakeSource(true, out var unusedDx, out var nx);
+
+byte[] dxReaderFixture = MakeDx11ReaderFixture(
+    out int dxReservedOffset, out long dxVertexPayloadOffset, out long dxIndexPayloadOffset);
+
+Check("DX11 MESH 0xAF structural reader parses a bounded one-part fixture", () =>
+{
+    var summary = new TtGamesDx11MeshAfReader().Read(dxReaderFixture, 0);
+    if (summary.Version != 0xAF || summary.PartCount != 1 ||
+        summary.VertexLists.Count != 1 || summary.IndexLists.Count != 1 ||
+        summary.Parts.Count != 1 ||
+        summary.VertexLists[0].Id != 5 || summary.VertexLists[0].VertexCount != 2 ||
+        summary.VertexLists[0].Stride != 12 ||
+        summary.VertexLists[0].DataOffset != dxVertexPayloadOffset ||
+        summary.VertexLists[0].DataLength != 24 ||
+        summary.IndexLists[0].Id != 6 || summary.IndexLists[0].IndexCount != 2 ||
+        summary.IndexLists[0].DataOffset != dxIndexPayloadOffset ||
+        summary.Parts[0].IndexListId != 6 || summary.Parts[0].IndexCount != 2 ||
+        summary.Parts[0].VertexCount != 2 || summary.ParsedEndOffset != dxReaderFixture.Length)
+        throw new Exception("DX11 MESH 0xAF parsed summary did not match the bounded fixture.");
+});
+
+Check("DX11 MESH 0xAF reader rejects an unsupported version", () =>
+{
+    byte[] invalid = (byte[])dxReaderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(4, 4), 0xAE);
+    Expect<NotSupportedException>(() => new TtGamesDx11MeshAfReader().Read(invalid, 0));
+});
+
+Check("DX11 MESH 0xAF reader rejects a truncated trailing record", () =>
+{
+    byte[] truncated = dxReaderFixture[..^1];
+    Expect<InvalidDataException>(() => new TtGamesDx11MeshAfReader().Read(truncated, 0));
+});
+
+Check("DX11 MESH 0xAF reader rejects a nonzero reserved part field", () =>
+{
+    byte[] invalid = (byte[])dxReaderFixture.Clone();
+    BinaryPrimitives.WriteUInt16BigEndian(invalid.AsSpan(dxReservedOffset, 2), 1);
+    Expect<InvalidDataException>(() => new TtGamesDx11MeshAfReader().Read(invalid, 0));
+});
+
+Check("DX11 MESH 0xAF reader honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        new TtGamesDx11MeshAfReader().Read(dxReaderFixture, 0,
+            cancellationToken: new CancellationToken(true))));
+
+
 
 Check("DX11 position decoder honors little-endian vec3float and descriptor byte offset", () =>
 {
