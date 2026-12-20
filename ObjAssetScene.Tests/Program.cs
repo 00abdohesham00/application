@@ -2022,6 +2022,45 @@ f 1 2 3
     Check("MESH 0xAF part-data candidate rejects vertex windows outside the position list",
         partPositionWindowOutOfRangeRejected);
 
+    var mixedIndexEvidenceCandidate = new TtGamesMeshAfPartDataCandidate(
+        "LegacyDX11MESHAF", 9, 3, 7, 4, 3,
+        Array.Empty<System.Numerics.Vector3>(), 0, 7,
+        new ushort[] { 0, 1, 2, 4, 5, 6, 0xFFFF },
+        "little", "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    TtGamesMeshAfIndexValueDiagnostics mixedIndexEvidence =
+        TtGamesMeshAfIndexValueDiagnostics.Analyze(mixedIndexEvidenceCandidate);
+    Check("MESH 0xAF index diagnostics preserve potential restart values and report overlapping base candidates",
+        mixedIndexEvidence.MinimumNonRestartValue == 0 &&
+        mixedIndexEvidence.MaximumNonRestartValue == 6 &&
+        mixedIndexEvidence.PotentialRestartValueCount == 1 &&
+        mixedIndexEvidence.ValuesWithinPartLocalRange == 3 &&
+        mixedIndexEvidence.ValuesWithinSourceVertexWindow == 3 &&
+        mixedIndexEvidence.ValuesOutsideBothCandidateRanges == 0 &&
+        mixedIndexEvidence.IndexCountModuloThree == 1 &&
+        mixedIndexEvidence.Interpretation == "both-local-and-source-window-candidates");
+
+    var globalIndexEvidenceCandidate = mixedIndexEvidenceCandidate with
+    {
+        RawIndices = new ushort[] { 4, 5, 6 },
+        IndexCount = 3
+    };
+    TtGamesMeshAfIndexValueDiagnostics globalIndexEvidence =
+        TtGamesMeshAfIndexValueDiagnostics.Analyze(globalIndexEvidenceCandidate);
+    Check("MESH 0xAF index diagnostics distinguish a source-window-only range candidate without applying it",
+        globalIndexEvidence.ValuesWithinPartLocalRange == 0 &&
+        globalIndexEvidence.ValuesWithinSourceVertexWindow == 3 &&
+        globalIndexEvidence.Interpretation == "source-window-range-candidate");
+
+    bool inconsistentIndexDiagnosticsRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfIndexValueDiagnostics.Analyze(
+            mixedIndexEvidenceCandidate with { IndexCount = 8 });
+    }
+    catch (InvalidDataException) { inconsistentIndexDiagnosticsRejected = true; }
+    Check("MESH 0xAF index diagnostics reject mismatched declared and decoded index counts",
+        inconsistentIndexDiagnosticsRejected);
+
     byte[] combinedPointCloudSource = new byte[
         dx11PartCandidateSource.Length + nxgPartCandidateSource.Length];
     dx11PartCandidateSource.CopyTo(combinedPointCloudSource, 0);
@@ -2080,7 +2119,9 @@ f 1 2 3
         !pointCloudLines.Any(line => line.StartsWith("f ", StringComparison.Ordinal)) &&
         pointCloudText.Contains("o LegacyDX11MESHAF_0_part_00004", StringComparison.Ordinal) &&
         pointCloudText.Contains("o NXGMESHAF_38_part_00003", StringComparison.Ordinal) &&
-        pointCloudText.Contains("CoordinateSystem=unknown", StringComparison.Ordinal));
+        pointCloudText.Contains("CoordinateSystem=unknown", StringComparison.Ordinal) &&
+        pointCloudText.Contains("# IndexDiagnostics:", StringComparison.Ordinal) &&
+        pointCloudText.Contains("interpretation=", StringComparison.Ordinal));
 
     string changedPointCloudDirectory = Path.Combine(temp, "changed-point-cloud-source");
     Directory.CreateDirectory(changedPointCloudDirectory);
