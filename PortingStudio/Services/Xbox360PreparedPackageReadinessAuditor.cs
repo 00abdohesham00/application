@@ -413,7 +413,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 string vertexBatchOutput = Path.Combine(
                     root, "Xbox360-Preparation", "VertexStreams");
                 if (PreparedPackageVertexStreamBatchService.HasSources(root, cancellationToken) ||
-                    Directory.Exists(vertexBatchOutput))
+                    Directory.Exists(vertexBatchOutput) || File.Exists(vertexBatchOutput))
                     throw new InvalidDataException(
                         "PSMB source intermediates or generated vertex-stream outputs were discovered, but their batch reconciliation report is missing.");
             }, "No prepared PSMB sources or generated vertex-stream batch outputs were discovered; no batch report is required.");
