@@ -114,8 +114,9 @@ public sealed class TtGamesGhGChunkInventoryReader
         List<TtGamesGhGChunkObservation> ivl5 =
             ReadObservations(data, markerOffsets["IVL5"], "IVL5", cancellationToken);
         var candidateChunks = new List<TtGamesGhGChunkObservation>();
-        foreach ((string fourCc, _) in CandidateChunkMarkers)
-            candidateChunks.AddRange(ReadObservations(data, markerOffsets[fourCc], fourCc, cancellationToken));
+        foreach (var candidate in CandidateChunkMarkers)
+            candidateChunks.AddRange(ReadObservations(
+                data, markerOffsets[candidate.FourCc], candidate.FourCc, cancellationToken));
         candidateChunks.Sort((left, right) => left.MarkerOffset.CompareTo(right.MarkerOffset));
 
         var warnings = new List<string>
