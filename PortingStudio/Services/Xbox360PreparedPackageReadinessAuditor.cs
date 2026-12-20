@@ -428,8 +428,13 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             string directory = Path.GetDirectoryName(manifest)!;
             Run("Skinned vertex streams", manifest, () =>
             {
+                string skeletalDirectory = Path.GetDirectoryName(directory)
+                    ?? throw new InvalidDataException("Skinned vertex-stream package has no skeletal source directory.");
+                string skeletalSource = Path.Combine(skeletalDirectory, "skeleton.psskel.json");
+                string paletteSource = Path.Combine(skeletalDirectory, "skeleton.pspalette.json");
                 Xbox360SkinnedVertexStreamVerification result =
-                    new Xbox360SkinnedVertexStreamPackageWriter().Verify(directory, cancellationToken);
+                    new Xbox360SkinnedVertexStreamPackageWriter().VerifyAgainstSource(
+                        directory, skeletalSource, paletteSource, cancellationToken);
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
             }, "Skinned vertex/index batches, palette references and payload integrity verified.");
