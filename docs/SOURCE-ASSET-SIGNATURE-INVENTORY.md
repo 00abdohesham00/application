@@ -22,7 +22,7 @@ A content signature identifies a format family only. It does not prove that the 
 
 ## Extension-only candidates
 
-OBJ, MTL, DAT, HDR and selected TT Games resource extensions are reported as candidates when no supported signature exists. Their extensions do not establish that the bytes use the expected layout. In particular, DAT/HDR candidates still require title/build-specific structural inspection against authorized samples.
+OBJ, MTL, DAT, HDR and selected TT Games resource extensions are reported as candidates when no supported signature exists. GHG/GSC files receive a dedicated TT Games model-resource candidate classification so the readiness report can route them to the bounded GHG/GSC inventory; the extension still does not verify the container layout. Their extensions do not establish that the bytes use the expected layout. In particular, DAT/HDR candidates still require title/build-specific structural inspection against authorized samples.
 
 ## Batch inventory
 
