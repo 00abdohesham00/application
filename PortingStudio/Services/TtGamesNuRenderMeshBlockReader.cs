@@ -196,6 +196,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
             "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established.",
             "The preceding word is treated as the outer MESH block byte extent by this experimental reader; that boundary convention is not confirmed against a retail sample.",
             "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed.",
+            "Descriptor types 10 and 11 use 4-byte and 2-byte widths from a separate community HSEM parser solely for stride accounting; their value encodings and semantics remain opaque.",
             "Each vertex-buffer array item includes a following byte-offset word, including for empty buffers; the word is preserved but its reference/relocation semantics are unresolved."
         };
         if (trailingBytes > 0)
