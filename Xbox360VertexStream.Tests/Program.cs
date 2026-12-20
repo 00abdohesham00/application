@@ -140,6 +140,49 @@ try
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
 
+    string existingBatchPackage = Path.Combine(root, "existing-vertex-batch-output");
+    string existingBatchSourceDirectory = Path.Combine(existingBatchPackage,
+        "Xbox360-Preparation", "IntermediateMeshes");
+    Directory.CreateDirectory(existingBatchSourceDirectory);
+    CreatePsmbFixture(Path.Combine(existingBatchSourceDirectory, "mesh.psmb"), version: 2);
+    string existingBatchOutputDirectory = Path.Combine(existingBatchPackage,
+        "Xbox360-Preparation", "VertexStreams");
+    Directory.CreateDirectory(existingBatchOutputDirectory);
+    string existingBatchSentinel = Path.Combine(existingBatchOutputDirectory, "keep.txt");
+    File.WriteAllText(existingBatchSentinel, "preserve-existing-output");
+    bool existingBatchRejected = false;
+    try
+    {
+        await new PreparedPackageVertexStreamBatchService().ConvertAsync(existingBatchPackage);
+    }
+    catch (IOException) { existingBatchRejected = true; }
+    Check("Prepared-package vertex-stream batch preserves a pre-existing output directory",
+        existingBatchRejected && File.Exists(existingBatchSentinel) &&
+        File.ReadAllText(existingBatchSentinel) == "preserve-existing-output");
+
+    string rollbackBatchPackage = Path.Combine(root, "rollback-vertex-batch-output");
+    string rollbackBatchSourceDirectory = Path.Combine(rollbackBatchPackage,
+        "Xbox360-Preparation", "IntermediateMeshes");
+    Directory.CreateDirectory(rollbackBatchSourceDirectory);
+    CreatePsmbFixture(Path.Combine(rollbackBatchSourceDirectory, "a-valid.psmb"), version: 2);
+    File.WriteAllBytes(Path.Combine(rollbackBatchSourceDirectory, "z-invalid.psmb"),
+        "not-a-psmb"u8.ToArray());
+    string rollbackBatchOutputDirectory = Path.Combine(rollbackBatchPackage,
+        "Xbox360-Preparation", "VertexStreams");
+    Exception? rollbackBatchFailure = null;
+    try
+    {
+        await new PreparedPackageVertexStreamBatchService().ConvertAsync(rollbackBatchPackage);
+    }
+    catch (Exception ex) { rollbackBatchFailure = ex; }
+    Check("Prepared-package vertex-stream batch removes staging after a later PSMB failure",
+        rollbackBatchFailure is not null &&
+        !Directory.Exists(rollbackBatchOutputDirectory) &&
+        !Directory.EnumerateDirectories(rollbackBatchPackage,
+            ".portingstudio-vertexbatch-*", SearchOption.TopDirectoryOnly).Any() &&
+        File.Exists(Path.Combine(rollbackBatchSourceDirectory, "a-valid.psmb")) &&
+        File.Exists(Path.Combine(rollbackBatchSourceDirectory, "z-invalid.psmb")));
+
     var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
     Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
     string orphanStaticPackage = Path.Combine(root, "orphan-static-stream-package");
