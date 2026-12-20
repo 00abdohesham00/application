@@ -690,7 +690,7 @@ Check("index diagnostic report exports source-fingerprinted DX11 range evidence 
         JsonElement part = root.GetProperty("Parts")[0];
         JsonElement diagnostics = part.GetProperty("Diagnostics");
         if (result.PartCount != 1 || result.IndexValuesAnalyzed != 2 ||
-            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v4" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v5" ||
             root.GetProperty("SourceSha256").GetString() != inventory.SourceSha256 ||
             part.GetProperty("Parser").GetString() != "LegacyDX11MESHAF" ||
             part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
@@ -752,6 +752,7 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
         JsonElement root = document.RootElement;
         JsonElement meshBlock = root.GetProperty("NuRenderMeshBlocks")[0];
         JsonElement hypotheses = meshBlock.GetProperty("IndexInterpretations");
+        JsonElement drawState = meshBlock.GetProperty("DrawState");
         JsonElement bigEndian16 = hypotheses.EnumerateArray().First(item =>
             item.GetProperty("ElementSize").GetInt32() == 2 &&
             item.GetProperty("ByteOrder").GetString() == "big-endian");
@@ -772,7 +773,7 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
 
         if (result.PartCount != 0 || result.IndexValuesAnalyzed != 0 ||
             result.NuRenderMeshHypothesisCount != 4 ||
-            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v4" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v5" ||
             meshBlock.GetProperty("MarkerOffset").GetInt64() != 4 ||
             meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 1 ||
             meshBlock.GetProperty("NonEmptyIndexBufferCount").GetInt32() != 1 ||
@@ -782,6 +783,15 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
             meshBlock.GetProperty("IndexBuffers").GetArrayLength() != 1 ||
             meshBlock.GetProperty("IndexBuffers")[0].GetProperty("DataOffset").GetInt64() != indexPayloadOffset ||
             meshBlock.GetProperty("IndexBuffers")[0].GetProperty("DeclaredElementSize").GetUInt32() != 2 ||
+            drawState.GetProperty("PrimitiveType").GetUInt16() != 4 ||
+            drawState.GetProperty("IndexBufferCount").GetUInt32() != 3 ||
+            drawState.GetProperty("VertexBufferUsedCount").GetUInt32() != 1 ||
+            drawState.GetProperty("CentreExtents0").GetArrayLength() != 3 ||
+            drawState.GetProperty("CentreExtents0")[0].GetSingle() != 0 ||
+            drawState.GetProperty("CentreExtents1").GetArrayLength() != 3 ||
+            drawState.GetProperty("CentreExtents1")[0].GetSingle() != 1 ||
+            drawState.GetProperty("ParsedEndOffset").GetInt64() != block.ParsedEndOffset ||
+            drawState.GetProperty("TrailingBytes").GetInt64() != block.TrailingBytes ||
             hypotheses.GetArrayLength() != 4 ||
             !hypotheses.EnumerateArray().Any(item =>
                 item.GetProperty("ElementSize").GetInt32() == 2 &&

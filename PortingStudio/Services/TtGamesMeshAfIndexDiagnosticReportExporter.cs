@@ -38,6 +38,23 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         IReadOnlyList<NuRenderMeshBlockReport> NuRenderMeshBlocks,
         IReadOnlyList<string> Warnings);
 
+    private sealed record NuRenderMeshDrawStateReport(
+        uint InnerRenderMeshSize,
+        uint UnknownWordBeforeIndexBuffers,
+        uint IndexBufferOffset,
+        uint IndexBufferCount,
+        uint IndexBufferBase,
+        uint UnknownDrawWord,
+        ushort PrimitiveType,
+        uint VertexBufferUsedCount,
+        uint VertexBufferInstanceBits,
+        uint SkinMatrixMapValue,
+        IReadOnlyList<float> CentreExtents0,
+        IReadOnlyList<float> CentreExtents1,
+        uint DefunctOptionFlags,
+        long ParsedEndOffset,
+        long TrailingBytes);
+
     private sealed record NuRenderMeshBlockReport(
         long MarkerOffset,
         uint Version,
@@ -47,6 +64,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         IReadOnlyList<TtGamesNuVertexBufferSummary> VertexBuffers,
         IReadOnlyList<TtGamesNuIndexBufferSummary> IndexBuffers,
         IReadOnlyList<TtGamesNuIndexInterpretation> IndexInterpretations,
+        NuRenderMeshDrawStateReport DrawState,
         IReadOnlyList<string> Warnings);
 
     private sealed record PartReport(
@@ -206,6 +224,22 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 block.VertexBuffers,
                 block.IndexBuffers,
                 block.IndexInterpretations,
+                new NuRenderMeshDrawStateReport(
+                    block.InnerRenderMeshSize,
+                    block.UnknownWordBeforeIndexBuffers,
+                    block.IndexBufferOffset,
+                    block.IndexBufferCount,
+                    block.IndexBufferBase,
+                    block.UnknownDrawWord,
+                    block.PrimitiveType,
+                    block.VertexBufferUsedCount,
+                    block.VertexBufferInstanceBits,
+                    block.SkinMatrixMapValue,
+                    block.CentreExtents0,
+                    block.CentreExtents1,
+                    block.DefunctOptionFlags,
+                    block.ParsedEndOffset,
+                    block.TrailingBytes),
                 block.Warnings));
         }
 
@@ -217,7 +251,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 (warnings.Count == 0 ? string.Empty : string.Join(" | ", warnings.Take(8))));
 
         var document = new ReportDocument(
-            "ttgames-mesh-index-diagnostics.v4",
+            "ttgames-mesh-index-diagnostics.v5",
             inventory.SourceFile,
             inventory.SourceBytes,
             inventory.SourceSha256,
