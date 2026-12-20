@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Text;
 using System.Security.Cryptography;
 using PortingStudio.Services;
 
@@ -53,11 +55,38 @@ try
     var verifiedExport = exportService.VerifyExport(candidateExportPath, safePath);
     Check("Verifies candidate export source provenance and every listed output hash", verifiedExport.ExportedFileCount == exportManifest.ExportedFileCount);
     string signatureArchivePath = Path.Combine(root, "signature-candidates.zip");
+    byte[] glbJson = Encoding.UTF8.GetBytes("{\\"asset\\":{\\"version\\":\\"2.0\\"}} ");
+    byte[] validGlb = new byte[48];
+    Encoding.ASCII.GetBytes("glTF").CopyTo(validGlb, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(validGlb.AsSpan(4, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(validGlb.AsSpan(8, 4), (uint)validGlb.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(validGlb.AsSpan(12, 4), (uint)glbJson.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(validGlb.AsSpan(16, 4), 0x4E4F534A);
+    glbJson.CopyTo(validGlb, 20);
+
+    byte[] validDds = new byte[132];
+    Encoding.ASCII.GetBytes("DDS ").CopyTo(validDds, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(4, 4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(8, 4), 0x100F);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(12, 4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(16, 4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(20, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(76, 4), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(80, 4), 0x40);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(88, 4), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(92, 4), 0x00FF0000);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(96, 4), 0x0000FF00);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(100, 4), 0x000000FF);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(104, 4), 0xFF000000);
+    BinaryPrimitives.WriteUInt32LittleEndian(validDds.AsSpan(108, 4), 0x1000);
+
     using (var stream = File.Create(signatureArchivePath))
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
     {
         byte[] glbHeader = { 0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00 };
-        using (var output = zip.CreateEntry("models/verified.glb").Open()) output.Write(glbHeader);
+        using (var output = zip.CreateEntry("models/verified.glb").Open()) output.Write(validGlb);
+        using (var output = zip.CreateEntry("models/truncated.glb").Open()) output.Write(glbHeader);
+        using (var output = zip.CreateEntry("textures/valid.dds").Open()) output.Write(validDds);
         using (var output = zip.CreateEntry("textures/mislabeled.dds").Open()) output.Write(glbHeader);
         using (var output = zip.CreateEntry("textures/truncated.dds").Open()) output.Write(new byte[] { 0x44, 0x44, 0x53, 0x20 });
         using (var output = zip.CreateEntry("models/mesh.obj").Open()) output.Write(new byte[] { 0x76, 0x20, 0x30, 0x20, 0x30, 0x20, 0x30 });
@@ -67,13 +96,16 @@ try
     var signatureExport = new ZipArchiveCandidateExportService().ExportCandidates(signatureArchivePath, signatureExportPath);
     var signatureInspection = new ZipArchiveCandidateAssetInspectionService().Inspect(signatureExportPath, signatureArchivePath);
     Check("Connects verified ZIP exports to bounded content-signature classification",
-        signatureExport.ExportedFileCount == 5 &&
-        signatureInspection.AssetInventory.FilesClassified == 5 &&
-        signatureInspection.SignatureVerifiedCount == 1 &&
+        signatureExport.ExportedFileCount == 7 &&
+        signatureInspection.AssetInventory.FilesClassified == 7 &&
+        signatureInspection.SignatureVerifiedCount == 2 &&
         signatureInspection.SignatureExtensionMismatchCount == 1 &&
         signatureInspection.MalformedSignatureCount == 1 &&
         signatureInspection.ExtensionOnlyCandidateCount == 1 &&
-        signatureInspection.UnknownCount == 1);
+        signatureInspection.UnknownCount == 2 &&
+        signatureInspection.StructuralChecks.Count == 3 &&
+        signatureInspection.StructurallyValidCount == 2 &&
+        signatureInspection.StructurallyInvalidCount == 1);
     Check("Retains relative archive paths and distinguishes signature evidence from extension-only candidates",
         signatureInspection.AssetInventory.Files.Any(item =>
             item.RelativePath == "models/verified.glb" && item.Evidence == SourceAssetEvidence.SignatureVerified) &&
@@ -82,6 +114,13 @@ try
         signatureInspection.AssetInventory.Files.Any(item =>
             item.RelativePath == "textures/mislabeled.dds" && item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch));
 
+    Check("Runs existing GLB and DDS structural inspectors only after signature recognition",
+        signatureInspection.StructuralChecks.Any(item =>
+            item.RelativePath == "models/verified.glb" && item.Kind == SourceAssetKind.GltfBinary && item.IsValid) &&
+        signatureInspection.StructuralChecks.Any(item =>
+            item.RelativePath == "textures/valid.dds" && item.Kind == SourceAssetKind.DdsTexture && item.IsValid) &&
+        signatureInspection.StructuralChecks.Any(item =>
+            item.RelativePath == "textures/mislabeled.dds" && item.Kind == SourceAssetKind.GltfBinary && !item.IsValid));
     using var cancelledCandidateInspection = new CancellationTokenSource();
     cancelledCandidateInspection.Cancel();
     bool candidateInspectionCancellationObserved = false;
