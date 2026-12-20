@@ -177,9 +177,21 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            // Staging is outside the untrusted package tree, but still verify
+            // its complete path before recursive cleanup. If another process
+            // replaced it with a reparse point, leave it untouched rather than
+            // risk traversing a redirected directory while preserving the
+            // original conversion exception.
+            try
+            {
+                if (Directory.Exists(staging))
+                {
+                    FileSystemPathSafety.RejectReparsePoints(
+                        staging, "AssetScene Xenos texture staging cleanup");
+                    Directory.Delete(staging, true);
+                }
+            }
+            catch { }
             throw;
         }
     }
