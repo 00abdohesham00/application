@@ -34,9 +34,8 @@ public sealed record TtGamesGhGChunkInventory(
 }
 
 /// <summary>
-/// Performs a bounded TT Games GHG/GSC marker inventory plus limited INFO/NTBL metadata
-/// and NuRenderMesh-style MESH layout parsing. It does not decode vertex/index values,
-/// construct geometry or certify a platform variant.
+/// Performs a bounded TT Games GHG/GSC marker inventory plus limited INFO/NTBL metadata.
+/// Ambiguous MESH 0xAF layouts can be tried through separate opt-in DX11, NXG and NuRenderMesh diagnostics.
 /// </summary>
 public sealed class TtGamesGhGChunkInventoryReader
 {
@@ -66,7 +65,8 @@ public sealed class TtGamesGhGChunkInventoryReader
 
     public TtGamesGhGChunkInventory Read(
         string filePath, CancellationToken cancellationToken = default,
-        bool includeLegacyDx11MeshAf = false, bool includeNxgMeshAf = false)
+        bool includeLegacyDx11MeshAf = false, bool includeNxgMeshAf = false,
+        bool includeNuRenderMeshAf = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         cancellationToken.ThrowIfCancellationRequested();
@@ -156,7 +156,8 @@ public sealed class TtGamesGhGChunkInventoryReader
         List<TtGamesGhGNameTableBlock> nameTables = ReadNameTables(data, markerOffsets["NTBL"], metadataWarnings, cancellationToken);
         var nuRenderMeshBlocks = new List<TtGamesNuRenderMeshBlockSummary>();
         var nuRenderMeshReader = new TtGamesNuRenderMeshBlockReader();
-        foreach (TtGamesGhGChunkObservation meshChunk in mesh.Where(item => item.Version >= 0xAD))
+        foreach (TtGamesGhGChunkObservation meshChunk in mesh.Where(
+            item => item.Version >= 0xAD && (item.Version != 0xAF || includeNuRenderMeshAf)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -262,6 +263,9 @@ public sealed class TtGamesGhGChunkInventoryReader
 
         if (includeNxgMeshAf)
             warnings.Add("The experimental NXG MESH 0xAF parser was explicitly enabled. It is a separate target-side layout from the DX11 parser; version 0xAF alone does not identify the platform or prove that the selected parser matches the retail asset.");
+
+        if (includeNuRenderMeshAf)
+            warnings.Add("The experimental NuRenderMesh-style MESH 0xAF parser was explicitly enabled. Its layout overlaps in version coverage with legacy DX11 and NXG MESH 0xAF; parser success alone does not identify the platform or certify the interpretation.");
 
         return new(
             Path.GetFileName(fullPath), bytes.LongLength,
