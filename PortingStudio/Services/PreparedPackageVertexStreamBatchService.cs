@@ -40,6 +40,7 @@ public sealed record PreparedPackageVertexStreamBatchReport(
 public sealed class PreparedPackageVertexStreamBatchService
 {
     private const int MaximumModels = 256;
+    private const int MaximumSourceEntries = 250_000;
     private const string ReportName = "vertex-stream-batch-report.json";
 
     public static bool HasSources(string packageRoot, CancellationToken cancellationToken = default)
@@ -181,6 +182,7 @@ public sealed class PreparedPackageVertexStreamBatchService
         var files = new List<string>();
         var pending = new Stack<string>();
         pending.Push(root);
+        int entriesVisited = 0;
         while (pending.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -188,6 +190,9 @@ public sealed class PreparedPackageVertexStreamBatchService
             foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (++entriesVisited > MaximumSourceEntries)
+                    throw new InvalidDataException(
+                        $"Intermediate mesh folder exceeds the {MaximumSourceEntries} filesystem-entry safety limit.");
                 FileSystemPathSafety.RejectReparsePoints(entry, "Intermediate mesh package entry");
                 if (Directory.Exists(entry))
                 {
