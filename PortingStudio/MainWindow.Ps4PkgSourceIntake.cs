@@ -158,10 +158,10 @@ public partial class MainWindow
             StatusText.Text = $"PKG intake report verified: {verified.Entries.Count:N0} entries";
             FooterText.Text = "Saved source metadata matches the selected PKG's current bounded inventory.";
             MessageBox.Show(this,
-                $"The saved intake report matches the selected package.\\n\\n" +
-                $"Entries: {verified.Entries.Count:N0}\\n" +
-                $"Content ID: {verified.Header.ContentId}\\n" +
-                $"Title: {verified.TitleMetadata?.Title ?? "(not declared)"}\\n" +
+                $"The saved intake report matches the selected package.\n\n" +
+                $"Entries: {verified.Entries.Count:N0}\n" +
+                $"Content ID: {verified.Header.ContentId}\n" +
+                $"Title: {verified.TitleMetadata?.Title ?? "(not declared)"}\n" +
                 $"Title ID: {verified.TitleMetadata?.TitleId ?? "(not declared)"}",
                 "PKG source-intake verification", MessageBoxButton.OK, MessageBoxImage.Information);
         }
