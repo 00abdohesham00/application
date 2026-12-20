@@ -59,6 +59,14 @@ public sealed class ZipArchiveInventoryService
             double ratio = uncompressed == 0 ? 0 : compressed == 0 ? double.PositiveInfinity : (double)uncompressed / compressed;
             if (ratio > MaximumExpansionRatio) { highRatios++; assessment += $" Declared expansion ratio exceeds {MaximumExpansionRatio:N0}:1."; }
             if (isDirectory) directories++; else files++;
+            if (!isDirectory && safe)
+            {
+                string extension = Path.GetExtension(normalized).ToLowerInvariant();
+                string? family = CandidateFamily(extension);
+                if (family is not null)
+                    assetCandidates.Add(new ZipArchiveAssetCandidate(normalized, extension, family, uncompressed,
+                        "Extension-only candidate from ZIP central-directory metadata; entry bytes and content signature were not inspected."));
+            }
             entries.Add(new ZipArchiveInventoryEntry(original, normalized, compressed, uncompressed, isDirectory, isSymlink, safe, duplicate, assessment));
         }
         if (totalUncompressed > MaximumTotalUncompressedBytes)
