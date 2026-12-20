@@ -182,13 +182,15 @@ public sealed class PreparedPackageSkeletalAssetService
             }
             if (published)
             {
-                try { if (Directory.Exists(outputDirectory)) Directory.Delete(outputDirectory, true); } catch { }
+                try { if (Directory.Exists(outputDirectory)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    outputDirectory, "Skeletal asset rollback output cleanup"); } catch { }
             }
             throw;
         }
         finally
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Skeletal asset staging cleanup"); } catch { }
         }
     }
 
