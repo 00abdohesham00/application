@@ -39,35 +39,7 @@ public static class TtGamesNuRenderMeshPositionDecoder
         if (source.Length > MaximumSourceBytes)
             throw new InvalidDataException(
                 $"Source exceeds the {MaximumSourceBytes:N0}-byte NuRenderMesh position-decoding limit.");
-        if (buffer.VertexCount > MaximumVertexCount)
-            throw new InvalidDataException(
-                $"Vertex count {buffer.VertexCount:N0} exceeds the {MaximumVertexCount:N0} position-decoding limit.");
-        if (buffer.Stride <= 0)
-            throw new InvalidDataException("NuRenderMesh vertex stride must be positive.");
-
-        TtGamesNuVertexAttribute[] positions = buffer.Attributes
-            .Where(attribute => attribute.Semantic == PositionSemantic)
-            .ToArray();
-        if (positions.Length == 0)
-            throw new NotSupportedException("Vertex buffer has no Position (semantic 0) attribute.");
-        if (positions.Length != 1)
-            throw new InvalidDataException("Vertex buffer has multiple Position attributes; refusing to choose one.");
-        TtGamesNuVertexAttribute position = positions[0];
-        if (position.Type != Float3Type || position.SizeBytes != 12)
-            throw new NotSupportedException(
-                $"Position attribute type {position.Type} is not the supported Float3 type 3.");
-
-        if (position.Offset > buffer.Stride - 12)
-            throw new InvalidDataException("Position attribute extends beyond the declared vertex stride.");
-
-        long expectedLength = checked((long)buffer.VertexCount * buffer.Stride);
-        if (buffer.DataLength != expectedLength)
-            throw new InvalidDataException(
-                $"Vertex payload length {buffer.DataLength:N0} does not equal vertexCount * stride ({expectedLength:N0}).");
-        if (buffer.DataOffset < 0 || buffer.DataOffset > source.Length ||
-            buffer.DataLength > source.Length - buffer.DataOffset)
-            throw new InvalidDataException("Vertex payload range is outside the supplied source bytes.");
-
+        TtGamesNuVertexAttribute position = ValidateBuffer(buffer, source.Length);
         var decoded = new Vector3[checked((int)buffer.VertexCount)];
         for (int vertex = 0; vertex < decoded.Length; vertex++)
         {
@@ -88,6 +60,81 @@ public static class TtGamesNuRenderMeshPositionDecoder
         return new TtGamesNuRenderMeshPositionBuffer(
             buffer.Index, buffer.VertexCount, buffer.Stride, buffer.DataOffset,
             position.Offset, decoded);
+    }
+
+    /// <summary>
+    /// Streams decoded positions from a seekable source without allocating a
+    /// Vector3 array. The source stream remains owned by the caller.
+    /// </summary>
+    public static IEnumerable<Vector3> DecodePositions(
+        Stream source,
+        long sourceLength,
+        TtGamesNuVertexBufferSummary buffer,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (!source.CanRead || !source.CanSeek)
+            throw new ArgumentException("NuRenderMesh position decoding requires a readable, seekable stream.", nameof(source));
+        if (sourceLength < 0 || source.Length != sourceLength)
+            throw new InvalidDataException("Source stream length does not match the supplied source length.");
+
+        TtGamesNuVertexAttribute position = ValidateBuffer(buffer, sourceLength);
+        source.Position = buffer.DataOffset;
+        byte[] vertexBytes = new byte[buffer.Stride];
+        for (int vertex = 0; vertex < buffer.VertexCount; vertex++)
+        {
+            if ((vertex & 1023) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            source.ReadExactly(vertexBytes);
+            int attributeOffset = position.Offset;
+            float x = BitConverter.Int32BitsToSingle(
+                BinaryPrimitives.ReadInt32LittleEndian(vertexBytes.AsSpan(attributeOffset, 4)));
+            float y = BitConverter.Int32BitsToSingle(
+                BinaryPrimitives.ReadInt32LittleEndian(vertexBytes.AsSpan(attributeOffset + 4, 4)));
+            float z = BitConverter.Int32BitsToSingle(
+                BinaryPrimitives.ReadInt32LittleEndian(vertexBytes.AsSpan(attributeOffset + 8, 4)));
+            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                throw new InvalidDataException(
+                    $"Position vertex {vertex} contains a non-finite coordinate.");
+            yield return new Vector3(x, y, z);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    private static TtGamesNuVertexAttribute ValidateBuffer(
+        TtGamesNuVertexBufferSummary buffer,
+        long sourceLength)
+    {
+        if (buffer.VertexCount > MaximumVertexCount)
+            throw new InvalidDataException(
+                $"Vertex count {buffer.VertexCount:N0} exceeds the {MaximumVertexCount:N0} position-decoding limit.");
+        if (buffer.Stride <= 0 || buffer.Stride > 4096)
+            throw new InvalidDataException("NuRenderMesh vertex stride is outside the supported 1-4096-byte range.");
+
+        TtGamesNuVertexAttribute[] positions = buffer.Attributes
+            .Where(attribute => attribute.Semantic == PositionSemantic)
+            .ToArray();
+        if (positions.Length == 0)
+            throw new NotSupportedException("Vertex buffer has no Position (semantic 0) attribute.");
+        if (positions.Length != 1)
+            throw new InvalidDataException("Vertex buffer has multiple Position attributes; refusing to choose one.");
+        TtGamesNuVertexAttribute position = positions[0];
+        if (position.Type != Float3Type || position.SizeBytes != 12)
+            throw new NotSupportedException(
+                $"Position attribute type {position.Type} is not the supported Float3 type 3.");
+        if (position.Offset > buffer.Stride - 12)
+            throw new InvalidDataException("Position attribute extends beyond the declared vertex stride.");
+
+        long expectedLength = checked((long)buffer.VertexCount * buffer.Stride);
+        if (buffer.DataLength != expectedLength)
+            throw new InvalidDataException(
+                $"Vertex payload length {buffer.DataLength:N0} does not equal vertexCount * stride ({expectedLength:N0}).");
+        if (buffer.DataOffset < 0 || buffer.DataOffset > sourceLength ||
+            buffer.DataLength > sourceLength - buffer.DataOffset)
+            throw new InvalidDataException("Vertex payload range is outside the supplied source bytes.");
+        return position;
     }
 
     private static float ReadFloatLittleEndian(ReadOnlySpan<byte> value) =>
@@ -142,7 +189,7 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "NuRenderMesh point-cloud output directory");
         FileSystemPathSafety.RejectReparsePoints(outputFullPath, "NuRenderMesh point-cloud output file");
 
-        byte[] source = ReadAndVerifySource(sourceFullPath, inventory, cancellationToken);
+        using FileStream source = OpenAndVerifySource(sourceFullPath, inventory, cancellationToken);
         string temporaryPath = Path.Combine(
             outputDirectory, $".{Path.GetFileName(outputFullPath)}.{Guid.NewGuid():N}.tmp");
         var warnings = new List<string>();
@@ -177,36 +224,41 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
 
                         try
                         {
-                            TtGamesNuRenderMeshPositionBuffer decoded =
-                                TtGamesNuRenderMeshPositionDecoder.Decode(source, buffer, cancellationToken);
-                            if (decoded.VertexCount == 0)
+                            if (buffer.VertexCount == 0)
                                 continue;
-                            if (decoded.VertexCount > MaximumPointCloudVertices - exportedVertices)
+                            if (buffer.VertexCount > MaximumPointCloudVertices - exportedVertices)
                                 throw new InvalidDataException(
                                     $"Point-cloud vertex count would exceed the {MaximumPointCloudVertices:N0} limit.");
 
+                            TtGamesNuVertexAttribute positionAttribute = buffer.Attributes.SingleOrDefault(
+                                attribute => attribute.Semantic == 0)
+                                ?? throw new NotSupportedException("Vertex buffer has no Position (semantic 0) attribute.");
                             writer.WriteLine(
                                 $"o NuRenderMesh_{block.MarkerOffset:X}_vertex_buffer_{buffer.Index:D4}");
                             writer.WriteLine(
-                                $"# VertexCount={decoded.VertexCount} Stride={decoded.Stride} PositionOffset={decoded.PositionAttributeOffset} SourceOffset=0x{decoded.SourceOffset:X}");
+                                $"# VertexCount={buffer.VertexCount} Stride={buffer.Stride} PositionOffset={positionAttribute.Offset} SourceOffset=0x{buffer.DataOffset:X}");
                             writer.WriteLine("# CoordinateSystem=unknown; values are copied as decoded, without axis/unit conversion.");
 
                             long firstObjVertex = exportedVertices + 1;
-                            foreach (Vector3 position in decoded.Positions)
+                            long writtenVertices = 0;
+                            foreach (Vector3 position in TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+                                source, inventory.SourceBytes, buffer, cancellationToken))
                             {
-                                cancellationToken.ThrowIfCancellationRequested();
                                 writer.Write("v ");
                                 writer.Write(position.X.ToString("R", CultureInfo.InvariantCulture));
                                 writer.Write(' ');
                                 writer.Write(position.Y.ToString("R", CultureInfo.InvariantCulture));
                                 writer.Write(' ');
                                 writer.WriteLine(position.Z.ToString("R", CultureInfo.InvariantCulture));
+                                writtenVertices++;
                             }
+                            if (writtenVertices != buffer.VertexCount)
+                                throw new InvalidDataException("Decoded point count did not match the vertex-buffer count.");
 
-                            for (int start = 0; start < decoded.Positions.Count; start += PointElementLineSize)
+                            for (long start = 0; start < writtenVertices; start += PointElementLineSize)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
-                                int count = Math.Min(PointElementLineSize, decoded.Positions.Count - start);
+                                int count = checked((int)Math.Min(PointElementLineSize, writtenVertices - start));
                                 writer.Write('p');
                                 for (int index = 0; index < count; index++)
                                 {
@@ -218,10 +270,10 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
 
                             writer.WriteLine();
                             exportedBuffers++;
-                            exportedVertices += decoded.VertexCount;
+                            exportedVertices += writtenVertices;
                         }
                         catch (Exception ex) when (
-                            ex is InvalidDataException or NotSupportedException or OverflowException)
+                            ex is InvalidDataException or NotSupportedException or OverflowException or EndOfStreamException)
                         {
                             warnings.Add(
                                 $"NuRenderMesh MESH at 0x{block.MarkerOffset:X}, vertex buffer {buffer.Index}: {ex.Message}");
@@ -258,36 +310,59 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
         }
     }
 
-    private static byte[] ReadAndVerifySource(
+    private static FileStream OpenAndVerifySource(
         string sourcePath,
         TtGamesGhGChunkInventory inventory,
         CancellationToken cancellationToken)
     {
-        using var source = new FileStream(
+        var source = new FileStream(
             sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-            CopyBufferBytes, FileOptions.SequentialScan);
-        if (source.Length != inventory.SourceBytes)
-            throw new InvalidDataException(
-                "Source file length changed after the structure inventory was created.");
-        if (source.Length > MaximumSourceBytes)
-            throw new InvalidDataException(
-                $"Source file exceeds the {MaximumSourceBytes:N0}-byte NuRenderMesh point-cloud limit.");
+            CopyBufferBytes, FileOptions.RandomAccess);
+        try
+        {
+            if (source.Length != inventory.SourceBytes)
+                throw new InvalidDataException(
+                    "Source file length changed after the structure inventory was created.");
+            if (source.Length > MaximumSourceBytes)
+                throw new InvalidDataException(
+                    $"Source file exceeds the {MaximumSourceBytes:N0}-byte NuRenderMesh point-cloud limit.");
 
-        byte[] bytes = new byte[checked((int)source.Length)];
-        int offset = 0;
-        while (offset < bytes.Length)
+            using var hashingStream = new CancellationTokenReadStream(source, cancellationToken);
+            string actualHash = Convert.ToHexString(SHA256.HashData(hashingStream));
+            if (!actualHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    "Source file SHA-256 changed after the structure inventory was created.");
+            source.Position = 0;
+            return source;
+        }
+        catch
+        {
+            source.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class CancellationTokenReadStream(Stream inner, CancellationToken cancellationToken) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int read = source.Read(bytes, offset, Math.Min(CopyBufferBytes, bytes.Length - offset));
-            if (read == 0)
-                throw new EndOfStreamException("Source ended while loading NuRenderMesh point-cloud input.");
-            offset = checked(offset + read);
+            return inner.Read(buffer, offset, count);
         }
-
-        string actualHash = Convert.ToHexString(SHA256.HashData(bytes));
-        if (!actualHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(
-                "Source file SHA-256 changed after the structure inventory was created.");
-        return bytes;
+        public override int Read(Span<byte> buffer)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return inner.Read(buffer);
+        }
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { base.Dispose(disposing); }
     }
 }
