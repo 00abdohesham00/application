@@ -196,3 +196,13 @@ The diagnostic reader now follows this `MESHAF` override, including bounded vali
 ### DX11 versus NXG vertex-list body prefixes
 
 The inherited vertex-list methods also differ between the two extractors. The DX11 chain's `MESH2E.GetVertexListReference` skips one 32-bit word after the vertex count before calling `MESHA9.ReadVertexList`; the latter skips two more 32-bit words before the descriptor count and skips six bytes after the descriptors. The DX11 parser therefore consumes a 12-byte prefix after the vertex count and a 6-byte descriptor trailer. The NXG `MESH2E.GetVertexListReference` calls its `ReadVertexList` immediately after the vertex count; the NXG override reads the descriptor count directly and has no six-byte descriptor trailer. Its following 32-bit word is the per-list byte offset. The readers and synthetic fixtures now preserve this platform-specific cursor difference rather than sharing one vertex-list body layout.
+
+
+### Reproducible source revision
+
+The cursor comparisons above were checked against `AlubJ/TTGames-Extraction-Tools` commit `e878076477ac88c6b5efdd8aa4b34a587589e63c`, specifically:
+
+- DX11: `ExtractDx11MESH/ExtractDx11MESH.MESHs/MESHAF.cs`, `MESH2E.cs`, and `MESHA9.cs`.
+- NXG: `ExtractNgxMESH/ExtractNxgMESH.MESHs/MESHAF.cs` and `MESH2E.cs`.
+
+Pinning the revision makes later comparisons reproducible and helps prevent a future reader from silently mixing base-class behavior with the 0xAF overrides.
