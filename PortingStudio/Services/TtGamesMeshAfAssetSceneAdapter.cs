@@ -214,45 +214,61 @@ public static class TtGamesMeshAfAssetSceneAdapter
         if (!actualHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Source SHA-256 changed after the GHG/GSC inventory was created.");
 
-        var candidates = new List<TtGamesMeshAfPartDataCandidate>();
         var warnings = new List<string>();
-        foreach (TtGamesLegacyDx11MeshAfObservation observation in inventory.LegacyDx11MeshAfBlocks)
+        int attemptedParts = 0;
+        IEnumerable<TtGamesMeshAfPartDataCandidate> EnumerateCandidates()
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (observation.Summary is not { } summary)
-            {
-                if (!string.IsNullOrWhiteSpace(observation.Warning))
-                    warnings.Add("DX11: " + observation.Warning);
-                continue;
-            }
-            foreach (TtGamesDx11MeshAfPart part in summary.Parts)
+            foreach (TtGamesLegacyDx11MeshAfObservation observation in inventory.LegacyDx11MeshAfBlocks)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                try { candidates.Add(TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(source, summary, part, cancellationToken)); }
-                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException or InvalidOperationException)
-                { warnings.Add($"DX11 part {part.Index}: {ex.Message}"); }
+                if (observation.Summary is not { } summary)
+                {
+                    if (!string.IsNullOrWhiteSpace(observation.Warning))
+                        warnings.Add("DX11: " + observation.Warning);
+                    continue;
+                }
+                foreach (TtGamesDx11MeshAfPart part in summary.Parts)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (++attemptedParts > MaximumCandidateParts)
+                        throw new InvalidDataException(
+                            $"Candidate part attempts exceed the {MaximumCandidateParts:N0} limit.");
+                    TtGamesMeshAfPartDataCandidate? candidate = null;
+                    try { candidate = TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(source, summary, part, cancellationToken); }
+                    catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException or InvalidOperationException)
+                    { warnings.Add($"DX11 part {part.Index}: {ex.Message}"); }
+                    if (candidate is not null)
+                        yield return candidate;
+                }
             }
-        }
-        foreach (TtGamesNxgMeshAfObservation observation in inventory.NxgMeshAfBlocks)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (observation.Summary is not { } summary)
-            {
-                if (!string.IsNullOrWhiteSpace(observation.Warning))
-                    warnings.Add("NXG: " + observation.Warning);
-                continue;
-            }
-            foreach (TtGamesNxgMeshAfPart part in summary.Parts)
+
+            foreach (TtGamesNxgMeshAfObservation observation in inventory.NxgMeshAfBlocks)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                try { candidates.Add(TtGamesMeshAfPartDataCandidateBuilder.BuildNxg(source, summary, part, cancellationToken)); }
-                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException or InvalidOperationException)
-                { warnings.Add($"NXG part {part.Index}: {ex.Message}"); }
+                if (observation.Summary is not { } summary)
+                {
+                    if (!string.IsNullOrWhiteSpace(observation.Warning))
+                        warnings.Add("NXG: " + observation.Warning);
+                    continue;
+                }
+                foreach (TtGamesNxgMeshAfPart part in summary.Parts)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (++attemptedParts > MaximumCandidateParts)
+                        throw new InvalidDataException(
+                            $"Candidate part attempts exceed the {MaximumCandidateParts:N0} limit.");
+                    TtGamesMeshAfPartDataCandidate? candidate = null;
+                    try { candidate = TtGamesMeshAfPartDataCandidateBuilder.BuildNxg(source, summary, part, cancellationToken); }
+                    catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException or InvalidOperationException)
+                    { warnings.Add($"NXG part {part.Index}: {ex.Message}"); }
+                    if (candidate is not null)
+                        yield return candidate;
+                }
             }
         }
 
         TtGamesMeshAfAssetSceneImportResult result =
-            Create(source, Path.GetFileName(fullPath), candidates, gameProfileId, cancellationToken);
+            Create(source, Path.GetFileName(fullPath), EnumerateCandidates(), gameProfileId, cancellationToken);
         return result with { Warnings = warnings.Concat(result.Warnings).ToArray() };
     }
 
