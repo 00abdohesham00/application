@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using PortingStudio.Core;
@@ -1582,6 +1583,140 @@ f 1 2 3
     Check("DX11 MESH 0xAF reader rejects the distinct NXG vertex-list body layout",
         dx11RejectedNxgLayout &&
         nxgMeshAfSummary.Parts[0].VertexLists.Single().EffectiveVertexOffset == 1);
+
+
+    byte[] combinedRawPayloadSource = new byte[
+        legacyDx11MeshAf.Length + nxgMeshAf.Length + legacyRelativeAuxiliaryDataMesh.Length];
+    legacyDx11MeshAf.CopyTo(combinedRawPayloadSource, 0);
+    nxgMeshAf.CopyTo(combinedRawPayloadSource, legacyDx11MeshAf.Length);
+    legacyRelativeAuxiliaryDataMesh.CopyTo(
+        combinedRawPayloadSource, legacyDx11MeshAf.Length + nxgMeshAf.Length);
+    int nxgCombinedMarkerOffset = legacyDx11MeshAf.Length;
+    int relativeCombinedMarkerOffset = legacyDx11MeshAf.Length + nxgMeshAf.Length;
+    TtGamesDx11MeshAfSummary combinedDx11Summary =
+        new TtGamesDx11MeshAfReader().Read(combinedRawPayloadSource, 0);
+    TtGamesNxgMeshAfSummary combinedNxgSummary =
+        new TtGamesNxgMeshAfReader().Read(combinedRawPayloadSource, nxgCombinedMarkerOffset);
+    TtGamesDx11MeshAfSummary combinedRelativeDx11Summary =
+        new TtGamesDx11MeshAfReader().Read(combinedRawPayloadSource, relativeCombinedMarkerOffset);
+
+    string rawExportSourcePath = Path.Combine(temp, "mesh-af-raw-export.ghg");
+    string rawExportZipPath = Path.Combine(temp, "mesh-af-raw-export.zip");
+    File.WriteAllBytes(rawExportSourcePath, combinedRawPayloadSource);
+    var rawExportInventory = new TtGamesGhGChunkInventory(
+        Path.GetFileName(rawExportSourcePath),
+        combinedRawPayloadSource.LongLength,
+        Convert.ToHexString(SHA256.HashData(combinedRawPayloadSource)),
+        Array.Empty<long>(), Array.Empty<uint>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<string>())
+    {
+        LegacyDx11MeshAfBlocks =
+        [
+            new TtGamesLegacyDx11MeshAfObservation(0, combinedDx11Summary, null),
+            new TtGamesLegacyDx11MeshAfObservation(
+                relativeCombinedMarkerOffset, combinedRelativeDx11Summary, null)
+        ],
+        NxgMeshAfBlocks =
+        [
+            new TtGamesNxgMeshAfObservation(nxgCombinedMarkerOffset, combinedNxgSummary, null)
+        ]
+    };
+    TtGamesRawPayloadExportSummary rawExportSummary =
+        TtGamesMeshAfRawPayloadExporter.Export(
+            rawExportSourcePath, rawExportInventory, rawExportZipPath);
+    using (ZipArchive rawExportArchive = ZipFile.OpenRead(rawExportZipPath))
+    {
+        string dx11VertexEntryName = "dx11-mesh-af-0-vertex-list-00005.bin";
+        string nxgVertexEntryName =
+            $"nxg-mesh-af-{nxgCombinedMarkerOffset:X}-vertex-list-00005.bin";
+        string relativeEntryName =
+            $"dx11-mesh-af-{relativeCombinedMarkerOffset:X}-part-00000-relative-position.bin";
+        using var dx11EntryStream = rawExportArchive.GetEntry(dx11VertexEntryName)!.Open();
+        using var dx11EntryBytes = new MemoryStream();
+        dx11EntryStream.CopyTo(dx11EntryBytes);
+        using var nxgEntryStream = rawExportArchive.GetEntry(nxgVertexEntryName)!.Open();
+        using var nxgEntryBytes = new MemoryStream();
+        nxgEntryStream.CopyTo(nxgEntryBytes);
+        using var relativeEntryStream = rawExportArchive.GetEntry(relativeEntryName)!.Open();
+        using var relativeEntryBytes = new MemoryStream();
+        relativeEntryStream.CopyTo(relativeEntryBytes);
+        using var manifestStream = rawExportArchive.GetEntry("manifest.json")!.Open();
+        using var manifestReader = new StreamReader(manifestStream);
+        string manifestJson = manifestReader.ReadToEnd();
+        Check("TT Games raw-payload exporter archives exact DX11, NXG and relative-position byte ranges",
+            rawExportSummary.PayloadCount == 7 &&
+            dx11EntryBytes.ToArray().AsSpan().SequenceEqual(
+                combinedRawPayloadSource.AsSpan(
+                    checked((int)combinedDx11Summary.VertexLists.Single().DataOffset), 36)) &&
+            nxgEntryBytes.ToArray().AsSpan().SequenceEqual(
+                combinedRawPayloadSource.AsSpan(
+                    checked((int)combinedNxgSummary.VertexLists.Single().DataOffset), 36)) &&
+            relativeEntryBytes.ToArray().AsSpan().SequenceEqual(
+                combinedRawPayloadSource.AsSpan(
+                    checked((int)combinedRelativeDx11Summary.Parts.Single().RelativePositionOffset),
+                    checked((int)combinedRelativeDx11Summary.Parts.Single().RelativePositionLength))) &&
+            manifestJson.Contains("ttgames-mesh-raw-payloads.v1", StringComparison.Ordinal) &&
+            manifestJson.Contains("No vertex/index decoding", StringComparison.Ordinal));
+    }
+
+    var tamperedRawExportInventory = rawExportInventory with
+    {
+        SourceSha256 = new string('0', 64)
+    };
+    string tamperedRawExportPath = Path.Combine(temp, "tampered-raw-export.zip");
+    bool rawExportSourceHashRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfRawPayloadExporter.Export(
+            rawExportSourcePath, tamperedRawExportInventory, tamperedRawExportPath);
+    }
+    catch (InvalidDataException) { rawExportSourceHashRejected = true; }
+    Check("TT Games raw-payload exporter rejects a source changed after inventory",
+        rawExportSourceHashRejected && !File.Exists(tamperedRawExportPath));
+
+    TtGamesDx11MeshAfSummary outOfRangeRawSummary = combinedDx11Summary with
+    {
+        VertexLists = combinedDx11Summary.VertexLists
+            .Select(list => list with { DataOffset = long.MaxValue }).ToArray()
+    };
+    var outOfRangeRawInventory = rawExportInventory with
+    {
+        LegacyDx11MeshAfBlocks =
+        [
+            new TtGamesLegacyDx11MeshAfObservation(0, outOfRangeRawSummary, null)
+        ],
+        NxgMeshAfBlocks = Array.Empty<TtGamesNxgMeshAfObservation>()
+    };
+    string outOfRangeRawExportPath = Path.Combine(temp, "out-of-range-raw-export.zip");
+    bool rawExportOutOfRangeRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfRawPayloadExporter.Export(
+            rawExportSourcePath, outOfRangeRawInventory, outOfRangeRawExportPath);
+    }
+    catch (InvalidDataException) { rawExportOutOfRangeRejected = true; }
+    Check("TT Games raw-payload exporter rejects ranges outside the hashed source",
+        rawExportOutOfRangeRejected && !File.Exists(outOfRangeRawExportPath));
+
+    using (var rawExportCancellation = new CancellationTokenSource())
+    {
+        rawExportCancellation.Cancel();
+        string cancelledRawExportPath = Path.Combine(temp, "cancelled-raw-export.zip");
+        bool rawExportCancelled = false;
+        try
+        {
+            _ = TtGamesMeshAfRawPayloadExporter.Export(
+                rawExportSourcePath, rawExportInventory, cancelledRawExportPath,
+                rawExportCancellation.Token);
+        }
+        catch (OperationCanceledException) { rawExportCancelled = true; }
+        Check("TT Games raw-payload exporter honors pre-cancellation without publishing output",
+            rawExportCancelled && !File.Exists(cancelledRawExportPath));
+    }
     
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
