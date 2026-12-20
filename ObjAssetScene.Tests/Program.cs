@@ -1210,7 +1210,7 @@ f 1 2 3
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().IndexBuffers.Single().IndexCount == 3);
 
  
-    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset)
+    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false)
     {
         var bytes = new List<byte>();
         void U32(uint value)
@@ -1238,8 +1238,21 @@ f 1 2 3
             U32(3); // vertex count
             U32(0); // unknown word
             U32(0); // unknown byte-region length
-            U32(0); // no relative-position lists
-            U32(0); // absent relative-position trailer
+            U32(includeRelativePositionList ? 1u : 0u); // relative-position flag
+            if (includeRelativePositionList)
+            {
+                U32(0); // relative-position list header
+                U32(0); // list-table sentinel
+                U32(0); // list-array preamble
+                U32(0); // one list's record count
+                U32(0); // empty-record preamble
+                U32(0); // raw position byte length
+                U32(0); // tuple count
+                U32(0); // unknown-value count
+                U32(0); // empty-record trailer
+            }
+            else
+                U32(0); // absent relative-position trailer
             Zeroes(36);
         }
         void NewVertexList()
@@ -1342,6 +1355,16 @@ f 1 2 3
         cancellationToken: new CancellationToken(true)); }
     catch (OperationCanceledException) { legacyMeshCancelled = true; }
     Check("Legacy DX11 MESH 0xAF reader honors pre-cancellation", legacyMeshCancelled);
+
+    byte[] legacyRelativePositionMesh = BuildLegacyDx11MeshAf(
+        includeReferencePart: false, out _, includeRelativePositionList: true);
+    TtGamesDx11MeshAfSummary legacyRelativeSummary =
+        new TtGamesDx11MeshAfReader().Read(legacyRelativePositionMesh, 0);
+    Check("Legacy DX11 MESH 0xAF relative-position list parser consumes both table preambles and bounded records",
+        legacyRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
+        legacyRelativeSummary.Parts.Single().RelativePositionLength > 0 &&
+        legacyRelativeSummary.FinalReferenceCounter == 11 &&
+        legacyRelativeSummary.ParsedEndOffset == legacyRelativePositionMesh.Length);
 
 }
 finally { Directory.Delete(temp, true); }
