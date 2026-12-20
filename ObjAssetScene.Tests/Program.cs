@@ -889,8 +889,21 @@ f 1 2 3
         ghgInventory.MeshChunks.Single().Version == 0xAF &&
         ghgInventory.MeshChunks.Single().VersionKnownToCommunityTooling &&
         ghgInventory.Ivl5Chunks.Single().Version == 1 &&
+        !ghgInventory.TxghChunks.Single().VersionKnownToCommunityTooling &&
+        !ghgInventory.Ivl5Chunks.Single().VersionKnownToCommunityTooling &&
         ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)) &&
         ghgInventory.Warnings.Any(warning => warning.Contains("does not validate chunk sizes", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] unknownGhgBytes = ghgInventoryBytes.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(unknownGhgBytes.AsSpan(44, 4), 0xDE);
+    string unknownGhgPath = Path.Combine(temp, "unknown-mesh-version.GHG");
+    File.WriteAllBytes(unknownGhgPath, unknownGhgBytes);
+    TtGamesGhGChunkInventory unknownGhgInventory =
+        new TtGamesGhGChunkInventoryReader().Read(unknownGhgPath);
+    Check("TT Games GHG/GSC inventory reports unknown MESH versions without treating them as supported",
+        unknownGhgInventory.MeshChunks.Single().Version == 0xDE &&
+        !unknownGhgInventory.MeshChunks.Single().VersionKnownToCommunityTooling &&
+        unknownGhgInventory.Warnings.Any(warning => warning.Contains("not in the community extraction-tool version list")));
 
     string truncatedGhgPath = Path.Combine(temp, "truncated-ghg.GHG");
     byte[] truncatedGhg = new byte[12];
