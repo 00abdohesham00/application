@@ -114,9 +114,22 @@ public sealed class TtGamesGhGChunkInventoryReader
         List<TtGamesGhGChunkObservation> ivl5 =
             ReadObservations(data, markerOffsets["IVL5"], "IVL5", cancellationToken);
         var candidateChunks = new List<TtGamesGhGChunkObservation>();
+        int truncatedCandidateMarkers = 0;
         foreach (var candidate in CandidateChunkMarkers)
-            candidateChunks.AddRange(ReadObservations(
-                data, markerOffsets[candidate.FourCc], candidate.FourCc, cancellationToken));
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (long offset in markerOffsets[candidate.FourCc])
+            {
+                if (offset > data.Length - 8)
+                {
+                    truncatedCandidateMarkers++;
+                    continue;
+                }
+                candidateChunks.Add(new TtGamesGhGChunkObservation(
+                    candidate.FourCc, ReadBigEndianVersion(data, offset, candidate.FourCc),
+                    offset, "big-endian", false));
+            }
+        }
         candidateChunks.Sort((left, right) => left.MarkerOffset.CompareTo(right.MarkerOffset));
 
         var warnings = new List<string>
@@ -127,6 +140,8 @@ public sealed class TtGamesGhGChunkInventoryReader
             "Candidate INFO/NTBL/BNDS/UMTL/LMDT/CPUS/DISP and related markers are inventoried from community structure notes; their presence, order and lengths are not validated.",
             "No GHG/GSC geometry is decoded or converted to NXG, DX11, PSMB or Xbox 360 native resources."
         };
+        if (truncatedCandidateMarkers > 0)
+            warnings.Add($"{truncatedCandidateMarkers:N0} candidate marker(s) were too close to end-of-file to contain a complete version word and were skipped; candidate matches do not invalidate the resource.");
         if (resourceHeaders.Count == 0)
             warnings.Add("No reversed RESH marker (HSER) was found; the expected outer resource-header signature was not confirmed.");
         if (mesh.Count == 0)
