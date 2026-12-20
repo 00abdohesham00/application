@@ -364,6 +364,10 @@ try
     var p2 = Path.Combine(root, "mesh_v2.psmb");
     File.WriteAllBytes(p2, Psmb(2, ("matA", 4, new ushort[] { 0, 1, 2, 1, 2, 3 }), ("matB", 3, new ushort[] { 0, 1, 2 }), ("matA", 3, new ushort[] { 2, 1, 0 })));
     var ps = SceneAssetBridge.FromPsmbFile(p2);
+    var p2Document = new IndexedMeshBufferReader().Read(p2);
+    Check("PSMB reader fingerprints the exact parsed byte stream and source length",
+        p2Document.SourceSha256 == SafeIo.Sha256HexOfFile(p2) &&
+        p2Document.SourceLength == new FileInfo(p2).Length);
     var pm = ps.Meshes[0];
     Check("PSMB v2 -> AssetScene is valid", AssetSceneValidator.Validate(ps).IsValid);
     Check("PSMB: 10 vertices, stride 48 with tangent element", pm.Streams[0].VertexCount == 10 && pm.Streams[0].Stride == 48 && pm.Streams[0].Elements.Any(e => e.Semantic == VertexSemantic.Tangent && e.Offset == 32));
