@@ -349,17 +349,33 @@ Check("triangle candidate OBJ exporter preserves both index-base hypotheses as s
         bool hasLocalFace = obj.Contains("f 2 3 4", StringComparison.Ordinal);
         bool hasSourceWindowFace = obj.Contains("f 5 6 7", StringComparison.Ordinal);
         bool hasTriangleAssumption = obj.Contains("TopologyAssumption=triangle-list-assumption", StringComparison.Ordinal);
+        string[] vertexLines = obj.Split((char)10).Where(line =>
+            line.StartsWith("v ", StringComparison.Ordinal)).ToArray();
+        string[] faceLines = obj.Split((char)10).Where(line =>
+            line.StartsWith("f ", StringComparison.Ordinal)).ToArray();
+        bool validVertexRecords = vertexLines.Length == 8 && vertexLines.All(line =>
+            line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 4);
+        bool validFaceRecords = faceLines.Length == 2 && faceLines.All(line =>
+        {
+            string[] values = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return values.Length == 4 &&
+                values.Skip(1).All(value =>
+                    int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int index) &&
+                    index >= 1 && index <= vertexLines.Length);
+        });
         if (result.CandidatePartCount != 1 || result.InterpretationCount != 2 ||
             result.VertexCount != 8 || result.TriangleCount != 2 ||
             !sourceHashMatches || !sourceHashComment || !hasSourcePosition ||
             hasNormals || hasTexCoords || !hasPartLocal || !hasSourceWindow ||
-            !hasLocalFace || !hasSourceWindowFace || !hasTriangleAssumption)
+            !hasLocalFace || !hasSourceWindowFace || !hasTriangleAssumption ||
+            !validVertexRecords || !validFaceRecords)
             throw new Exception(
                 $"Triangle candidate OBJ assertions failed: sourceHashMatches={sourceHashMatches}, " +
                 $"sourceHashComment={sourceHashComment}, hasSourcePosition={hasSourcePosition}, " +
                 $"hasNormals={hasNormals}, hasTexCoords={hasTexCoords}, hasPartLocal={hasPartLocal}, " +
                 $"hasSourceWindow={hasSourceWindow}, hasLocalFace={hasLocalFace}, " +
                 $"hasSourceWindowFace={hasSourceWindowFace}, hasTriangleAssumption={hasTriangleAssumption}, " +
+                $"validVertexRecords={validVertexRecords}, validFaceRecords={validFaceRecords}, " +
                 $"parts={result.CandidatePartCount}, interpretations={result.InterpretationCount}, " +
                 $"vertices={result.VertexCount}, triangles={result.TriangleCount}.");
     }
