@@ -25,7 +25,20 @@ public partial class MainWindow
         if (folderDialog.ShowDialog(this) != true)
             return;
 
-        if (!PreparedPackageAssetSceneXenosBlockTextureBatchService.HasSources(folderDialog.FolderName))
+        bool hasAssetScenes;
+        try
+        {
+            hasAssetScenes = PreparedPackageAssetSceneXenosBlockTextureBatchService.HasSources(
+                folderDialog.FolderName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+            InvalidDataException or ArgumentException)
+        {
+            MessageBox.Show(this, ex.Message, "AssetScene source scan error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!hasAssetScenes)
         {
             MessageBox.Show(this, "No AssetScene v1 documents were found in the selected package.",
                 "AssetScene BC texture batch", MessageBoxButton.OK, MessageBoxImage.Information);
