@@ -2220,6 +2220,37 @@ Check("NuRenderMesh index diagnostics cap large candidate scans without decoding
         throw new Exception("Large index hypotheses were not bounded by the diagnostic element limit.");
 });
 
+Check("MESH 0xAF provisional candidates bridge into independently labelled, structurally valid AssetScene meshes", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "NXGMESHAF", 7, 3, 5, 1, 4,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0),
+            new System.Numerics.Vector3(1, 1, 0)
+        },
+        0, 3, new ushort[] { 1, 2, 3 },
+        "big", "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    TtGamesMeshAfAssetSceneImportResult imported =
+        TtGamesMeshAfAssetSceneAdapter.Create(
+            new byte[] { 1, 2, 3, 4 }, "candidate.ghg", new[] { candidate },
+            "lego-batman-3");
+    AssetScene scene = imported.Scene;
+    if (imported.CandidatePartCount != 1 || imported.InterpretationCount != 2 ||
+        scene.Meshes.Count != 2 || !AssetSceneValidator.Validate(scene).IsValid ||
+        scene.Meshes.Any(mesh => mesh.Provenance.Decoder?.Confidence != ConfidenceLevel.Hypothesis) ||
+        scene.Meshes.Any(mesh => mesh.Coordinates != CoordinateSystem.Unknown) ||
+        scene.Meshes.Any(mesh => mesh.Indices.Primitive != PrimitiveType.TriangleList ||
+            mesh.Indices.Count != 3 || mesh.Indices.Read(0) >= 4) ||
+        scene.Meshes.Select(mesh => mesh.Provenance.Steps.Single().Parameters["indexBaseHypothesis"])
+            .Distinct(StringComparer.Ordinal).Count() != 2 ||
+        scene.Meshes.Any(mesh => !mesh.Provenance.Warnings.Any(warning =>
+            warning.Code == "MESHAF-NOT-RETAIL-VERIFIED")))
+        throw new Exception("MESH 0xAF AssetScene bridge did not preserve both explicit hypotheses and their provisional provenance.");
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
 
