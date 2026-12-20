@@ -60,7 +60,7 @@ public sealed class ZipArchiveInventoryService
                 string[] pathParts = collisionKey.Split('/');
                 for (int part = 1; part < pathParts.Length; part++)
                 {
-                    string ancestor = string.Join('/', pathParts.Take(part));
+                    string ancestor = string.Join("/", pathParts.Take(part));
                     if (pathKinds.TryGetValue(ancestor, out bool ancestorIsDirectory) && !ancestorIsDirectory)
                     {
                         pathConflicts++;
