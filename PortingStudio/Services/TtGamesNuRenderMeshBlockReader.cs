@@ -37,7 +37,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
     public const int MaximumAttributeCount = 64;
     public const long MaximumBlockBytes = 512L * 1024 * 1024;
 
-    private static readonly int[] AttributeWidths = [0, 4, 8, 12, 16, 4, 8, 4, 4, 4];
+    private static readonly int[] AttributeWidths = [0, 4, 8, 12, 16, 4, 8, 4, 4, 4, 4, 2];
 
     public TtGamesNuRenderMeshBlockSummary Read(
         ReadOnlySpan<byte> source, long markerOffset,
