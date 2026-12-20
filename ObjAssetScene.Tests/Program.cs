@@ -2044,7 +2044,7 @@ f 1 2 3
         RawIndices = new ushort[] { 4, 5, 6 },
         IndexCount = 3
     };
-    TtGamesMeshAfIndexValueDiagnostics globalIndexEvidence =
+    TtGamesMeshAfIndexValueDiagnosticSummary globalIndexEvidence =
         TtGamesMeshAfIndexValueDiagnostics.Analyze(globalIndexEvidenceCandidate);
     Check("MESH 0xAF index diagnostics distinguish a source-window-only range candidate without applying it",
         globalIndexEvidence.ValuesWithinPartLocalRange == 0 &&
