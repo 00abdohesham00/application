@@ -65,7 +65,31 @@ public partial class MainWindow
         menu.Items.Add(new Separator());
         menu.Items.Add(cancel);
         StatusText.ContextMenu = menu;
-        StatusText.ToolTip = "Right-click for Scene Interchange import/export commands.";
+        StatusText.ToolTip = "Scene Interchange commands are also available from the visible header button.";
+
+        // Keep the workflow discoverable: add a visible command button beneath the window title.
+        if (Content is Grid rootGrid)
+        {
+            DockPanel? header = rootGrid.Children.OfType<DockPanel>().FirstOrDefault();
+            StackPanel? titleStack = header?.Children.OfType<StackPanel>().FirstOrDefault();
+            if (titleStack is not null)
+            {
+                var button = new Button
+                {
+                    Content = "Scene Interchange",
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 8, 0, 0),
+                    Padding = new Thickness(12, 5, 12, 5),
+                    ToolTip = "Import OBJ/MTL or PSMB into the verified scene package, or export a package to PSMB."
+                };
+                button.Click += (_, _) =>
+                {
+                    menu.PlacementTarget = button;
+                    menu.IsOpen = true;
+                };
+                titleStack.Children.Add(button);
+            }
+        }
     }
 
     private async void ImportPsmbToScenePackage_Click(object sender, RoutedEventArgs e)
