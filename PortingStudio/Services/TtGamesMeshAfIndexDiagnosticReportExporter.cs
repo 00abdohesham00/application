@@ -13,8 +13,9 @@ public sealed record TtGamesMeshAfIndexDiagnosticReportSummary(
 
 /// <summary>
 /// Exports machine-readable, source-fingerprinted index-range diagnostics for
-/// the opt-in DX11/NXG MESH 0xAF readers. It intentionally omits vertex decoding,
-/// triangle construction, topology guesses and index-base adjustments.
+/// DX11/NXG MESH 0xAF part windows and NuRenderMesh width/byte-order hypotheses.
+/// It intentionally omits vertex decoding, triangle construction, topology guesses
+/// and index-base adjustments.
 /// </summary>
 public static class TtGamesMeshAfIndexDiagnosticReportExporter
 {
@@ -131,12 +132,6 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 }
                 try
                 {
-                    if (part.IndexCount > MaximumIndexValues - analyzedValues)
-                    {
-                        warnings.Add(
-                            $"DX11 MESHAF at 0x{summary.MarkerOffset:X}, part {part.Index}: index window skipped because it would exceed the {MaximumIndexValues:N0}-value report limit.");
-                        continue;
-                    }
                     TtGamesMeshAfPartIndexWindow window =
                         TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
                             source, inventory.SourceBytes, summary, part, cancellationToken);
@@ -176,12 +171,6 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 }
                 try
                 {
-                    if (part.IndexCount > MaximumIndexValues - analyzedValues)
-                    {
-                        warnings.Add(
-                            $"NXG MESHAF at 0x{summary.MarkerOffset:X}, part {part.Index}: index window skipped because it would exceed the {MaximumIndexValues:N0}-value report limit.");
-                        continue;
-                    }
                     TtGamesMeshAfPartIndexWindow window =
                         TtGamesMeshAfIndexDecoder.DecodeNxgPartWindow(
                             source, inventory.SourceBytes, summary, part, cancellationToken);
