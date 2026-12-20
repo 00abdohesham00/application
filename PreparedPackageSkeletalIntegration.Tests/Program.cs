@@ -282,6 +282,62 @@ try
         verifiedBlockBatch.UnsupportedTexturesSkipped == 1 &&
         verifiedBlockBatch.Skipped.Single().Contains(generatedAssetScene.Textures.Single().Id, StringComparison.Ordinal),
         "unified geometry pipeline publishes and verifies the BC batch report without coercing embedded RGBA8 textures");
+
+    string compressedBatchPackage = Path.Combine(temporaryRoot, "compressed-assetscene-batch-package");
+    string compressedBatchSceneDirectory = Path.Combine(
+        compressedBatchPackage, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(compressedBatchSceneDirectory);
+    TextureAsset CreateBlockTexture(string id, TextureFormat format, int bytesPerBlock)
+    {
+        var mips = new List<MipLevel>();
+        int offset = 0;
+        for (int level = 0; level < 4; level++)
+        {
+            int mipWidth = Math.Max(1, 8 >> level);
+            int mipHeight = Math.Max(1, 8 >> level);
+            int blocksWide = Math.Max(1, (mipWidth + 3) / 4);
+            int blocksHigh = Math.Max(1, (mipHeight + 3) / 4);
+            int length = checked(blocksWide * blocksHigh * bytesPerBlock);
+            mips.Add(new MipLevel(level, mipWidth, mipHeight, 1, offset, length));
+            offset = checked(offset + length);
+        }
+        return new TextureAsset(
+            id, id, Provenance.Synthetic("BC batch format coverage"),
+            SurfaceKind.Texture2D, format, ColorSpace.Linear, AlphaMode.None,
+            MemoryLayout.Linear, 8, 8, 1, 1, mips, new byte[offset]);
+    }
+    var compressedBatchScene = new AssetScene
+    {
+        Name = "BC1 BC2 BC3 BC5 batch coverage",
+        Textures = new[]
+        {
+            CreateBlockTexture("texture:bc1", TextureFormat.Bc1, 8),
+            CreateBlockTexture("texture:bc2", TextureFormat.Bc2, 16),
+            CreateBlockTexture("texture:bc3", TextureFormat.Bc3, 16),
+            CreateBlockTexture("texture:bc5", TextureFormat.Bc5, 16)
+        }
+    };
+    File.WriteAllBytes(
+        Path.Combine(compressedBatchSceneDirectory, "bc-formats.assetscene.v1.json"),
+        AssetSceneJson.Serialize(compressedBatchScene));
+    var compressedBatchService = new PreparedPackageAssetSceneXenosBlockTextureBatchService();
+    PreparedPackageAssetSceneXenosBlockTextureResult compressedBatchResult =
+        compressedBatchService.Convert(compressedBatchPackage, Xbox360TextureEndianMode.None);
+    PreparedPackageAssetSceneXenosBlockTextureReport compressedBatchReport =
+        compressedBatchService.Verify(
+            compressedBatchPackage,
+            Path.Combine(compressedBatchResult.OutputDirectory,
+                PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName));
+    Assert(compressedBatchReport.ScenesDiscovered == 1 &&
+        compressedBatchReport.TexturesDiscovered == 4 &&
+        compressedBatchReport.TexturesConverted == 4 &&
+        compressedBatchReport.UnsupportedTexturesSkipped == 0 &&
+        compressedBatchReport.Items.Select(item => item.SourceFormat).ToHashSet()
+            .SetEquals(new[] { TextureFormat.Bc1, TextureFormat.Bc2, TextureFormat.Bc3, TextureFormat.Bc5 }) &&
+        compressedBatchReport.Items.All(item => item.Mips.Count == 4) &&
+        Directory.EnumerateFiles(compressedBatchResult.OutputDirectory, "*.bc.xenos").Count() == 4 &&
+        Directory.EnumerateFiles(compressedBatchResult.OutputDirectory, "*.bc.xenos.layout.json").Count() == 4,
+        "prepared-package BC batch converts and verifies all four supported block formats with complete mip chains and descriptors");
     Xbox360PreparedPackageReadinessReport assetSceneXenosAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(unifiedPipelinePackage);
     Assert(assetSceneXenosAudit.Findings.Any(finding =>
