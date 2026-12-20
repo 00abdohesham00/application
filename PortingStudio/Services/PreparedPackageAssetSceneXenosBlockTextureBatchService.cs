@@ -105,7 +105,7 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
             foreach (string scenePath in scenes)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                AssetScene scene = AssetSceneJson.Read(scenePath);
+                (AssetScene scene, string sceneHash) = ReadSceneSnapshot(scenePath, cancellationToken);
                 ValidationReport validation = AssetSceneValidator.Validate(scene, cancellationToken);
                 if (!validation.IsValid)
                 {
@@ -116,7 +116,6 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
                         $"AssetScene failed validation before Xenos texture conversion: {Path.GetRelativePath(root, scenePath)}. {errors}");
                 }
                 string sceneRelative = Path.GetRelativePath(root, scenePath).Replace('\\', '/');
-                string sceneHash = HashFile(scenePath, cancellationToken);
                 int textureOrdinal = 0;
                 foreach (TextureAsset texture in scene.Textures)
                 {
@@ -235,7 +234,7 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
         foreach (string scenePath in sourceScenes)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            AssetScene sourceScene = AssetSceneJson.Read(scenePath);
+            (AssetScene sourceScene, string sceneSha256) = ReadSceneSnapshot(scenePath, cancellationToken);
             ValidationReport sourceValidation = AssetSceneValidator.Validate(sourceScene, cancellationToken);
             if (!sourceValidation.IsValid)
             {
@@ -246,7 +245,6 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
                     $"Source AssetScene is invalid during Xenos texture verification: {Path.GetRelativePath(root, scenePath)}. {errors}");
             }
             string sceneRelativePath = Path.GetRelativePath(root, scenePath).Replace('\\', '/');
-            string sceneSha256 = HashFile(scenePath, cancellationToken);
             foreach (TextureAsset texture in sourceScene.Textures)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -414,6 +412,34 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
             foreach (JsonElement item in element.EnumerateArray())
                 RejectDuplicateProperties(item, path + "[" + index++ + "]", cancellationToken);
         }
+    }
+
+    private static (AssetScene Scene, string Sha256) ReadSceneSnapshot(
+        string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        FileSystemPathSafety.RejectReparsePoints(path, "AssetScene texture source");
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (stream.Length is <= 0 or > AssetSceneJson.DefaultMaxBytes)
+            throw new InvalidDataException(
+                $"AssetScene source must be between 1 byte and {AssetSceneJson.DefaultMaxBytes} bytes.");
+        byte[] bytes = new byte[checked((int)stream.Length)];
+        int offset = 0;
+        while (offset < bytes.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = stream.Read(bytes, offset, Math.Min(128 * 1024, bytes.Length - offset));
+            if (read == 0)
+                throw new IOException("AssetScene source ended before its declared length.");
+            offset = checked(offset + read);
+        }
+        if (stream.Length != bytes.LongLength)
+            throw new IOException("AssetScene source length changed while it was being read.");
+        string sha256 = Convert.ToHexString(SHA256.HashData(bytes));
+        AssetScene scene = AssetSceneJson.Deserialize(bytes);
+        return (scene, sha256);
     }
 
     private static string TextureIdentityKey(string sceneRelativePath, string textureId) =>
