@@ -679,9 +679,9 @@ byte[] MakeNuRenderMeshFixture(
     stream.WriteByte(0); // packed offset
     stream.Write(new byte[6]); // descriptor trailer
     vertexPayloadOffset = stream.Position;
+    Span<byte> bits = stackalloc byte[4];
     foreach (float value in new[] { 1f, 2f, 3f, 4f, 5f, 6f })
     {
-        Span<byte> bits = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(bits,
             unchecked((uint)BitConverter.SingleToInt32Bits(value)));
         stream.Write(bits);
@@ -708,7 +708,6 @@ byte[] MakeNuRenderMeshFixture(
     centreXOffset = checked((int)stream.Position);
     foreach (float value in new[] { 0f, 0f, 0f, 1f, 1f, 1f })
     {
-        Span<byte> bits = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(bits,
             unchecked((uint)BitConverter.SingleToInt32Bits(value)));
         stream.Write(bits);
@@ -811,6 +810,31 @@ Check("GHG inventory opt-in routes MESH 0xAD candidates through NuRenderMesh str
             inventory.NuRenderMeshBlocks[0].VertexBuffers.Count != 1 ||
             inventory.NuRenderMeshBlocks[0].IndexBuffers.Count != 1)
             throw new Exception("GHG inventory did not route the MESH 0xAD candidate into the bounded NuRenderMesh reader.");
+
+        string outputPath = Path.Combine(directory, "nure-raw-payloads.zip");
+        TtGamesNuRenderMeshBlockSummary block = inventory.NuRenderMeshBlocks[0];
+        TtGamesRawPayloadExportSummary export =
+            TtGamesMeshAfRawPayloadExporter.Export(sourcePath, inventory, outputPath);
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        string marker = block.MarkerOffset.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+        ZipArchiveEntry vertexEntry = archive.GetEntry(
+            $"nu-render-mesh-{marker}-vertex-buffer-0000.bin")
+            ?? throw new Exception("NuRenderMesh vertex payload was not included in the raw-payload archive.");
+        ZipArchiveEntry indexEntry = archive.GetEntry(
+            $"nu-render-mesh-{marker}-index-buffer-0000.bin")
+            ?? throw new Exception("NuRenderMesh index payload was not included in the raw-payload archive.");
+        using var vertexStream = vertexEntry.Open();
+        using var vertexBytes = new MemoryStream();
+        vertexStream.CopyTo(vertexBytes);
+        using var indexStream = indexEntry.Open();
+        using var indexBytes = new MemoryStream();
+        indexStream.CopyTo(indexBytes);
+        if (export.PayloadCount != 2 || export.PayloadBytes != 30 ||
+            !vertexBytes.ToArray().SequenceEqual(
+                nuRenderFixture.AsSpan(checked((int)nuRenderVertexPayloadOffset), 24).ToArray()) ||
+            !indexBytes.ToArray().SequenceEqual(
+                nuRenderFixture.AsSpan(checked((int)nuRenderIndexPayloadOffset), 6).ToArray()))
+            throw new Exception("NuRenderMesh raw-payload archive did not preserve the exact inventoried vertex/index ranges.");
     }
     finally
     {
