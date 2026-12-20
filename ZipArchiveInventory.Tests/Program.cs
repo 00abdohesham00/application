@@ -18,7 +18,7 @@ try
     }
     var safe = new ZipArchiveInventoryService().Inspect(safePath);
     Check("Inventories ordinary ZIP files and directories without extraction", safe.EntryCount == 5 && safe.FileCount == 4 && safe.DirectoryCount == 1 && safe.IsSafeToExtractAsListed &&
-        safe.AssetCandidates.Count == 3 && safe.AssetCandidates.Any(item => item.AssetFamily == "Texture") &&
+        safe.AssetCandidates.Count == 4 && safe.AssetCandidates.Any(item => item.AssetFamily == "Texture") &&
         safe.AssetCandidates.Any(item => item.AssetFamily == "Texture / Console package candidate") &&
         safe.AssetCandidates.Any(item => item.AssetFamily == "Geometry / Model"));
 
