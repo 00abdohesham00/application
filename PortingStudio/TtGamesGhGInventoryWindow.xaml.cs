@@ -101,6 +101,7 @@ public partial class TtGamesGhGInventoryWindow : Window
     private void SetBusy(bool busy)
     {
         SourceBox.IsEnabled = !busy;
+        LegacyMeshAfCheckBox.IsEnabled = !busy;
         CancelButton.IsEnabled = busy;
     }
 }
