@@ -1211,7 +1211,7 @@ f 1 2 3
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().IndexBuffers.Single().IndexCount == 3);
 
  
-    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false)
+    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
     {
         var bytes = new List<byte>();
         void U32(uint value)
@@ -1245,12 +1245,20 @@ f 1 2 3
                 U32(0); // relative-position list header
                 U32(0); // list-table sentinel
                 U32(0); // list-array preamble
-                U32(0); // one list's record count
-                U32(0); // empty-record preamble
-                U32(0); // raw position byte length
-                U32(0); // tuple count
-                U32(0); // unknown-value count
-                U32(0); // empty-record trailer
+                U32(includeNonEmptyRelativePositionRecord ? 1u : 0u); // one list's record count
+                if (includeNonEmptyRelativePositionRecord)
+                {
+                    Zeroes(12); // one relative-position vector record
+                    Zeroes(21); // DX11 relative-position record trailer
+                }
+                else
+                {
+                    U32(0); // empty-record preamble
+                    U32(0); // raw position byte length
+                    U32(0); // tuple count
+                    U32(0); // unknown-value count
+                    U32(0); // empty-record trailer
+                }
             }
             else
                 U32(0); // absent relative-position trailer
