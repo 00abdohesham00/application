@@ -1038,7 +1038,7 @@ f 1 2 3
 
     byte[] authorBytes = Encoding.UTF8.GetBytes("TTGames Workshop");
     byte[] dateBytes = Encoding.UTF8.GetBytes("2014-06-22");
-    byte[] nameTableBytes = Encoding.UTF8.GetBytes("body\\0cape\\0head");
+    byte[] nameTableBytes = Encoding.UTF8.GetBytes("body\0cape\0head");
     int infoCursor = 20 + authorBytes.Length + 4 + dateBytes.Length;
     byte[] metadataGhg = new byte[infoCursor + 12 + nameTableBytes.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(metadataGhg, 0);
