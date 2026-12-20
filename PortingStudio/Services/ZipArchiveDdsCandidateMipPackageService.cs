@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using PortingStudio.Core;
 
 namespace PortingStudio.Services;
 
@@ -16,7 +17,10 @@ public sealed record ZipArchiveDdsCandidateMipPackageItem(
     string? SourceCandidateSha256,
     string? OutputPackageDirectory,
     string? Failure,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    bool AssetSceneValidationPassed = false,
+    string? OutputAssetScenePath = null,
+    string? AssetSceneFailure = null);
 
 public sealed record ZipArchiveDdsCandidateMipPackageManifest(
     string Schema,
@@ -26,7 +30,8 @@ public sealed record ZipArchiveDdsCandidateMipPackageManifest(
     int PackagesVerified,
     int MipsPackaged,
     long TotalTiledBytes,
-    IReadOnlyList<ZipArchiveDdsCandidateMipPackageItem> Items);
+    IReadOnlyList<ZipArchiveDdsCandidateMipPackageItem> Items,
+    int AssetSceneImportsPassed = 0);
 
 /// <summary>
 /// Builds complete BC1/BC2/BC3/BC5 Xenos-tiled DDS mip intermediates from
@@ -136,6 +141,46 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
                     continue;
                 }
 
+                bool scenePassed = false;
+                string? sceneRelative = null;
+                string? sceneFailure = null;
+                var sceneWarnings = new List<string>();
+                try
+                {
+                    DdsAssetSceneImportResult imported = new DdsAssetSceneImporter()
+                        .ImportToAssetScene(sourceDds, candidate.RelativePath, cancellationToken: cancellationToken);
+                    byte[] sceneJson = AssetSceneJson.Serialize(imported.Scene, indented: true);
+                    if (sceneJson.LongLength > AssetSceneJson.DefaultMaxBytes)
+                        throw new InvalidDataException("DDS AssetScene JSON exceeds the 256 MiB persistence limit.");
+                    sceneRelative = Path.ChangeExtension(candidate.RelativePath, null).Replace('\\\\', '/') + ".assetscene.json";
+                    string scenePath = Path.GetFullPath(Path.Combine(
+                        staging, sceneRelative.Replace('/', Path.DirectorySeparatorChar)));
+                    string stagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
+                    if (!scenePath.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("DDS AssetScene output path escapes conversion staging.");
+                    string sceneParent = Path.GetDirectoryName(scenePath)
+                        ?? throw new InvalidDataException("DDS AssetScene output parent could not be determined.");
+                    Directory.CreateDirectory(sceneParent);
+                    FileSystemPathSafety.RejectReparsePoints(sceneParent, "DDS AssetScene output directory");
+                    File.WriteAllBytes(scenePath, sceneJson);
+                    if (!AssetSceneValidator.Validate(AssetSceneJson.Read(scenePath), cancellationToken).IsValid)
+                        throw new InvalidDataException("DDS AssetScene JSON did not pass read-back validation.");
+                    scenePassed = true;
+                    sceneWarnings.AddRange(imported.Warnings);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) when (ex is InvalidDataException or IOException or
+                                           UnauthorizedAccessException or NotSupportedException or ArgumentException or OverflowException)
+                {
+                    sceneFailure = ex.Message;
+                    if (sceneRelative is not null)
+                    {
+                        string partialScenePath = Path.Combine(staging, sceneRelative.Replace('/', Path.DirectorySeparatorChar));
+                        if (File.Exists(partialScenePath)) File.Delete(partialScenePath);
+                    }
+                    sceneRelative = null;
+                }
+
                 DdsXbox360MipPackageBuildResult build;
                 try
                 {
@@ -149,13 +194,13 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
                         !string.Equals(verified.SourceSha256, build.SourceSha256, StringComparison.Ordinal))
                         throw new InvalidDataException("DDS mip package replay verification did not match its build result.");
 
-                    var warnings = inspection.Warnings.Concat(verified.Limitations)
+                    var warnings = inspection.Warnings.Concat(verified.Limitations).Concat(sceneWarnings)
                         .Distinct(StringComparer.Ordinal).ToArray();
                     items.Add(new ZipArchiveDdsCandidateMipPackageItem(
                         candidate.RelativePath, candidate.Evidence.ToString(), true, true,
                         inspection.PixelFormat, inspection.Width, inspection.Height,
                         verified.MipCount, verified.TotalBytes, build.SourceSha256,
-                        packageRelative, null, warnings));
+                        packageRelative, null, warnings, scenePassed, sceneRelative, sceneFailure));
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex) when (ex is InvalidDataException or IOException or
@@ -166,7 +211,9 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
                     items.Add(new ZipArchiveDdsCandidateMipPackageItem(
                         candidate.RelativePath, candidate.Evidence.ToString(), true, false,
                         inspection.PixelFormat, inspection.Width, inspection.Height,
-                        inspection.MipCount, 0, null, null, ex.Message, inspection.Warnings));
+                        inspection.MipCount, 0, null, null, ex.Message,
+                        inspection.Warnings.Concat(sceneWarnings).Distinct(StringComparer.Ordinal).ToArray(),
+                        scenePassed, sceneRelative, sceneFailure));
                 }
             }
 
@@ -182,7 +229,8 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
                 items.Count(item => item.PackageVerificationPassed),
                 items.Where(item => item.PackageVerificationPassed).Sum(item => item.MipCount),
                 items.Where(item => item.PackageVerificationPassed).Sum(item => item.TotalTiledBytes),
-                items.AsReadOnly());
+                items.AsReadOnly(),
+                items.Count(item => item.AssetSceneValidationPassed));
             string json = JsonSerializer.Serialize(report, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
