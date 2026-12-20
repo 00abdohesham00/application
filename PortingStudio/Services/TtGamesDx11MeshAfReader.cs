@@ -2,13 +2,13 @@ using System.Buffers.Binary;
 
 namespace PortingStudio.Services;
 
-public sealed record TtGamesDx11MeshAfVertexAttribute(
+public sealed record TtGamesMeshAfVertexAttribute(
     byte Semantic, byte Type, byte Offset, int SizeBytes);
 
 public sealed record TtGamesDx11MeshAfVertexList(
     int Id, uint VertexCount, int Stride,
     long DataOffset, long DataLength,
-    IReadOnlyList<TtGamesDx11MeshAfVertexAttribute> Attributes);
+    IReadOnlyList<TtGamesMeshAfVertexAttribute> Attributes);
 
 public sealed record TtGamesDx11MeshAfIndexList(
     int Id, uint IndexCount, long DataOffset, long DataLength);
@@ -244,7 +244,7 @@ public sealed class TtGamesDx11MeshAfReader
             throw new InvalidDataException(
                 $"Part {partIndex} vertex-list slot {slot} has vertices but no attribute descriptors.");
 
-        var attributes = new List<TtGamesDx11MeshAfVertexAttribute>(checked((int)descriptorCount));
+        var attributes = new List<TtGamesMeshAfVertexAttribute>(checked((int)descriptorCount));
         int stride = 0;
         for (int attributeIndex = 0; attributeIndex < descriptorCount; attributeIndex++)
         {
@@ -263,7 +263,7 @@ public sealed class TtGamesDx11MeshAfReader
                     $"Part {partIndex} vertex attribute {attributeIndex} starts at offset {offset}, but the inspected packed reader expects offset {stride}; stride cannot be inferred safely.");
 
             int width = LegacyAttributeWidths[type];
-            attributes.Add(new TtGamesDx11MeshAfVertexAttribute(semantic, type, offset, width));
+            attributes.Add(new TtGamesMeshAfVertexAttribute(semantic, type, offset, width));
             stride = checked(stride + width);
         }
 
