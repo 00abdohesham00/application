@@ -285,16 +285,30 @@ try
         ddsConversionReport.PackagesVerified == 1 &&
         ddsConversionReport.MipsPackaged == 4 &&
         ddsConversionReport.TotalTiledBytes > 0 &&
+        ddsConversionReport.AssetSceneImportsPassed == 1 &&
         ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/valid.dds" &&
             item.StructuralInspectionPassed && item.PackageVerificationPassed &&
-            item.PixelFormat == "BC1/DXT1" && item.MipCount == 4) &&
+            item.AssetSceneValidationPassed && item.PixelFormat == "BC1/DXT1" &&
+            item.MipCount == 4 && item.OutputAssetScenePath == "textures/valid.assetscene.json") &&
         ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/malformed.dds" &&
-            !item.StructuralInspectionPassed && !item.PackageVerificationPassed));
+            !item.StructuralInspectionPassed && !item.PackageVerificationPassed &&
+            !item.AssetSceneValidationPassed));
     Check("Publishes independently hashed DDS mip payloads and a source-fingerprinted aggregate manifest",
         File.Exists(Path.Combine(validDdsPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName)) &&
         Enumerable.Range(0, 4).All(level => File.Exists(Path.Combine(validDdsPackagePath, $"mip-{level:D2}.bin"))) &&
         File.Exists(Path.Combine(ddsConversionOutputPath, ZipArchiveDdsCandidateMipPackageService.ManifestFileName)) &&
         Xbox360TiledDdsMipPackageVerifier.Verify(validDdsPackagePath, originalSourcePath: validDdsCandidatePath).MipCount == 4);
+    string ddsAssetScenePath = Path.Combine(ddsConversionOutputPath, "textures", "valid.assetscene.json");
+    AssetScene ddsAssetScene = AssetSceneJson.Read(ddsAssetScenePath);
+    Check("Preserves compressed DDS mip bytes and unknown color/alpha semantics in typed AssetScene",
+        AssetSceneValidator.Validate(ddsAssetScene).IsValid &&
+        ddsAssetScene.Textures.Count == 1 &&
+        ddsAssetScene.Textures[0].Format == TextureFormat.Bc1 &&
+        ddsAssetScene.Textures[0].ColorSpace == ColorSpace.Unknown &&
+        ddsAssetScene.Textures[0].Alpha == AlphaMode.Unknown &&
+        ddsAssetScene.Textures[0].Layout == MemoryLayout.Linear &&
+        ddsAssetScene.Textures[0].Mips.Count == 4 &&
+        ddsAssetScene.Textures[0].Data.Length == 96);
 
     using var cancelledCandidateInspection = new CancellationTokenSource();
     cancelledCandidateInspection.Cancel();
