@@ -6,7 +6,7 @@ The GHG/GSC inventory window can export a JSON report for part-index windows fro
 
 Each supported part record includes parser family, MESH marker offset and part index; referenced index-list ID and payload offsets; part index and vertex windows; parser byte order; min/max non-restart values; potential 0xFFFF restart count; competing vertex-range counts; index-count modulo three; interpretation label; and explicit limitations.
 
-Each NuRenderMesh block record includes its marker/version/outer size, counts of non-empty vertex/index buffers, all bounded index width and byte-order hypotheses, and the block warnings. Multi-buffer cases retain the explicit skip warning rather than guessing an association.
+Each NuRenderMesh block record includes its marker/version/outer size, raw vertex/index buffer descriptors (declared sizes, counts, stride, byte offsets and attribute descriptors), all bounded index width and byte-order hypotheses, and the block warnings. Multi-buffer cases retain the explicit skip warning rather than guessing an association.
 
 The report is source-fingerprinted with the inventoried filename, byte length and SHA-256. Source hashing is performed in bounded chunks, and only the selected part-index windows are read for analysis; the exporter does not load the entire source file into a byte array. It rechecks the source fingerprint before publishing the report. It contains no decoded vertex coordinates and does not alter the source.
 

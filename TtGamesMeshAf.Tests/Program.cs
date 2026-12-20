@@ -454,7 +454,7 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
         string sourcePath = Path.Combine(directory, "nure-report-fixture.ghg");
         string outputPath = Path.Combine(directory, "nure-index-diagnostics.json");
         byte[] reportFixture = MakeNuRenderMeshFixture(
-            out _, out _, out _, out _);
+            out _, out _, out long vertexPayloadOffset, out long indexPayloadOffset);
         File.WriteAllBytes(sourcePath, reportFixture);
         TtGamesNuRenderMeshBlockSummary block =
             new TtGamesNuRenderMeshBlockReader().Read(reportFixture, 4);
@@ -474,6 +474,12 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
             meshBlock.GetProperty("MarkerOffset").GetInt64() != 4 ||
             meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 1 ||
             meshBlock.GetProperty("NonEmptyIndexBufferCount").GetInt32() != 1 ||
+            meshBlock.GetProperty("VertexBuffers").GetArrayLength() != 1 ||
+            meshBlock.GetProperty("VertexBuffers")[0].GetProperty("DataOffset").GetInt64() != vertexPayloadOffset ||
+            meshBlock.GetProperty("VertexBuffers")[0].GetProperty("Stride").GetInt32() != 12 ||
+            meshBlock.GetProperty("IndexBuffers").GetArrayLength() != 1 ||
+            meshBlock.GetProperty("IndexBuffers")[0].GetProperty("DataOffset").GetInt64() != indexPayloadOffset ||
+            meshBlock.GetProperty("IndexBuffers")[0].GetProperty("DeclaredElementSize").GetUInt32() != 2 ||
             hypotheses.GetArrayLength() != 4 ||
             !hypotheses.EnumerateArray().Any(item =>
                 item.GetProperty("ElementSize").GetInt32() == 2 &&
