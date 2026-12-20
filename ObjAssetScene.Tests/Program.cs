@@ -1243,7 +1243,6 @@ f 1 2 3
             {
                 U32(0); // relative-position list header
                 U32(0); // list-table sentinel
-                U32(0); // list-array preamble
                 U32(0); // one list's record count
                 U32(0); // empty-record preamble
                 U32(0); // raw position byte length
