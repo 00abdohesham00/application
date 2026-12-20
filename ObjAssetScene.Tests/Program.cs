@@ -998,20 +998,22 @@ f 1 2 3
     File.WriteAllBytes(ghgInventoryPath, ghgInventoryBytes);
     TtGamesGhGChunkInventory ghgInventory =
         new TtGamesGhGChunkInventoryReader().Read(ghgInventoryPath);
-    Check("TT Games GHG/GSC inventory reports reversed RESH, 02UN, TXGH, MESH and IVL5 markers",
-        ghgInventory.ResourceHeaderMarkerOffsets.Count == 2 &&
-        ghgInventory.Nu20Versions.SequenceEqual(new uint[] { 0x3D }) &&
-        ghgInventory.TxghChunks.Single().Version == 1 &&
-        ghgInventory.MeshChunks.Single().Version == 0xAF &&
-        ghgInventory.MeshChunks.Single().VersionKnownToCommunityTooling &&
-        ghgInventory.Ivl5Chunks.Single().Version == 1 &&
-        !ghgInventory.TxghChunks.Single().VersionKnownToCommunityTooling &&
-        !ghgInventory.Ivl5Chunks.Single().VersionKnownToCommunityTooling &&
+    Check("TT Games GHG inventory finds both reversed RESH signatures", ghgInventory.ResourceHeaderMarkerOffsets.Count == 2);
+    Check("TT Games GHG inventory reads the 02UN version", ghgInventory.Nu20Versions.SequenceEqual(new uint[] { 0x3D }));
+    Check("TT Games GHG inventory reads TXGH version", ghgInventory.TxghChunks.Single().Version == 1);
+    Check("TT Games GHG inventory reads MESH 0xAF and recognizes its community version", ghgInventory.MeshChunks.Single().Version == 0xAF && ghgInventory.MeshChunks.Single().VersionKnownToCommunityTooling);
+    Check("TT Games GHG inventory reads IVL5 version", ghgInventory.Ivl5Chunks.Single().Version == 1);
+    Check("TT Games GHG inventory does not mark TXGH or IVL5 versions as known MESH versions",
+        !ghgInventory.TxghChunks.Single().VersionKnownToCommunityTooling && !ghgInventory.Ivl5Chunks.Single().VersionKnownToCommunityTooling);
+    Check("TT Games GHG inventory records INFO candidate marker and offset",
         ghgInventory.CandidateChunks.Single(item => item.FourCc == "INFO").Version == 1 &&
-        ghgInventory.CandidateChunks.Single(item => item.FourCc == "INFO").MarkerOffset == 68 &&
+        ghgInventory.CandidateChunks.Single(item => item.FourCc == "INFO").MarkerOffset == 68);
+    Check("TT Games GHG inventory skips a truncated META candidate marker",
         ghgInventory.CandidateChunks.All(item => item.FourCc != "META") &&
-        ghgInventory.Warnings.Any(warning => warning.Contains("candidate marker(s) were too close to end-of-file", StringComparison.OrdinalIgnoreCase)) &&
-        ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)) &&
+        ghgInventory.Warnings.Any(warning => warning.Contains("candidate marker(s) were too close to end-of-file", StringComparison.OrdinalIgnoreCase)));
+    Check("TT Games GHG inventory hashes the exact source bytes",
+        ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)));
+    Check("TT Games GHG inventory discloses that other chunks are not fully parsed",
         ghgInventory.Warnings.Any(warning => warning.Contains("does not parse every chunk", StringComparison.OrdinalIgnoreCase)));
 
     byte[] unknownGhgBytes = ghgInventoryBytes.ToArray();
