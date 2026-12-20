@@ -9,7 +9,7 @@ public sealed record TtGamesNuIndexInterpretation(
 /// <summary>Reports bounded 16/32-bit and big/little-endian index hypotheses without selecting one.</summary>
 public static class TtGamesNuRenderMeshIndexDiagnostics
 {
-    public const int MaximumDiagnosticIndices = 5_000_000;
+    public const int MaximumDiagnosticIndices = 250_000;
 
     public static IReadOnlyList<TtGamesNuIndexInterpretation> Analyze(
         ReadOnlySpan<byte> source, TtGamesNuRenderMeshBlockSummary block,
