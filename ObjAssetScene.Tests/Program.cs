@@ -1608,6 +1608,18 @@ f 1 2 3
         new TtGamesNxgMeshAfReader().Read(combinedRawPayloadSource, nxgCombinedMarkerOffset);
     TtGamesDx11MeshAfSummary combinedRelativeDx11Summary =
         new TtGamesDx11MeshAfReader().Read(combinedRawPayloadSource, relativeCombinedMarkerOffset);
+    Check("DX11 MESH 0xAF reader retains opaque per-part byte-region offsets and exact lengths",
+        combinedDx11Summary.Parts.Single().UnknownByteRegionLength == dx11OpaqueByteRegion.Length &&
+        combinedRawPayloadSource.AsSpan(
+            checked((int)combinedDx11Summary.Parts.Single().UnknownByteRegionOffset),
+            checked((int)combinedDx11Summary.Parts.Single().UnknownByteRegionLength))
+            .SequenceEqual(dx11OpaqueByteRegion));
+    Check("NXG MESH 0xAF reader retains opaque per-part byte-region offsets and exact lengths",
+        combinedNxgSummary.Parts.Single().UnknownByteRegionLength == nxgOpaqueByteRegion.Length &&
+        combinedRawPayloadSource.AsSpan(
+            checked((int)combinedNxgSummary.Parts.Single().UnknownByteRegionOffset),
+            checked((int)combinedNxgSummary.Parts.Single().UnknownByteRegionLength))
+            .SequenceEqual(nxgOpaqueByteRegion));
 
     string rawExportSourcePath = Path.Combine(temp, "mesh-af-raw-export.ghg");
     string rawExportZipPath = Path.Combine(temp, "mesh-af-raw-export.zip");
