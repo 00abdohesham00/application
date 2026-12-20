@@ -282,6 +282,22 @@ try
     Assert(!new PreparedPackageTgaTextureBatchVerifier().Verify(tamperedReportPackage).IsValid,
         "TGA batch verifier rejects tampered report totals");
 
+    string existingOutputPackage = Path.Combine(temporaryRoot, "existing-output-package");
+    Directory.CreateDirectory(Path.Combine(existingOutputPackage, "textures"));
+    WriteTga(Path.Combine(existingOutputPackage, "textures", "existing.tga"));
+    string existingOutputDir = Path.Combine(existingOutputPackage, "Xbox360-Preparation", "TgaTexturePackages");
+    Directory.CreateDirectory(existingOutputDir);
+    string sentinelPath = Path.Combine(existingOutputDir, "keep.txt");
+    File.WriteAllText(sentinelPath, "do-not-overwrite");
+    try
+    {
+        await new PreparedPackageTgaTextureBatchService().ConvertAsync(
+            existingOutputPackage, Xbox360TextureEndianMode.None);
+        throw new Exception("existing TGA output directory should be rejected");
+    }
+    catch (IOException) { }
+    Assert(File.Exists(sentinelPath) && File.ReadAllText(sentinelPath) == "do-not-overwrite",
+        "rejected TGA batch preserves pre-existing output contents");
     Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
 }
 finally
