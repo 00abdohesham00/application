@@ -130,3 +130,6 @@ The stage intentionally remains separate from the RGBA8 batch stage: BC block pa
 
 
 The unified prepared-package geometry pipeline now invokes both AssetScene texture stages when embedded textures are present. RGBA8/BGRA8 pixel surfaces and BC1/BC2/BC3/BC5 compressed block surfaces are emitted into separate output directories and verified by separate report verifiers. This avoids treating compressed blocks as pixel data. The WPF completion summary exposes the BC-stage counts, while the aggregate readiness audit independently reconciles its report. A current integration fixture checks that the RGBA8 input is not accidentally accepted by the BC stage.
+
+
+The BC batch is also exposed as a standalone WPF action for packages that already contain AssetScene documents. The action asks for an explicit endian mode, supports cancellation, runs conversion and then runs the independent verifier before reporting success. This is a convenience workflow around the same service; it does not change the intermediate/native-resource boundary described above.
