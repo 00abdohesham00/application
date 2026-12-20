@@ -1088,6 +1088,15 @@ try
         surfaceVerification.IsValid && surfaceVerification.SourceVerified &&
         File.ReadAllBytes(surfacePackage.TextureDataPath).SequenceEqual(linearSurface));
 
+    string renamedVolumeSourcePath = Path.Combine(texture3DPackageRoot, "renamed-volume.xenos.bin");
+    File.WriteAllBytes(renamedVolumeSourcePath, tiledVolume);
+    Xbox360TextureMipPackageVerificationReport renamedVolumeSource =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, renamedVolumeSourcePath);
+    Check("3D mip package source verification rejects an identical-content file with the wrong source filename",
+        !renamedVolumeSource.IsValid && !renamedVolumeSource.SourceVerified &&
+        renamedVolumeSource.Errors.Any(error => error.Contains("filename", StringComparison.OrdinalIgnoreCase)));
+
     File.WriteAllBytes(volumeSourcePath, tiledVolume.Select(value => (byte)(value ^ 0x5A)).ToArray());
     Xbox360TextureMipPackageVerificationReport changedVolumeSource =
         new Xbox360TextureMipPackageVerifier().Verify(
