@@ -611,7 +611,7 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
         JsonElement hypotheses = meshBlock.GetProperty("IndexInterpretations");
         if (result.PartCount != 0 || result.IndexValuesAnalyzed != 0 ||
             result.NuRenderMeshHypothesisCount != 4 ||
-            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v3" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v4" ||
             meshBlock.GetProperty("MarkerOffset").GetInt64() != 4 ||
             meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 1 ||
             meshBlock.GetProperty("NonEmptyIndexBufferCount").GetInt32() != 1 ||
