@@ -88,3 +88,8 @@ See [TT_GAMES_DX11_MESH_AF_RESEARCH.md](TT_GAMES_DX11_MESH_AF_RESEARCH.md) for t
 ## Byte-order evidence correction (2026-12-20)
 
 The first profile draft assigned little-endian to PS4 DX11 model data based on an over-interpretation of the forum discussion. That claim has been withdrawn. The public decompiled DX11 extractor routes structural values, vertex floats/halves and 16-bit indices through `BigEndianBitConverter`; the forum statement only says the DX11 vertex/index byte order changed relative to NXG and does not specify which direction. The PS4 DX11 model family therefore records byte order as `unknown` until a retail PS4 sample is examined. This avoids a false conversion recommendation in readiness reports.
+
+
+## Bounded GHG metadata parsing
+
+The GHG/GSC inspector now goes beyond signature inventory for two small metadata blocks described by the NXG-era community notes: INFO (version plus two length-prefixed UTF-8 strings, author/date) and NTBL (version plus a length-prefixed UTF-8 name table). The parser enforces a 4 MiB per-string limit, strict UTF-8 decoding, remaining-buffer checks and a 100,000-entry name cap. Candidate markers that do not satisfy these layouts are reported as warnings and are not treated as valid blocks. This is metadata-only parsing based on the community NXG format notes; it does not validate the outer RESH size, block ordering, MESH offsets or payload boundaries, and it is not retail Batman 3 sample verification.
