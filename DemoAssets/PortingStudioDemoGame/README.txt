@@ -1,1 +1,0 @@
-Generated test game assets.

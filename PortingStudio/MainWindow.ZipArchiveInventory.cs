@@ -19,7 +19,8 @@ public partial class MainWindow
         using var cancellation = new CancellationTokenSource();
         CancellationToken token = cancellation.Token;
         _zipInventoryCancellation = cancellation;
-        if (sender is System.Windows.Controls.Button button) button.IsEnabled = false;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
         CancelZipInventoryButton.IsEnabled = true;
         try
         {
@@ -53,7 +54,7 @@ public partial class MainWindow
         {
             _zipInventoryCancellation = null;
             CancelZipInventoryButton.IsEnabled = false;
-            if (sender is System.Windows.Controls.Button button) button.IsEnabled = true;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
         }
     }
 
