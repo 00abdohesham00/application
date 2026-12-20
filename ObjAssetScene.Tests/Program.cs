@@ -1388,6 +1388,175 @@ f 1 2 3
         legacyRelativeSummary.ParsedEndOffset == legacyRelativePositionMesh.Length);
 
 
+
+    byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false)
+    {
+        var bytes = new List<byte>();
+        void U32(uint value)
+        {
+            Span<byte> encoded = stackalloc byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(encoded, value);
+            bytes.AddRange(encoded.ToArray());
+        }
+        void U16(ushort value)
+        {
+            Span<byte> encoded = stackalloc byte[2];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(encoded, value);
+            bytes.AddRange(encoded.ToArray());
+        }
+        void Zeroes(int count)
+        {
+            for (int i = 0; i < count; i++) bytes.Add(0);
+        }
+        void DrawTail()
+        {
+            U32(0); // index offset
+            U32(3); // index count
+            U32(0); // part-level vertex offset; use per-list byte offsets
+            U16(0); // required zero
+            U32(2); // draw two vertices from effective vertex offset 1
+            U32(0); // unknown word
+            U32(0); // unknown byte-region length
+            U32(includeRelativePositionList ? 1u : 0u);
+            if (includeRelativePositionList)
+            {
+                U32(0); // relative-position header
+                U32(0); // list-table sentinel
+                U32(0); // list preamble
+                U32(0); // record count
+                U32(0); // record header
+                U32(0); // empty-record preamble
+                U32(0); // raw position byte length
+                U32(0); // byte-region header
+                U32(0); // tuple preamble
+                U32(0); // tuple count
+                U32(0); // tuple header
+            }
+            U32(0); // NXG post-relative-position word
+            Zeroes(36);
+        }
+        void NewVertexList()
+        {
+            U32(0); U32(0); // new-list unknown words
+            U32(3);          // vertex count
+            U32(0); U32(0);  // A9 vertex-list header
+            U32(1);          // descriptor count
+            bytes.Add(0);    // position semantic
+            bytes.Add(3);    // vec3float (12 bytes)
+            bytes.Add(0);    // packed offset
+            Zeroes(6);       // descriptor trailer
+            Zeroes(36);      // raw vertex payload
+            U32(12);         // per-list byte offset -> one vertex
+        }
+        void NewIndexList()
+        {
+            U32(0); U32(0);  // unknown words
+            U32(3);          // index count
+            U32(0);          // payload preamble
+            Zeroes(6);       // raw 16-bit index payload
+        }
+        void VertexReference(ushort id, uint byteOffset)
+        {
+            bytes.Add(0xC0);
+            bytes.Add(0);
+            U16(id);
+            U32(0);          // reference unknown word
+            U32(byteOffset); // per-list byte offset
+        }
+        void IndexReference(ushort id)
+        {
+            bytes.Add(0xC0);
+            bytes.Add(0);
+            U16(id);
+            U32(0); // reference unknown word
+        }
+
+        bytes.AddRange(Encoding.ASCII.GetBytes("HSEM"));
+        U32(0xAF);
+        U32(includeReferencePart ? 2u : 1u);
+
+        U32(0); // part 0 leading unknown
+        U32(1); // one vertex-list slot
+        NewVertexList(); // generated ID 5
+        U32(0); // unknown before index list
+        NewIndexList(); // generated ID 6
+        DrawTail();
+
+        secondVertexReferenceIdOffset = -1;
+        if (includeReferencePart)
+        {
+            U32(0); // part 1 leading unknown
+            U32(1); // one vertex-list slot
+            secondVertexReferenceIdOffset = bytes.Count + 2;
+            VertexReference(5, 12);
+            U32(0); // unknown before index list
+            IndexReference(6);
+            DrawTail();
+        }
+        return bytes.ToArray();
+    }
+
+    byte[] nxgMeshAf = BuildNxgMeshAf(
+        includeReferencePart: true, out int nxgVertexReferenceIdOffset);
+    TtGamesNxgMeshAfSummary nxgMeshAfSummary =
+        new TtGamesNxgMeshAfReader().Read(nxgMeshAf, 0);
+    Check("NXG MESH 0xAF reader inventories raw vertex/index payloads and per-list offsets",
+        nxgMeshAfSummary.Version == 0xAF &&
+        nxgMeshAfSummary.VertexLists.Single().Id == 5 &&
+        nxgMeshAfSummary.VertexLists.Single().Stride == 12 &&
+        nxgMeshAfSummary.VertexLists.Single().DataLength == 36 &&
+        nxgMeshAfSummary.IndexLists.Single().Id == 6 &&
+        nxgMeshAfSummary.IndexLists.Single().IndexCount == 3 &&
+        nxgMeshAfSummary.IndexLists.Single().DataLength == 6);
+    Check("NXG MESH 0xAF reader resolves shared lists and derives per-stream vertex offsets",
+        nxgMeshAfSummary.Parts.Count == 2 &&
+        nxgMeshAfSummary.Parts.All(part => part.VertexLists.Single().Id == 5) &&
+        nxgMeshAfSummary.Parts.All(part => part.VertexLists.Single().RawByteOffset == 12) &&
+        nxgMeshAfSummary.Parts.All(part => part.VertexLists.Single().EffectiveVertexOffset == 1) &&
+        nxgMeshAfSummary.Parts.All(part => part.IndexListId == 6) &&
+        nxgMeshAfSummary.FinalReferenceCounter == 11 &&
+        nxgMeshAfSummary.ParsedEndOffset == nxgMeshAf.Length);
+
+    byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
+    int nxgRawVertexOffsetField = checked((int)(
+        nxgMeshAfSummary.VertexLists.Single().DataOffset +
+        nxgMeshAfSummary.VertexLists.Single().DataLength));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        misalignedNxgVertexOffset.AsSpan(nxgRawVertexOffsetField, 4), 13);
+    bool misalignedNxgOffsetRejected = false;
+    try { _ = new TtGamesNxgMeshAfReader().Read(misalignedNxgVertexOffset, 0); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("not divisible by stride", StringComparison.OrdinalIgnoreCase))
+    { misalignedNxgOffsetRejected = true; }
+    Check("NXG MESH 0xAF reader rejects per-list byte offsets that cannot map to whole vertices",
+        misalignedNxgOffsetRejected);
+
+    byte[] missingNxgReference = nxgMeshAf.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
+        missingNxgReference.AsSpan(nxgVertexReferenceIdOffset, 2), 99);
+    bool missingNxgReferenceRejected = false;
+    try { _ = new TtGamesNxgMeshAfReader().Read(missingNxgReference, 0); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("unknown or forward ID", StringComparison.OrdinalIgnoreCase))
+    { missingNxgReferenceRejected = true; }
+    Check("NXG MESH 0xAF reader rejects missing and forward vertex-list references",
+        missingNxgReferenceRejected);
+
+    byte[] nxgRelativeMeshAf = BuildNxgMeshAf(
+        includeReferencePart: false, out _, includeRelativePositionList: true);
+    TtGamesNxgMeshAfSummary nxgRelativeSummary =
+        new TtGamesNxgMeshAfReader().Read(nxgRelativeMeshAf, 0);
+    Check("NXG MESH 0xAF reader traverses its distinct bounded relative-position record layout",
+        nxgRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
+        nxgRelativeSummary.Parts.Single().RelativePositionLength > 0 &&
+        nxgRelativeSummary.FinalReferenceCounter == 10 &&
+        nxgRelativeSummary.ParsedEndOffset == nxgRelativeMeshAf.Length);
+
+    bool nxgMeshCancelled = false;
+    try { _ = new TtGamesNxgMeshAfReader().Read(nxgMeshAf, 0,
+        cancellationToken: new CancellationToken(true)); }
+    catch (OperationCanceledException) { nxgMeshCancelled = true; }
+    Check("NXG MESH 0xAF reader honors pre-cancellation", nxgMeshCancelled);
+
+
     byte[] legacyMeshInventoryBytes = new byte[8 + legacyDx11MeshAf.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(legacyMeshInventoryBytes, 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
