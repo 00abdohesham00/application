@@ -1930,7 +1930,98 @@ f 1 2 3
     catch (InvalidDataException) { partIndexWindowOutOfRangeRejected = true; }
     Check("MESH 0xAF part index-window decoder rejects draw ranges beyond the referenced index list",
         partIndexWindowOutOfRangeRejected);
-    
+
+    byte[] dx11PartCandidateSource = new byte[56];
+    float[] dx11CandidateValues =
+    [
+        0, 0, 0,
+        1, 2, 3,
+        4, 5, 6,
+        7, 8, 9
+    ];
+    for (int i = 0; i < dx11CandidateValues.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(
+            dx11PartCandidateSource.AsSpan(i * 4, 4),
+            BitConverter.SingleToInt32Bits(dx11CandidateValues[i]));
+    for (int i = 0; i < 4; i++)
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            dx11PartCandidateSource.AsSpan(48 + i * 2, 2), (ushort)i);
+    var dx11CandidateVertexList = new TtGamesDx11MeshAfVertexList(
+        5, 4, 12, 0, 48, [new TtGamesMeshAfVertexAttribute(0, 3, 0, 12)]);
+    var dx11CandidateIndexList = new TtGamesDx11MeshAfIndexList(6, 4, 48, 8);
+    var dx11CandidatePart = new TtGamesDx11MeshAfPart(
+        4, 0, [5], 6, 1, 2, 1, 2, 0, 0, 0, 0);
+    var dx11CandidateSummary = new TtGamesDx11MeshAfSummary(
+        0, 0xAF, 1, [dx11CandidateVertexList], [dx11CandidateIndexList],
+        [dx11CandidatePart], 5, 7, 56, Array.Empty<string>());
+    TtGamesMeshAfPartDataCandidate dx11PartCandidate =
+        TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(
+            dx11PartCandidateSource, dx11CandidateSummary, dx11CandidatePart);
+    Check("DX11 part-data candidate joins the declared position and index windows without guessing geometry rules",
+        dx11PartCandidate.Parser == "LegacyDX11MESHAF" &&
+        dx11PartCandidate.PositionListId == 5 &&
+        dx11PartCandidate.IndexListId == 6 &&
+        dx11PartCandidate.FirstVertex == 1 &&
+        dx11PartCandidate.Positions.Count == 2 &&
+        dx11PartCandidate.Positions[0].X == 1 &&
+        dx11PartCandidate.Positions[1].X == 4 &&
+        dx11PartCandidate.FirstIndex == 1 &&
+        dx11PartCandidate.RawIndices.SequenceEqual(new ushort[] { 1, 2 }) &&
+        dx11PartCandidate.PrimitiveTopology == "unresolved" &&
+        dx11PartCandidate.IndexBaseConvention == "unresolved" &&
+        dx11PartCandidate.CoordinateSystem == "unknown");
+
+    byte[] nxgPartCandidateSource = new byte[56];
+    float[] nxgCandidateValues =
+    [
+        10, 0, 0,
+        11, 0, 0,
+        12, 0, 0,
+        13, 0, 0
+    ];
+    for (int i = 0; i < nxgCandidateValues.Length; i++)
+        BinaryPrimitives.WriteInt32BigEndian(
+            nxgPartCandidateSource.AsSpan(i * 4, 4),
+            BitConverter.SingleToInt32Bits(nxgCandidateValues[i]));
+    for (int i = 0; i < 4; i++)
+        BinaryPrimitives.WriteUInt16BigEndian(
+            nxgPartCandidateSource.AsSpan(48 + i * 2, 2), (ushort)i);
+    var nxgCandidateVertexList = new TtGamesNxgMeshAfVertexList(
+        7, 4, 12, 0, 48, [new TtGamesMeshAfVertexAttribute(0, 3, 0, 12)]);
+    var nxgCandidateIndexList = new TtGamesNxgMeshAfIndexList(8, 4, 48, 8);
+    var nxgCandidateReference = new TtGamesNxgMeshAfVertexListReference(7, 24, 2);
+    var nxgCandidatePart = new TtGamesNxgMeshAfPart(
+        3, 0, [nxgCandidateReference], 8, 2, 1, 2, 1, 0, 0, 0, 0);
+    var nxgCandidateSummary = new TtGamesNxgMeshAfSummary(
+        0, 0xAF, 1, [nxgCandidateVertexList], [nxgCandidateIndexList],
+        [nxgCandidatePart], 5, 7, 56, Array.Empty<string>());
+    TtGamesMeshAfPartDataCandidate nxgPartCandidate =
+        TtGamesMeshAfPartDataCandidateBuilder.BuildNxg(
+            nxgPartCandidateSource, nxgCandidateSummary, nxgCandidatePart);
+    Check("NXG part-data candidate joins effective vertex offset and raw index window without guessing geometry rules",
+        nxgPartCandidate.Parser == "NXGMESHAF" &&
+        nxgPartCandidate.PositionListId == 7 &&
+        nxgPartCandidate.IndexListId == 8 &&
+        nxgPartCandidate.FirstVertex == 2 &&
+        nxgPartCandidate.Positions.Count == 1 &&
+        nxgPartCandidate.Positions[0].X == 12 &&
+        nxgPartCandidate.FirstIndex == 2 &&
+        nxgPartCandidate.RawIndices.SequenceEqual(new ushort[] { 2 }) &&
+        nxgPartCandidate.PrimitiveTopology == "unresolved" &&
+        nxgPartCandidate.IndexBaseConvention == "unresolved" &&
+        nxgPartCandidate.CoordinateSystem == "unknown");
+
+    bool partPositionWindowOutOfRangeRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(
+            dx11PartCandidateSource, dx11CandidateSummary,
+            dx11CandidatePart with { VertexOffset = 4, VertexCount = 1 });
+    }
+    catch (InvalidDataException) { partPositionWindowOutOfRangeRejected = true; }
+    Check("MESH 0xAF part-data candidate rejects vertex windows outside the position list",
+        partPositionWindowOutOfRangeRejected);
+
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
         nxgMeshAfSummary.VertexLists.Single().DataOffset +
