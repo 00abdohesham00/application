@@ -194,6 +194,57 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportNuRenderMeshPointCloud_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "NuRenderMesh position-only OBJ point cloud (*.obj)|*.obj",
+            DefaultExt = ".obj",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-nure-render-mesh-position-cloud.obj"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text = "Verifying the source SHA-256 and decoding supported NuRenderMesh Position/Float3 buffers...";
+        try
+        {
+            TtGamesMeshAfPointCloudExportSummary result = await Task.Run(
+                () => TtGamesNuRenderMeshPointCloudObjExporter.Export(
+                    source, inventory, dialog.FileName, cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported {result.PartCount:N0} NuRenderMesh point-cloud buffers / {result.VertexCount:N0} vertices to {result.OutputPath}. " +
+                $"Skipped/unsupported buffers: {result.Warnings.Count:N0}. No faces, index decoding, or coordinate conversion were applied.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "NuRenderMesh point-cloud export cancelled. No partial OBJ was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "NuRenderMesh point-cloud export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
     private void SourceBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
         InvalidateInventory();
 
@@ -208,6 +259,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         _lastInventory = null;
         ExportRawPayloadsButton.IsEnabled = false;
         ExportPointCloudButton.IsEnabled = false;
+        ExportNuRenderMeshPointCloudButton.IsEnabled = false;
         if (hadInventory)
             StatusText.Text = "Source or parser options changed. Inspect again before exporting raw buffers or point clouds.";
     }
@@ -243,6 +295,15 @@ public partial class TtGamesGhGInventoryWindow : Window
                     list => list.Id == reference.Id && list.Attributes.Any(attribute => attribute.Semantic == 0 && attribute.Type == 3))) &&
                 summary.IndexLists.Any(list => list.Id == part.IndexListId)));
 
+    private static bool HasNuRenderMeshPointCloudCandidates(TtGamesGhGChunkInventory inventory) =>
+        inventory.NuRenderMeshBlocks.Any(block =>
+            block.VertexBuffers.Any(buffer =>
+                buffer.VertexCount > 0 &&
+                buffer.Attributes.Count(attribute => attribute.Semantic == 0) == 1 &&
+                buffer.Attributes.Any(attribute => attribute.Semantic == 0 &&
+                    attribute.Type == 3 && attribute.SizeBytes == 12 &&
+                    attribute.Offset <= buffer.Stride - 12)));
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
@@ -268,6 +329,8 @@ public partial class TtGamesGhGInventoryWindow : Window
             !busy && _lastInventory is not null && HasRawPayloads(_lastInventory);
         ExportPointCloudButton.IsEnabled =
             !busy && _lastInventory is not null && HasPointCloudCandidates(_lastInventory);
+        ExportNuRenderMeshPointCloudButton.IsEnabled =
+            !busy && _lastInventory is not null && HasNuRenderMeshPointCloudCandidates(_lastInventory);
         CancelButton.IsEnabled = busy;
     }
 }
