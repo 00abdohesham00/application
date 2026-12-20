@@ -389,8 +389,7 @@ public sealed class TtGamesNxgMeshAfReader
                 $"NXG part {partIndex} relative-position record count");
             if (recordCount == 0)
             {
-                cursor.Skip(5, $"NXG part {partIndex} relative-position empty-record byte preamble");
-                cursor.Skip(4, $"NXG part {partIndex} relative-position empty-record size preamble");
+                cursor.Skip(4, $"NXG part {partIndex} relative-position empty-record preamble");
                 uint positionByteLength = cursor.ReadUInt32(
                     $"NXG part {partIndex} relative-position byte length");
                 if (positionByteLength > MaximumPayloadBytes)
