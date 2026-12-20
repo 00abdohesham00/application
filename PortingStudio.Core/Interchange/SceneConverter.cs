@@ -45,11 +45,11 @@ public static class SceneConverter
             foreach (var s in m.Streams)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var seg = bb.Add(s.Data);
+                var seg = bb.Add(s.Data, cancellationToken);
                 streams.Add(new StreamSidecar(s.Index, s.Stride, s.VertexCount, s.Elements, seg.Offset, seg.Length));
             }
             var wide = SceneBuffers.WidenIndices(m.Indices, cancellationToken);
-            var iseg = bb.Add(wide);
+            var iseg = bb.Add(wide, cancellationToken);
             var idx = new IndexSidecar(m.Indices.Format, m.Indices.Primitive, m.Indices.Count, iseg.Offset, iseg.Length);
             if (m.Indices.Format == IndexFormat.UInt16)
                 rep.Info(DiagnosticKind.Transformed, "IDX-WIDENED", m.Id, "16-bit indices were widened to 32-bit for the SceneModel view; the original format is recorded in the sidecar.");
@@ -86,7 +86,7 @@ public static class SceneConverter
         foreach (var t in a.Textures)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var seg = bb.Add(t.Data);
+            var seg = bb.Add(t.Data, cancellationToken);
             texSide.Add(new TextureSidecar(t.Id, t.Name, t.Provenance, t.Kind, t.Format, t.ColorSpace, t.Alpha, t.Layout, t.Width, t.Height, t.Depth, t.ArraySize, t.Mips, seg.Offset, seg.Length));
             rep.Info(DiagnosticKind.Relocated, "TEX-ATTRS", t.Id, "Mip chain, colour space, alpha mode, memory layout, surface kind and pixel data are preserved in the sidecar/buffer set only.");
             if (t.Kind != SurfaceKind.Texture2D || t.ArraySize > 1 || t.Depth > 1)
