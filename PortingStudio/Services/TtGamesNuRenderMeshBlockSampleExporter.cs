@@ -117,7 +117,7 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
 
         try
         {
-            var exported = new List<TtGamesNuRenderMeshBlockSampleEntry>(ranges.Count);
+            var exported = new List<TtGamesNuRenderMeshBlockSampleEntry>();
             using (var source = new FileStream(
                 sourceFullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 CopyBufferBytes, FileOptions.RandomAccess))
