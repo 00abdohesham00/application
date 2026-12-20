@@ -89,12 +89,8 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Index diagnostic output directory");
         FileSystemPathSafety.RejectReparsePoints(outputFullPath, "Index diagnostic output file");
 
-        byte[] sourceBytes = File.ReadAllBytes(sourceFullPath);
-        if (sourceBytes.LongLength != inventory.SourceBytes)
-            throw new InvalidDataException("Source file length changed after the inventory was created.");
-        string sourceHash = Convert.ToHexString(SHA256.HashData(sourceBytes));
-        if (!sourceHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Source file SHA-256 changed after the inventory was created.");
+        byte[] sourceBytes = ReadAndVerifySource(
+            sourceFullPath, inventory, cancellationToken);
 
         var parts = new List<PartReport>();
         var warnings = new List<string>();
@@ -255,5 +251,36 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 byteOrder, diagnostics, candidate.Limitations));
             analyzedValues = checked(analyzedValues + indexCount);
         }
+    }
+
+    private static byte[] ReadAndVerifySource(
+        string sourcePath,
+        TtGamesGhGChunkInventory inventory,
+        CancellationToken cancellationToken)
+    {
+        using var source = new FileStream(
+            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (source.Length != inventory.SourceBytes)
+            throw new InvalidDataException("Source file length changed after the inventory was created.");
+
+        var bytes = new byte[checked((int)source.Length)];
+        int offset = 0;
+        while (offset < bytes.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = source.Read(bytes, offset, Math.Min(128 * 1024, bytes.Length - offset));
+            if (read == 0)
+                throw new EndOfStreamException("Source ended while loading index diagnostic input.");
+            offset += read;
+        }
+
+        if (source.Length != inventory.SourceBytes)
+            throw new IOException("Source file length changed while loading index diagnostic input.");
+        string sourceHash = Convert.ToHexString(SHA256.HashData(bytes));
+        if (!sourceHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Source file SHA-256 changed after the inventory was created.");
+        cancellationToken.ThrowIfCancellationRequested();
+        return bytes;
     }
 }

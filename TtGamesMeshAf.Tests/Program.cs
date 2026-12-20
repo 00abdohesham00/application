@@ -400,6 +400,30 @@ Check("index diagnostic report exports source-fingerprinted DX11 range evidence 
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+Check("index diagnostic report preserves NXG big-endian part-window evidence", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nxg-fixture.gsc");
+        string outputPath = Path.Combine(directory, "nxg-index-diagnostics.json");
+        File.WriteAllBytes(sourcePath, big);
+        var inventory = MakeInventory(sourcePath, big, nxSummary: nx);
+        var result = TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+            sourcePath, inventory, outputPath);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(outputPath));
+        JsonElement part = document.RootElement.GetProperty("Parts")[0];
+        if (result.PartCount != 1 || result.IndexValuesAnalyzed != 2 ||
+            part.GetProperty("Parser").GetString() != "NXGMESHAF" ||
+            part.GetProperty("ByteOrder").GetString() != "big" ||
+            part.GetProperty("FirstVertex").GetUInt32() != 0 ||
+            part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
+            part.GetProperty("Diagnostics").GetProperty("PotentialRestartValueCount").GetUInt32() != 1)
+            throw new Exception("NXG index report did not preserve the big-endian part-window evidence.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Check("index diagnostic report rejects source fingerprint mismatch", () =>
 {
     string directory = MakeTempDirectory();
