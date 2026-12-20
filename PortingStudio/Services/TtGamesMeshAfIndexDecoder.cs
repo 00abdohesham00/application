@@ -12,6 +12,7 @@ public sealed record TtGamesMeshAfDecodedIndexList(
 /// </summary>
 public static class TtGamesMeshAfIndexDecoder
 {
+    public const long MaximumSourceBytes = 512L * 1024 * 1024;
     public const int MaximumIndexCount = 100_000_000;
 
     public static TtGamesMeshAfDecodedIndexList DecodeDx11(
@@ -47,6 +48,9 @@ public static class TtGamesMeshAfIndexDecoder
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (source.Length > MaximumSourceBytes)
+            throw new InvalidDataException(
+                $"MESH source exceeds the {MaximumSourceBytes:N0}-byte index-decoding limit.");
         if (indexCount > MaximumIndexCount)
             throw new InvalidDataException(
                 $"Index count {indexCount:N0} exceeds the {MaximumIndexCount:N0} decode limit.");
