@@ -1207,3 +1207,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Updated the WPF prepared-pipeline completion summary to display AssetScene texture totals.
 - Expanded the prepared-package integration fixture to include an actual MTL diffuse PNG and verify it is embedded and linked after the full batch-import stage.
 - Updated the PSMB loss test: texture payloads are now present in AssetScene, but PSMB still explicitly reports that it cannot carry texture-slot bindings or texture payloads.
+
+
+## 2026-12-20 — Prepared-package BC block-texture batch workflow
+
+- Added a dedicated prepared-package batch service for AssetScene BC1, BC2, BC3 and BC5 2D textures. It discovers validated AssetScene inputs, converts supported linear block payloads using the explicit caller-selected endian mode, and writes one .bc.xenos intermediate plus a schema-v1 resource-layout sidecar per texture.
+- The batch report records source scene and payload hashes, source/output format identity, dimensions, block pitch, mip metadata, output hashes and exact skipped-source reasons.
+- Conversion stages the complete output directory and publishes it only after every texture and descriptor has been written successfully. The verifier independently reconciles the source-scene inventory, source texture identity, package and per-mip hashes, descriptor fields, exact output-file inventory, and deterministic re-encoding.
+- Added a prepared-package regression fixture that converts a four-level BC1 mip chain, confirms an RGBA8 texture is reported as unsupported by this BC-only stage, and verifies the generated payload and descriptor.
+- This is a usable compressed-texture intermediate workflow. It still does not create native XPR/XG containers, packed mip tails, title-specific texture registration, or a runnable Xbox 360 game package.
