@@ -757,6 +757,68 @@ f 1 2 3
     Check("AssetScene BC batch verifier rejects unreported files in its published output directory",
         unexpectedBlockFileRejected);
 
+    string allBcFormatsPackageRoot = Path.Combine(temp, "asset-scene-xenos-all-bc-formats");
+    string allBcFormatsSceneRoot = Path.Combine(
+        allBcFormatsPackageRoot, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(allBcFormatsSceneRoot);
+    TextureAsset CreateBatchBcTexture(TextureFormat format, int bytesPerBlock)
+    {
+        long offset = 0;
+        MipLevel[] mips = new[]
+        {
+            (Width: 8, Height: 8, Blocks: 4),
+            (Width: 4, Height: 4, Blocks: 1),
+            (Width: 2, Height: 2, Blocks: 1),
+            (Width: 1, Height: 1, Blocks: 1)
+        }.Select((mip, level) =>
+        {
+            long length = (long)mip.Blocks * bytesPerBlock;
+            var result = new MipLevel(level, mip.Width, mip.Height, 1, offset, length);
+            offset += length;
+            return result;
+        }).ToArray();
+        byte[] data = Enumerable.Range(0, checked((int)offset))
+            .Select(index => (byte)(index * 29 + (int)format)).ToArray();
+        return batchBcTexture with
+        {
+            Id = $"batch-{format}",
+            Name = $"Batch {format} fixture",
+            Format = format,
+            Data = data,
+            Mips = mips
+        };
+    }
+    AssetScene allBcFormatsScene = scene with
+    {
+        Textures = new[]
+        {
+            CreateBatchBcTexture(TextureFormat.Bc1, 8),
+            CreateBatchBcTexture(TextureFormat.Bc2, 16),
+            CreateBatchBcTexture(TextureFormat.Bc3, 16),
+            CreateBatchBcTexture(TextureFormat.Bc5, 16)
+        }
+    };
+    File.WriteAllBytes(
+        Path.Combine(allBcFormatsSceneRoot, "all-bc-formats.assetscene.v1.json"),
+        AssetSceneJson.Serialize(allBcFormatsScene));
+    var allBcFormatsService = new PreparedPackageAssetSceneXenosBlockTextureBatchService();
+    PreparedPackageAssetSceneXenosBlockTextureResult allBcFormatsResult =
+        allBcFormatsService.Convert(allBcFormatsPackageRoot, Xbox360TextureEndianMode.Swap8In16);
+    string allBcFormatsReportPath = Path.Combine(
+        allBcFormatsResult.OutputDirectory,
+        PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosBlockTextureReport allBcFormatsVerified =
+        allBcFormatsService.Verify(allBcFormatsPackageRoot, allBcFormatsReportPath);
+    Check("AssetScene BC prepared-package batch converts and independently verifies BC1, BC2, BC3 and BC5",
+        allBcFormatsVerified.TexturesDiscovered == 4 &&
+        allBcFormatsVerified.TexturesConverted == 4 &&
+        allBcFormatsVerified.UnsupportedTexturesSkipped == 0 &&
+        allBcFormatsVerified.Items.Select(item => item.SourceFormat).ToHashSet().SetEquals(
+            new[] { TextureFormat.Bc1, TextureFormat.Bc2, TextureFormat.Bc3, TextureFormat.Bc5 }) &&
+        allBcFormatsVerified.Items.All(item =>
+            File.Exists(Path.Combine(allBcFormatsPackageRoot,
+                item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar) + ".layout.json"))));
+
     string cancelledBlockBatchRoot = Path.Combine(temp, "asset-scene-xenos-block-cancelled");
     string cancelledBlockSceneRoot = Path.Combine(
         cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetScenes");
