@@ -724,6 +724,68 @@ byte[] MakeNuRenderMeshFixture(
     return result;
 }
 
+byte[] MakeNuRenderExtendedAttributeFixture(out long vertexPayloadOffset)
+{
+    using var stream = new MemoryStream();
+    stream.Write(new byte[4]);
+    long markerOffset = stream.Position;
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAD);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0); // no index buffers
+    WriteU32BigEndian(stream, 1); // one vertex buffer
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    stream.Write("DXTV"u8);
+    WriteU32BigEndian(stream, 0x2E);
+    WriteU32BigEndian(stream, 3); // Position Float3 + opaque type 10 + opaque type 11
+    stream.WriteByte(0);
+    stream.WriteByte(3);
+    stream.WriteByte(0);
+    stream.WriteByte(5);
+    stream.WriteByte(10);
+    stream.WriteByte(12);
+    stream.WriteByte(6);
+    stream.WriteByte(11);
+    stream.WriteByte(16);
+    stream.Write(new byte[6]);
+    vertexPayloadOffset = stream.Position;
+
+    void WriteFloatLittleEndian(float value)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, BitConverter.SingleToInt32Bits(value));
+        stream.Write(bytes);
+    }
+
+    foreach (float value in new[] { 1f, 2f, 3f })
+        WriteFloatLittleEndian(value);
+    stream.Write(new byte[] { 0x00, 0x3C, 0x00, 0x40, 0x01, 0x02 });
+    foreach (float value in new[] { 4f, 5f, 6f })
+        WriteFloatLittleEndian(value);
+    stream.Write(new byte[] { 0x00, 0x3C, 0x00, 0x40, 0x03, 0x04 });
+
+    WriteU32BigEndian(stream, 0); // vertex-buffer array-item byte offset
+    WriteU32BigEndian(stream, 0); // word before index buffers
+    WriteU32BigEndian(stream, 0); // draw index-buffer offset
+    WriteU32BigEndian(stream, 0); // draw index count
+    WriteU32BigEndian(stream, 0); // draw index base
+    WriteU32BigEndian(stream, 0); // unknown draw word
+    WriteU16BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    stream.Write(new byte[16]);
+    foreach (float value in new[] { 0f, 0f, 0f, 1f, 1f, 1f })
+        WriteU32BigEndian(stream, unchecked((uint)BitConverter.SingleToInt32Bits(value)));
+    WriteU32BigEndian(stream, 0);
+    byte[] result = stream.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(0, 4),
+        checked((uint)(result.Length - markerOffset)));
+    return result;
+}
+
 byte[] nuRenderFixture = MakeNuRenderMeshFixture(
     out int nuRenderAttributeTypeOffset, out int nuRenderCentreXOffset,
     out long nuRenderVertexPayloadOffset, out long nuRenderIndexPayloadOffset);
@@ -775,6 +837,25 @@ Check("NuRenderMesh reader rejects unsupported declared index element widths", (
         out _, out _, out _, out _, declaredIndexElementSize: 3);
     Expect<InvalidDataException>(() =>
         new TtGamesNuRenderMeshBlockReader().Read(fixture, 4));
+});
+
+Check("NuRenderMesh reader inventories extended opaque attribute widths while decoding only Position", () =>
+{
+    byte[] fixture = MakeNuRenderExtendedAttributeFixture(out long payloadOffset);
+    TtGamesNuRenderMeshBlockSummary summary =
+        new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    TtGamesNuVertexBufferSummary buffer = summary.VertexBuffers[0];
+    TtGamesNuRenderMeshPositionBuffer decoded =
+        TtGamesNuRenderMeshPositionDecoder.Decode(fixture, buffer);
+    if (buffer.Stride != 18 || buffer.DataOffset != payloadOffset ||
+        buffer.DataLength != 36 || buffer.Attributes.Count != 3 ||
+        buffer.Attributes[0].Type != 3 || buffer.Attributes[0].SizeBytes != 12 ||
+        buffer.Attributes[1].Type != 10 || buffer.Attributes[1].SizeBytes != 4 ||
+        buffer.Attributes[2].Type != 11 || buffer.Attributes[2].SizeBytes != 2 ||
+        decoded.Positions.Count != 2 ||
+        decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f))
+        throw new Exception("Extended opaque attribute widths or position-only decoding were not preserved.");
 });
 
 Check("NuRenderMesh reader rejects an outer block extending past the source", () =>
