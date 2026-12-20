@@ -260,7 +260,6 @@ public sealed class TtGamesNxgMeshAfReader
         ref BoundedCursor cursor, int id, uint vertexCount,
         int partIndex, int slot, CancellationToken cancellationToken)
     {
-        cursor.Skip(8, $"NXG part {partIndex} vertex-list slot {slot} body header");
         uint descriptorCount = cursor.ReadUInt32($"NXG part {partIndex} vertex descriptor count");
         ValidateCount(descriptorCount, MaximumAttributeCount,
             $"NXG part {partIndex} vertex descriptor count");
@@ -291,7 +290,6 @@ public sealed class TtGamesNxgMeshAfReader
             stride = checked(stride + width);
         }
 
-        cursor.Skip(6, $"NXG part {partIndex} vertex descriptor trailer");
         if (vertexCount != 0 && stride == 0)
             throw new InvalidDataException($"NXG part {partIndex} vertex-list slot {slot} has zero stride.");
 
