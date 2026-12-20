@@ -65,11 +65,11 @@ public sealed class GlbMaterialAssetSceneAdapter
         foreach (JsonElement image in imagesElement.EnumerateArray())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int index = RequiredInt(image, "imageIndex");
-            string fileName = RequiredString(image, "fileName");
-            string mimeType = RequiredString(image, "mimeType");
-            int byteLength = RequiredInt(image, "byteLength");
-            string sha256 = RequiredString(image, "sha256");
+            int index = RequiredIntEither(image, "imageIndex", "ImageIndex");
+            string fileName = RequiredStringEither(image, "fileName", "FileName");
+            string mimeType = RequiredStringEither(image, "mimeType", "MimeType");
+            int byteLength = RequiredIntEither(image, "byteLength", "ByteLength");
+            string sha256 = RequiredStringEither(image, "sha256", "Sha256");
             if (index < 0 || index >= 4096 || byteLength <= 0 ||
                 mimeType is not ("image/png" or "image/jpeg") ||
                 !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal) ||
@@ -289,6 +289,29 @@ public sealed class GlbMaterialAssetSceneAdapter
                     .Select(item => $"{item.RuleId} at {item.Location}: {item.Message}")));
         return new GlbMaterialAssetSceneImportResult(merged, enrichedMaterials.Count,
             textureAssets.Count, warnings.Distinct(StringComparer.Ordinal).ToArray());
+    }
+
+    private static int RequiredIntEither(JsonElement element, string property, string alternate)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"GLB material manifest property '{property}' must be an integer.");
+        if (!element.TryGetProperty(property, out JsonElement value) &&
+            !element.TryGetProperty(alternate, out value))
+            throw new InvalidDataException($"GLB material manifest property '{property}' must be an integer.");
+        return value.TryGetInt32(out int parsed) ? parsed :
+            throw new InvalidDataException($"GLB material manifest property '{property}' must be an integer.");
+    }
+
+    private static string RequiredStringEither(JsonElement element, string property, string alternate)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"GLB material manifest property '{property}' must be a non-empty string.");
+        if (!element.TryGetProperty(property, out JsonElement value) &&
+            !element.TryGetProperty(alternate, out value))
+            throw new InvalidDataException($"GLB material manifest property '{property}' must be a non-empty string.");
+        return value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!
+            : throw new InvalidDataException($"GLB material manifest property '{property}' must be a non-empty string.");
     }
 
     private static int RequiredInt(JsonElement element, string property)
