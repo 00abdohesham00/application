@@ -59,7 +59,9 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifest is null)
                 throw new InvalidDataException("Vertex-stream package manifest could not be read.");
 
-            string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
+            using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
+                128 * 1024, FileOptions.SequentialScan);
+            string sourceHash = Convert.ToHexString(SHA256.HashData(sourceStream));
             if (!string.Equals(sourceHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetFileName(source), manifest.SourceFileName, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The supplied PSMB does not match the source identity and SHA-256 recorded in the vertex-stream manifest.");
