@@ -253,10 +253,12 @@ public sealed class Xbox360VertexStreamPackageWriter
                 manifest.VertexStride != stride)
                 throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} metadata differs from its source PSMB.");
 
-            string vertexPath = Path.Combine(packageRoot,
-                manifest.VertexPayload.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-            string indexPath = Path.Combine(packageRoot,
-                manifest.IndexPayload.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            string expectedVertexRelativePath = $"submeshes/{submeshIndex:D4}.vertices.bin";
+            string expectedIndexRelativePath = $"submeshes/{submeshIndex:D4}.indices.bin";
+            string vertexPath = ResolveSourceValidatedPayloadPath(
+                packageRoot, manifest.VertexPayload.RelativePath, expectedVertexRelativePath);
+            string indexPath = ResolveSourceValidatedPayloadPath(
+                packageRoot, manifest.IndexPayload.RelativePath, expectedIndexRelativePath);
 
             using (var vertexStream = new FileStream(vertexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var indexStream = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -317,6 +319,33 @@ public sealed class Xbox360VertexStreamPackageWriter
                     throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} payload contains trailing bytes.");
             }
         }
+    }
+
+    private static string ResolveSourceValidatedPayloadPath(
+        string packageRoot,
+        string relativePath,
+        string expectedRelativePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        if (!string.Equals(relativePath, expectedRelativePath, StringComparison.Ordinal))
+            throw new InvalidDataException("A source-validated vertex-stream payload path is not canonical.");
+
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageRoot));
+        FileSystemPathSafety.RejectReparsePoints(root, "Source-validated vertex-stream package root");
+        string fullPath = Path.GetFullPath(Path.Combine(
+            root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        string rootPrefix = root + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(rootPrefix, OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal) ||
+            !File.Exists(fullPath))
+            throw new InvalidDataException("A source-validated vertex-stream payload is missing or escapes its package.");
+
+        // VerifyAgainstSource performs a full package audit before reaching this
+        // comparison. Re-check the complete path here as well because this
+        // method opens the payloads a second time, after that audit has ended.
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "Source-validated vertex-stream payload");
+        return fullPath;
     }
 
     private static short ReadPackedSNorm16(ReadOnlySpan<byte> data, int offset) =>
