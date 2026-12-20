@@ -200,6 +200,32 @@ try
         textureFileRecord.GetProperty("PackagePath").GetString() == "textures/texture_0000.dds" &&
         textureFileRecord.GetProperty("Bytes").GetInt64() == new FileInfo(bundledTexturePath).Length &&
         textureFileRecord.GetProperty("Sha256").GetString() == expectedTextureHash);
+
+    var materialSourceVerifier = new Xbox360MaterialShaderSourceVerifier();
+    Xbox360MaterialShaderSourceVerificationReport sourceShaderVerification =
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root);
+    Check("Material shader verifier regenerates exact HLSL and bindings from the source MTL",
+        sourceShaderVerification.IsValid &&
+        sourceShaderVerification.MaterialsVerified == integrated.Materials &&
+        sourceShaderVerification.ShaderFilesVerified == integrated.ShaderFiles);
+
+    string sourceShaderPath = Directory.GetFiles(
+        integrated.OutputDirectory, "*.hlsl", SearchOption.TopDirectoryOnly).First();
+    string originalShaderSource = File.ReadAllText(sourceShaderPath);
+    File.AppendAllText(sourceShaderPath, "\n// deliberate source mismatch\n");
+    Xbox360MaterialAssetPackageVerificationResult integrityOnlyShaderPackage =
+        Xbox360MaterialAssetPackageVerifier.Verify(integrated.OutputDirectory);
+    Xbox360MaterialShaderSourceVerificationReport changedShaderVerification =
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root);
+    Check("Source-aware material shader verification rejects changed HLSL that passes package structure checks",
+        integrityOnlyShaderPackage.ShaderFilesVerified == integrated.ShaderFiles &&
+        !changedShaderVerification.IsValid);
+    File.WriteAllText(sourceShaderPath, originalShaderSource);
+    Check("Restored material shader package passes source regeneration verification",
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root).IsValid);
     string cancelledOutput = Path.Combine(root, "cancelled-package");
     using (var pipelineCancellation = new CancellationTokenSource())
     {
