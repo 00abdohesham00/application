@@ -1,3 +1,11 @@
+## 2026-12-20 — Separate legacy DX11 MESH 0xAF part-layout research
+
+- Cross-checked the older decompiled ExtractDx11MESH path against the newer TTGames Explorer Rebirth NuRenderMesh reader and documented why they must remain separate despite overlapping version coverage.
+- Recorded the legacy part-oriented evidence: per-part vertex-list definitions and references, shared index-list IDs, draw-range fields, multiple vertex streams, and relative-position lists reported as animation-related.
+- Added an explicit preservation requirement for relative-position data and a staged parser plan covering bounded ID tables, reference validation, draw-range semantics, index width/byte order, and eventual AssetScene construction.
+- The public sample log is for HEAD_DILOPOSAURUS_DX11, not a Batman 3 retail sample. No legacy geometry parser or byte-order rule is claimed. The two community implementations still disagree about vertex/index payload decoding.
+- Research note: `docs/TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md`. This is a research/documentation checkpoint; Windows CI has not yet run for this commit.
+
 ## 2026-12-20 — TT Games inventory and batch-output identity hardening
 
 - Added a read-only GHG/GSC marker/version inventory reader and WPF inspection window. It accepts one .GHG/.GSC file up to 512 MiB, records candidate reversed RESH/MESH/TXGH/IVL5 offsets and 02UN version words, hashes the exact bytes read, and supports cancellation. It does not parse chunk boundaries or decode geometry.
