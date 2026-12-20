@@ -1,10 +1,11 @@
-## 2026-12-20 — Bounded legacy DX11 MESH 0xAF structural reader
+## 2026-12-20 — Bounded legacy DX11 MESH 0xAF structural reader and inspector integration
 
-- Added a separate opt-in `TtGamesDx11MeshAfReader`; it does not merge the legacy part-oriented layout into the newer NuRenderMesh-style reader, because community implementations describe overlapping MESH versions with different structures.
-- The reader inventories new vertex/index list definitions and backward references, models the legacy shared reference counter (default initial value 5), records raw payload offsets/lengths, validates part draw ranges against referenced list counts, and traverses relative-position records with bounded sentinel scanning, count limits and cancellation checks.
-- Added synthetic regression coverage for new list definitions, shared list references across parts, draw-range and payload metadata, missing/forward reference rejection, truncated input and pre-cancellation.
-- No vertex/index values or animation frames are decoded. The parser is not automatically selected by version, does not establish the complete enclosing chunk boundary, and has not been validated against a retail Batman 3 sample.
-- **Windows CI:** pending for the implementation commit `26391fee8a06e26125a5ac055bb109c380d1473d`; documentation-only follow-up commits have not yet been verified by CI.
+- Added a separate opt-in `TtGamesDx11MeshAfReader`; it remains distinct from the newer NuRenderMesh-style reader because community implementations describe overlapping MESH versions with different structures.
+- The reader inventories new vertex/index list definitions and backward references, models the legacy shared reference counter (default initial value 5), records raw payload offsets/lengths, validates part draw ranges against referenced list counts, and traverses relative-position records with bounded sentinel scanning, aggregate count/extent limits and cancellation checks.
+- The GHG/GSC inspector now exposes an explicit checkbox to try the legacy 0xAF parser. It is disabled by default; the UI does not choose a layout solely from the MESH version. The checkbox state is captured on the UI thread before background work.
+- Synthetic tests cover new list definitions, shared references across parts, draw-range/payload metadata, missing/forward references, truncated input, cancellation, a bounded relative-position record and opt-in inventory integration.
+- No vertex/index values or animation frames are decoded. The parser does not establish the complete enclosing chunk boundary and has not been validated against a retail Batman 3 sample.
+- **Verification:** a workflow run associated with the initial implementation commit was cancelled after subsequent branch updates. No successful Windows CI run for the final implementation checkpoint has been observed; build and test verification remain outstanding.
 
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
