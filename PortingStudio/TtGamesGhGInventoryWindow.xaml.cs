@@ -223,9 +223,13 @@ public partial class TtGamesGhGInventoryWindow : Window
                 () => TtGamesNuRenderMeshBlockSampleExporter.Export(
                     source, inventory, dialog.FileName, cancellation.Token),
                 cancellation.Token);
+            string skippedSummary = result.Warnings.Count == 0
+                ? string.Empty
+                : $" {result.Warnings.Count:N0} candidate range(s) were skipped; see manifest.json for details.";
             StatusText.Text =
                 $"Exported {result.SampleCount:N0} candidate HSEM range(s) ({result.SampleBytes:N0} bytes) to {result.OutputPath}. " +
-                "The archive includes inventory.json and manifest.json; candidate boundaries are not certified chunk boundaries.";
+                "The archive includes inventory.json and manifest.json; candidate boundaries are not certified chunk boundaries." +
+                skippedSummary;
         }
         catch (OperationCanceledException)
         {
@@ -348,6 +352,14 @@ public partial class TtGamesGhGInventoryWindow : Window
                     list => list.Id == reference.Id && list.Attributes.Any(attribute => attribute.Semantic == 0 && attribute.Type == 3))) &&
                 summary.IndexLists.Any(list => list.Id == part.IndexListId)));
 
+    private static bool HasNuRenderMeshBlockSampleCandidates(TtGamesGhGChunkInventory inventory) =>
+        inventory.NuRenderMeshBlocks.Any(block =>
+            block.MarkerOffset >= 4 &&
+            block.OuterBlockSize >= 12 &&
+            (long)block.OuterBlockSize + 4 <= TtGamesNuRenderMeshBlockSampleExporter.MaximumSampleBlockBytes &&
+            block.MarkerOffset <= inventory.SourceBytes &&
+            (long)block.OuterBlockSize <= inventory.SourceBytes - block.MarkerOffset);
+
     private static bool HasNuRenderMeshPointCloudCandidates(TtGamesGhGChunkInventory inventory) =>
         inventory.NuRenderMeshBlocks.Any(block =>
             block.VertexBuffers.Any(buffer =>
@@ -382,7 +394,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         ExportRawPayloadsButton.IsEnabled =
             !busy && _lastInventory is not null && HasRawPayloads(_lastInventory);
         ExportNuRenderMeshBlockSamplesButton.IsEnabled =
-            !busy && _lastInventory is not null && _lastInventory.NuRenderMeshBlocks.Count > 0;
+            !busy && _lastInventory is not null && HasNuRenderMeshBlockSampleCandidates(_lastInventory);
         ExportPointCloudButton.IsEnabled =
             !busy && _lastInventory is not null && HasPointCloudCandidates(_lastInventory);
         ExportNuRenderMeshPointCloudButton.IsEnabled =
