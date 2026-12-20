@@ -6,11 +6,18 @@ public sealed class SceneBufferBuilder
     public const int Alignment = 16;
     private readonly MemoryStream _ms = new();
 
-    public (long Offset, long Length) Add(ReadOnlySpan<byte> data)
+    public (long Offset, long Length) Add(ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         while (_ms.Length % Alignment != 0) _ms.WriteByte(0);
         long off = _ms.Length;
-        _ms.Write(data);
+        const int chunkSize = 1024 * 1024;
+        for (int offset = 0; offset < data.Length; offset += chunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int count = Math.Min(chunkSize, data.Length - offset);
+            _ms.Write(data.Slice(offset, count));
+        }
         return (off, data.Length);
     }
 
