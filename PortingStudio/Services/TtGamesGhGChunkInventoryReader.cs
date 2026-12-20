@@ -193,7 +193,6 @@ public sealed class TtGamesGhGChunkInventoryReader
     }
 
     private const int MaximumMetadataStringBytes = 4 * 1024 * 1024;
-    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
 
     private static List<TtGamesGhGInfoBlock> ReadInfoBlocks(
         ReadOnlySpan<byte> data, IReadOnlyList<long> offsets,
