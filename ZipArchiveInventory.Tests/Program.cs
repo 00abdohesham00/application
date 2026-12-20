@@ -28,6 +28,11 @@ try
     inventoryFiles.WriteAtomic(inventoryReportPath, safePath, safe);
     var reopenedInventory = inventoryFiles.Read(inventoryReportPath);
     Check("Persists ZIP inventory as strict JSON with a source SHA-256", reopenedInventory.Report.EntryCount == safe.EntryCount && reopenedInventory.ArchiveSha256.Length == 64);
+    bool staleInventoryRejected = false;
+    try { inventoryFiles.WriteAtomic(Path.Combine(root, "stale-inventory.json"), safePath, safe with { FileCount = safe.FileCount + 1 }); }
+    catch (InvalidDataException) { staleInventoryRejected = true; }
+    Check("Refuses to persist an inventory object that no longer matches the source archive", staleInventoryRejected);
+
     var verifiedInventory = inventoryFiles.VerifyAgainstArchive(inventoryReportPath, safePath);
     Check("Revalidates a saved ZIP inventory against the unchanged source archive", verifiedInventory.EntryCount == safe.EntryCount);
     string candidateExportPath = Path.Combine(root, "candidate-export");
