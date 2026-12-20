@@ -646,6 +646,29 @@ f 1 2 3
         verifiedBatch.TexturesConverted == 1 && verifiedBatch.UnsupportedTexturesSkipped == 1 &&
         File.Exists(generatedLayoutPath));
 
+    string collisionPackageRoot = Path.Combine(temp, "asset-scene-xenos-collision-batch");
+    string collisionSceneRoot = Path.Combine(collisionPackageRoot, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(Path.Combine(collisionSceneRoot, "collision"));
+    File.WriteAllBytes(Path.Combine(collisionSceneRoot, "collision_case.assetscene.v1.json"),
+        AssetSceneJson.Serialize(batchScene));
+    File.WriteAllBytes(Path.Combine(collisionSceneRoot, "collision", "case.assetscene.v1.json"),
+        AssetSceneJson.Serialize(batchScene));
+    var collisionBatchService = new PreparedPackageAssetSceneXenosTextureBatchService();
+    PreparedPackageAssetSceneXenosTextureResult collisionBatchResult =
+        collisionBatchService.Convert(collisionPackageRoot, Xbox360TextureEndianMode.None);
+    string collisionReportPath = Path.Combine(
+        collisionBatchResult.OutputDirectory, PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosTextureReport collisionBatchVerified =
+        collisionBatchService.Verify(collisionPackageRoot, collisionReportPath);
+    Check("AssetScene Xenos batch gives colliding flattened source paths distinct output names",
+        collisionBatchVerified.ScenesDiscovered == 2 &&
+        collisionBatchVerified.TexturesConverted == 2 &&
+        collisionBatchVerified.Items.Select(item => item.OutputRelativePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2 &&
+        collisionBatchVerified.Items.All(item =>
+            File.Exists(Path.Combine(collisionPackageRoot,
+                item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)))));
+
     string originalBatchReport = File.ReadAllText(batchReportPath);
     string alteredCounterReport = originalBatchReport.Replace(
         "\"texturesDiscovered\": 2", "\"texturesDiscovered\": 3", StringComparison.Ordinal);
