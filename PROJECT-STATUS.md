@@ -1,3 +1,9 @@
+## 2026-12-20 — Raw payload ZIPs are verified before publication
+
+- The raw MESH payload exporter now reopens its completed temporary ZIP before replacing the destination. It rejects unexpected, duplicate, missing, directory and empty entries; checks that every payload length matches its inventoried source range; and recomputes SHA-256 for each payload. It drains the manifest and structure entries as well, exercising ZIP decompression/CRC validation before publication.
+- Windows CI run [#50640756359](https://github.com/00abdohesham00/application/actions/runs/50640756359) passed at commit `4a44c49415da2d96612f3933865714caf4664d3d`: WPF Release build succeeded, **32 MESH focused checks passed / 0 failed**, and **147 scene-integration checks passed / 0 failed**.
+- The general regression execution remains skipped on this development-branch push. This is archive-integrity verification for bounded raw ranges, not evidence that the experimental MESH 0xAF layouts match a retail game asset.
+
 ## 2026-12-20 — MESH 0xAF structural readers and payload exporters gained direct boundary coverage
 
 - Expanded `TtGamesMeshAf.Tests` to **32 focused checks**. New synthetic binary fixtures now exercise both the legacy DX11 and NXG structural readers directly, including bounded record parsing, parsed payload offsets, NXG per-stream byte-offset handling, truncated records, reserved-field rejection and cancellation.
