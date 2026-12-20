@@ -842,5 +842,170 @@ Check("GHG inventory opt-in routes MESH 0xAD candidates through NuRenderMesh str
     }
 });
 
+byte[] nuRenderPositionFixture = (byte[])nuRenderFixture.Clone();
+float[] nuRenderPositionValues = [1f, 2f, 3f, 4f, 5f, 6f];
+for (int i = 0; i < nuRenderPositionValues.Length; i++)
+{
+    BinaryPrimitives.WriteInt32LittleEndian(
+        nuRenderPositionFixture.AsSpan(checked((int)nuRenderVertexPayloadOffset) + i * 4, 4),
+        BitConverter.SingleToInt32Bits(nuRenderPositionValues[i]));
+}
+TtGamesNuRenderMeshBlockSummary nuRenderPositionSummary =
+    new TtGamesNuRenderMeshBlockReader().Read(nuRenderPositionFixture, 4);
+
+Check("NuRenderMesh position decoder reads community-observed little-endian Position/Float3 values", () =>
+{
+    TtGamesNuRenderMeshPositionBuffer decoded =
+        TtGamesNuRenderMeshPositionDecoder.Decode(
+            nuRenderPositionFixture, nuRenderPositionSummary.VertexBuffers[0]);
+    if (decoded.VertexCount != 2 || decoded.Stride != 12 ||
+        decoded.Positions.Count != 2 ||
+        decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f))
+        throw new Exception("NuRenderMesh Position/Float3 values did not match the little-endian fixture.");
+});
+
+Check("NuRenderMesh position decoder rejects unsupported position attribute types", () =>
+{
+    var unsupported = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+    };
+    Expect<NotSupportedException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, unsupported));
+});
+
+Check("NuRenderMesh position decoder rejects duplicate position attributes", () =>
+{
+    var duplicate = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Attributes = new[]
+        {
+            new TtGamesNuVertexAttribute(0, 3, 0, 12),
+            new TtGamesNuVertexAttribute(0, 3, 0, 12)
+        }
+    };
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, duplicate));
+});
+
+Check("NuRenderMesh position decoder rejects non-finite vertex coordinates", () =>
+{
+    byte[] invalid = (byte[])nuRenderPositionFixture.Clone();
+    BinaryPrimitives.WriteInt32LittleEndian(
+        invalid.AsSpan(checked((int)nuRenderVertexPayloadOffset), 4),
+        BitConverter.SingleToInt32Bits(float.NaN));
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(invalid, nuRenderPositionSummary.VertexBuffers[0]));
+});
+
+Check("NuRenderMesh position decoder rejects a payload range outside the source", () =>
+{
+    var invalid = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        DataOffset = nuRenderPositionFixture.Length - 4,
+        DataLength = 24
+    };
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, invalid));
+});
+
+Check("NuRenderMesh position decoder honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(
+            nuRenderPositionFixture, nuRenderPositionSummary.VertexBuffers[0],
+            new CancellationToken(true))));
+
+Check("NuRenderMesh point-cloud exporter writes only positions and OBJ point elements", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-position-fixture.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderPositionFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), nuRenderPositionFixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(nuRenderPositionFixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        string outputPath = Path.Combine(directory, "nure-position-cloud.obj");
+        TtGamesMeshAfPointCloudExportSummary result =
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.PartCount != 1 || result.VertexCount != 2 ||
+            !obj.Contains("v 1 2 3", StringComparison.Ordinal) ||
+            !obj.Contains("v 4 5 6", StringComparison.Ordinal) ||
+            !obj.Contains("p 1 2", StringComparison.Ordinal) ||
+            obj.Contains("\nf ", StringComparison.Ordinal) ||
+            !obj.Contains("CoordinateSystem=unknown", StringComparison.Ordinal))
+            throw new Exception("NuRenderMesh point-cloud OBJ did not preserve the expected positions or point-only limitation.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh point-cloud exporter rejects a changed source fingerprint", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-position-changed.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderPositionFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), nuRenderPositionFixture.Length,
+            new string('0', 64), Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        Expect<InvalidDataException>(() =>
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(
+                sourcePath, inventory, Path.Combine(directory, "changed.obj")));
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh point-cloud exporter honors cancellation before publishing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-position-cancel.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderPositionFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), nuRenderPositionFixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(nuRenderPositionFixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        string outputPath = Path.Combine(directory, "cancelled.obj");
+        Expect<OperationCanceledException>(() =>
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(
+                sourcePath, inventory, outputPath, new CancellationToken(true)));
+        if (File.Exists(outputPath))
+            throw new Exception("Cancelled export published an OBJ file.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
