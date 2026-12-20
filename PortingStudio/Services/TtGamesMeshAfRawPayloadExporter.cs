@@ -178,6 +178,8 @@ public static class TtGamesMeshAfRawPayloadExporter
                     throw new IOException("Source file content changed during raw-payload export.");
             }
 
+            VerifyArchive(temporaryPath, exported, cancellationToken);
+
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, outputFullPath, overwrite: true);
             return new TtGamesRawPayloadExportSummary(
@@ -191,6 +193,92 @@ public static class TtGamesMeshAfRawPayloadExporter
             catch (UnauthorizedAccessException) { }
             throw;
         }
+    }
+
+
+    private static void VerifyArchive(
+        string archivePath,
+        IReadOnlyList<TtGamesRawPayloadExportEntry> expectedPayloads,
+        CancellationToken cancellationToken)
+    {
+        var expectedByName = expectedPayloads.ToDictionary(
+            item => item.ArchiveEntry, StringComparer.Ordinal);
+        var seenNames = new HashSet<string>(StringComparer.Ordinal);
+        bool manifestFound = false;
+        bool structureFound = false;
+        byte[] buffer = new byte[CopyBufferBytes];
+
+        using var archiveFile = new FileStream(
+            archivePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            CopyBufferBytes, FileOptions.SequentialScan);
+        using var archive = new ZipArchive(archiveFile, ZipArchiveMode.Read, leaveOpen: false);
+        if (archive.Entries.Count != expectedPayloads.Count + 2)
+            throw new InvalidDataException(
+                "Raw-payload archive read-back found an unexpected entry count.");
+
+        foreach (ZipArchiveEntry entry in archive.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrEmpty(entry.FullName) || entry.FullName.EndsWith("/", StringComparison.Ordinal))
+                throw new InvalidDataException("Raw-payload archive contains an empty or directory entry.");
+            if (!seenNames.Add(entry.FullName))
+                throw new InvalidDataException(
+                    $"Raw-payload archive contains duplicate entry '{entry.FullName}'.");
+
+            bool isManifest = entry.FullName.Equals("manifest.json", StringComparison.Ordinal);
+            bool isStructure = entry.FullName.Equals("structure.json", StringComparison.Ordinal);
+            if (isManifest)
+            {
+                if (manifestFound)
+                    throw new InvalidDataException("Raw-payload archive contains duplicate manifest.json entries.");
+                manifestFound = true;
+            }
+            else if (isStructure)
+            {
+                if (structureFound)
+                    throw new InvalidDataException("Raw-payload archive contains duplicate structure.json entries.");
+                structureFound = true;
+            }
+            else if (!expectedByName.TryGetValue(entry.FullName, out TtGamesRawPayloadExportEntry? expected))
+            {
+                throw new InvalidDataException(
+                    $"Raw-payload archive contains unexpected entry '{entry.FullName}'.");
+            }
+
+            using Stream payloadStream = entry.Open();
+            using IncrementalHash? hash = isManifest || isStructure
+                ? null
+                : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long bytesRead = 0;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int read = payloadStream.Read(buffer, 0, buffer.Length);
+                if (read == 0)
+                    break;
+                bytesRead = checked(bytesRead + read);
+                hash?.AppendData(buffer, 0, read);
+            }
+
+            if (bytesRead != entry.Length || bytesRead == 0)
+                throw new InvalidDataException(
+                    $"Raw-payload archive entry '{entry.FullName}' has an invalid or empty read-back length.");
+            if (!isManifest && !isStructure)
+            {
+                if (bytesRead != expected!.Length)
+                    throw new InvalidDataException(
+                        $"Raw-payload archive entry '{entry.FullName}' length does not match its source range.");
+                string actualHash = Convert.ToHexString(hash!.GetHashAndReset());
+                if (!actualHash.Equals(expected.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(
+                        $"Raw-payload archive entry '{entry.FullName}' failed its SHA-256 read-back check.");
+            }
+        }
+
+        if (!manifestFound || !structureFound ||
+            expectedPayloads.Any(item => !seenNames.Contains(item.ArchiveEntry)))
+            throw new InvalidDataException(
+                "Raw-payload archive read-back is missing the manifest, structure, or an expected payload entry.");
     }
 
     private static List<PayloadRange> BuildRanges(TtGamesGhGChunkInventory inventory)
