@@ -255,3 +255,26 @@ These are observations, not decoding decisions. 0xFFFF is not removed from the r
 The DX11 and NXG structural readers now record the source offset as well as the declared length of each part's opaque byte region. The raw-payload ZIP exporter includes each non-empty region as its own `opaque-part-byte-region` entry, keyed by parser, MESH marker and part index, with the exact source offset, byte length and SHA-256 in the manifest. Synthetic fixtures verify both readers' offsets and byte contents, and verify that the exporter copies the DX11 and NXG regions byte-for-byte.
 
 The region remains opaque: no semantics, alignment, platform equivalence or conversion behavior is inferred. This closes a previous preservation gap in the diagnostic archive; it does not add geometry or Xbox 360 serialization.
+
+
+### Source-level audit of the legacy OBJ face-index assumption (2026-12-20)
+
+The exact exporter implementation was inspected at the same pinned revision, `e878076477ac88c6b5efdd8aa4b34a587589e63c`:
+
+- DX11 exporter: `ExtractDx11MESH/ExtractDx11MESH/ExtractDx11MESH.cs`, method `CreateObjFile`.
+- NXG exporter: `ExtractNgxMESH/ExtractNxgMESH/ExtractNxgMESH.cs`, method `CreateObjFile`.
+
+Both routines iterate the part's selected index-list window beginning at `part.OffsetIndices`, advancing by three values, and emit one OBJ `f` record per triplet. This is an implementation assumption that the selected index stream is a triangle list; the MESH 0xAF part record itself does not expose a topology enum in the inspected `Part` model. The loop is therefore evidence of what this particular exporter attempts, not independent proof that every 0xAF part is a triangle list.
+
+More importantly, the same routine uses two different expressions over the same stored index value:
+
+- Face output uses `indexValue - part.NumberVertices`.
+- Optional vertex-color lookup uses `part.OffsetVertices + indexValue`.
+
+The exporter does not document why these expressions use different bases. It also writes face indices using the first expression without a corresponding derivation from the part's declared vertex window. This inconsistency makes the output unsuitable as an authoritative index-base specification.
+
+The DX11 and NXG `MESHAF.ReadPart` implementations both parse `OffsetIndices`, `NumberIndices`, `OffsetVertices`, and `NumberVertices`, but neither records an explicit primitive topology field. The public code therefore does not establish a safe production rule for face construction.
+
+**Porting Studio decision:** keep the current raw-index decoder and range diagnostics non-destructive. Do not copy the legacy `CreateObjFile` face expression, do not infer triangle-list topology solely from `IndexCount % 3 == 0`, and do not interpret `0xFFFF` as a restart marker without sample evidence. A future face-generation implementation needs paired retail PS4/Xbox 360 samples or another independently verified source that establishes topology, index base, restart behavior, and the relationship between part vertex offsets and referenced vertex lists.
+
+This source audit narrows the uncertainty; it does not resolve it. No retail Batman 3 sample was used.
