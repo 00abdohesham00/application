@@ -23,7 +23,8 @@ public enum SourceAssetKind
     TtGamesDatCandidate,
     TtGamesHdrCandidate,
     GameSpecificBinaryCandidate,
-    TgaTexture
+    TgaTexture,
+    TtGamesGhGResourceCandidate
 }
 
 public enum SourceAssetEvidence
