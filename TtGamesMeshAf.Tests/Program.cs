@@ -416,7 +416,7 @@ Check("index diagnostic report exports source-fingerprinted DX11 range evidence 
             diagnostics.GetProperty("PotentialRestartValueCount").GetUInt32() != 1 ||
             diagnostics.GetProperty("ValuesWithinPartLocalRange").GetUInt32() != 1 ||
             diagnostics.GetProperty("Interpretation").GetString() != "both-local-and-source-window-candidates" ||
-            !root.GetProperty("Scope").GetString()!.Contains("topology and base-vertex semantics remain unresolved", StringComparison.Ordinal))
+            !root.GetProperty("Scope").GetString()!.Contains("Neither family establishes topology", StringComparison.Ordinal))
             throw new Exception("Index diagnostic JSON did not preserve the source fingerprint and bounded range evidence.");
     }
     finally { Directory.Delete(directory, recursive: true); }
