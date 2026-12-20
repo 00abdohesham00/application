@@ -220,7 +220,9 @@ public sealed class AssetScenePsmBExporter
         writer.Write("vt ");
         writer.Write(uv[0].ToString("R", CultureInfo.InvariantCulture));
         writer.Write(' ');
-        writer.Write(uv[1].ToString("R", CultureInfo.InvariantCulture));
+        // ObjMeshLoader flips OBJ V on import; emit the inverse here so the
+        // AssetScene value survives the OBJ bridge unchanged.
+        writer.Write((1f - uv[1]).ToString("R", CultureInfo.InvariantCulture));
         writer.WriteLine();
     }
 
