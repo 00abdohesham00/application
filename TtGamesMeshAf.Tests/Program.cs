@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using PortingStudio.Services;
+using System.Text.Json;
 
 int passed = 0;
 int failed = 0;
@@ -369,6 +370,66 @@ TtGamesGhGChunkInventory MakeInventory(string sourcePath, byte[] sourceBytes,
             : new[] { new TtGamesNxgMeshAfObservation(0, nxSummary, null) }
     };
 }
+
+Check("index diagnostic report exports source-fingerprinted DX11 range evidence without asserting topology", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture-index-diagnostics.json");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        var result = TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+            sourcePath, inventory, outputPath);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(outputPath));
+        JsonElement root = document.RootElement;
+        JsonElement part = root.GetProperty("Parts")[0];
+        JsonElement diagnostics = part.GetProperty("Diagnostics");
+        if (result.PartCount != 1 || result.IndexValuesAnalyzed != 2 ||
+            root.GetProperty("Schema").GetString() != "ttgames-meshaf-index-diagnostics.v1" ||
+            root.GetProperty("SourceSha256").GetString() != inventory.SourceSha256 ||
+            part.GetProperty("Parser").GetString() != "LegacyDX11MESHAF" ||
+            part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
+            diagnostics.GetProperty("PotentialRestartValueCount").GetUInt32() != 1 ||
+            diagnostics.GetProperty("ValuesWithinPartLocalRange").GetUInt32() != 1 ||
+            diagnostics.GetProperty("Interpretation").GetString() != "both-local-and-source-window-candidates" ||
+            !root.GetProperty("Scope").GetString()!.Contains("topology and base-vertex semantics remain unresolved", StringComparison.Ordinal))
+            throw new Exception("Index diagnostic JSON did not preserve the source fingerprint and bounded range evidence.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("index diagnostic report rejects source fingerprint mismatch", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceSha256 = new string('0', 64) };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+                sourcePath, inventory, Path.Combine(directory, "out.json")));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("index diagnostic report honors pre-cancellation", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<OperationCanceledException>(() =>
+            TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+                sourcePath, inventory, Path.Combine(directory, "out.json"),
+                new CancellationToken(true)));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
 
 Check("point-cloud exporter writes source-verified positions and OBJ point elements without faces", () =>
 {

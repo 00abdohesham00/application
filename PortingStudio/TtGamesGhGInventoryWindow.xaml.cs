@@ -143,6 +143,57 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportIndexDiagnosticReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "MESH index diagnostic report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-mesh-index-diagnostics.json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text = "Verifying the source SHA-256 and analyzing bounded raw 16-bit MESH part-index windows...";
+        try
+        {
+            TtGamesMeshAfIndexDiagnosticReportSummary result = await Task.Run(
+                () => TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+                    source, inventory, dialog.FileName, cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported {result.PartCount:N0} part index diagnostics / {result.IndexValuesAnalyzed:N0} raw index values to {result.OutputPath}. " +
+                $"Warnings: {result.Warnings.Count:N0}. No faces, topology, restart semantics, or index-base adjustments were inferred.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Index diagnostic report export cancelled. No partial report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Index diagnostic report export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
     private async void ExportPointCloud_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _lastInventory is not { } inventory)
@@ -314,6 +365,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         bool hadInventory = _lastInventory is not null;
         _lastInventory = null;
         ExportRawPayloadsButton.IsEnabled = false;
+        ExportIndexDiagnosticReportButton.IsEnabled = false;
         ExportNuRenderMeshBlockSamplesButton.IsEnabled = false;
         ExportPointCloudButton.IsEnabled = false;
         ExportNuRenderMeshPointCloudButton.IsEnabled = false;
@@ -335,6 +387,12 @@ public partial class TtGamesGhGInventoryWindow : Window
             (summary.VertexLists.Any(buffer => buffer.DataLength > 0) ||
              summary.IndexLists.Any(buffer => buffer.DataLength > 0) ||
              summary.Parts.Any(part => part.RelativePositionLength > 0)));
+
+    private static bool HasIndexDiagnosticCandidates(TtGamesGhGChunkInventory inventory) =>
+        inventory.LegacyDx11MeshAfBlocks.Any(observation =>
+            observation.Summary is { Parts.Count: > 0 }) ||
+        inventory.NxgMeshAfBlocks.Any(observation =>
+            observation.Summary is { Parts.Count: > 0 });
 
     private static bool HasPointCloudCandidates(TtGamesGhGChunkInventory inventory) =>
         inventory.LegacyDx11MeshAfBlocks.Any(observation =>
@@ -395,6 +453,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         NuRenderMeshAfCheckBox.IsEnabled = !busy;
         ExportRawPayloadsButton.IsEnabled =
             !busy && _lastInventory is not null && HasRawPayloads(_lastInventory);
+        ExportIndexDiagnosticReportButton.IsEnabled =
+            !busy && _lastInventory is not null && HasIndexDiagnosticCandidates(_lastInventory);
         ExportNuRenderMeshBlockSamplesButton.IsEnabled =
             !busy && _lastInventory is not null && HasNuRenderMeshBlockSampleCandidates(_lastInventory);
         ExportPointCloudButton.IsEnabled =

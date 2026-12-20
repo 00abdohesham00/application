@@ -91,6 +91,10 @@
                         Click="ExportNuRenderMeshBlockSamples_Click" IsEnabled="False"
                         Background="#28634F" Margin="0,0,8,0"
                         ToolTip="Packages size-prefixed MESH candidates, including candidates the optional NuRenderMesh parser could not parse. The outer-size boundary remains provisional."/>
+                <Button x:Name="ExportIndexDiagnosticReportButton" Content="Export index report..."
+                        Click="ExportIndexDiagnosticReport_Click" IsEnabled="False"
+                        Background="#28634F" Margin="0,0,8,0"
+                        ToolTip="Exports machine-readable DX11/NXG raw-index range diagnostics. Does not infer faces, topology or index-base semantics."/>
                 <Button x:Name="ExportPointCloudButton" Content="Export point cloud OBJ..."
                         Click="ExportPointCloud_Click" IsEnabled="False"
                         Background="#4B5576" Margin="0,0,8,0"/>
