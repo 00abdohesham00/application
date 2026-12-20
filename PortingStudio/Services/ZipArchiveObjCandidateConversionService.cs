@@ -170,8 +170,8 @@ public sealed class ZipArchiveObjCandidateConversionService
                     scenePassed = true;
                     publishedScene = sceneRelative;
                     meshCount = readBack.Meshes.Count;
-                    vertexCount = readBack.Meshes.Sum(mesh => mesh.VertexStreams.Count == 0 ? 0 : mesh.VertexStreams.Max(stream => stream.VertexCount));
-                    triangleCount = readBack.Meshes.Sum(mesh => mesh.IndexBuffer.IndexCount / 3);
+                    vertexCount = readBack.Meshes.Sum(mesh => mesh.Streams.Count == 0 ? 0 : mesh.Streams.Max(stream => stream.VertexCount));
+                    triangleCount = readBack.Meshes.Sum(mesh => mesh.Indices.Count / 3);
                     materialCount = readBack.Materials.Count;
                     textureCount = readBack.Textures.Count;
                     warnings.AddRange(imported.Warnings);
