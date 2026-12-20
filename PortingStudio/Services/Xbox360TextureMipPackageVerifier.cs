@@ -12,6 +12,7 @@ public sealed record Xbox360TextureMipPackageVerificationReport(
     IReadOnlyList<string> Errors)
 {
     public bool SourceVerified { get; init; }
+    public bool ConversionVerified { get; init; }
     public long ActualSourceBytes { get; init; }
     public string ActualSourceSha256 { get; init; } = string.Empty;
 }
@@ -221,6 +222,7 @@ public sealed class Xbox360TextureMipPackageVerifier
         long actualBytes = 0;
         string actualHash = string.Empty;
         bool sourceVerified = false;
+        bool conversionVerified = false;
 
         if (!File.Exists(sourceFullPath))
         {
@@ -259,18 +261,126 @@ public sealed class Xbox360TextureMipPackageVerifier
                 if (actualBytes != manifest.SourceBytes ||
                     !string.Equals(actualHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     errors.Add("Original source byte count or SHA-256 does not match the package manifest.");
+
+                if (sourceVerified && package.IsValid)
+                {
+                    conversionVerified = VerifyConvertedPayloadAgainstSource(
+                        manifest, sourceFullPath, package.TextureDataPath, cancellationToken,
+                        out string conversionIssue);
+                    if (!conversionVerified)
+                        errors.Add(conversionIssue);
+                }
             }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         return package with
         {
-            IsValid = package.IsValid && sourceVerified,
+            IsValid = package.IsValid && sourceVerified && conversionVerified,
             Errors = errors.AsReadOnly(),
             SourceVerified = sourceVerified,
+            ConversionVerified = conversionVerified,
             ActualSourceBytes = actualBytes,
             ActualSourceSha256 = actualHash
         };
+    }
+
+    private static bool VerifyConvertedPayloadAgainstSource(
+        Xbox360TextureMipPackageManifest manifest,
+        string sourcePath,
+        string outputPath,
+        CancellationToken cancellationToken,
+        out string issue)
+    {
+        issue = string.Empty;
+        FileSystemPathSafety.RejectReparsePoints(sourcePath, "Source-aware Xenos texture input");
+        FileSystemPathSafety.RejectReparsePoints(outputPath, "Source-aware Xenos texture output");
+        using var source = new FileStream(
+            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.RandomAccess);
+        using var output = new FileStream(
+            outputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.RandomAccess);
+        if (source.Length != manifest.SourceBytes || output.Length != manifest.OutputBytes)
+        {
+            issue = "Source-aware texture conversion verification found a changed source or output length.";
+            return false;
+        }
+
+        bool is3D = string.Equals(
+            manifest.Conversion, Xbox360TextureMipPackageBuilder.ConversionDescription3D,
+            StringComparison.Ordinal);
+        foreach (Xbox360TextureMipPackageLevel level in manifest.Levels)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            source.Position = level.SourceOffset;
+            byte[] tiledLevel = new byte[level.SourceLength];
+            source.ReadExactly(tiledLevel);
+
+            byte[] expected = is3D
+                ? Xbox360TextureSurfaceConverter3D.ConvertTiled3D(
+                    tiledLevel,
+                    new Xbox360Texture3DDescriptor(
+                        level.WidthInBlocks, level.HeightInBlocks, level.DepthInBlocks,
+                        level.PitchInBlocks, level.BytesPerBlock, level.EndianMode),
+                    cancellationToken)
+                : Xbox360TextureSurfaceConverter.ConvertTiled2D(
+                    tiledLevel,
+                    new Xbox360Texture2DDescriptor(
+                        level.WidthInBlocks, level.HeightInBlocks,
+                        level.PitchInBlocks, level.BytesPerBlock, level.EndianMode),
+                    cancellationToken);
+
+            if (expected.LongLength != level.OutputLength)
+            {
+                issue = $"Mip level {level.Level} regenerated output length differs from its manifest.";
+                return false;
+            }
+
+            output.Position = level.OutputOffset;
+            byte[] comparisonBuffer = new byte[Math.Min(128 * 1024, expected.Length)];
+            for (int offset = 0; offset < expected.Length;)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = Math.Min(comparisonBuffer.Length, expected.Length - offset);
+                output.ReadExactly(comparisonBuffer.AsSpan(0, count));
+                if (!expected.AsSpan(offset, count).SequenceEqual(comparisonBuffer.AsSpan(0, count)))
+                {
+                    issue = $"Mip level {level.Level} payload differs from the conversion regenerated from its original tiled source.";
+                    return false;
+                }
+                offset += count;
+            }
+        }
+
+        string confirmedSourceHash = ComputeSha256(source, cancellationToken);
+        if (!string.Equals(confirmedSourceHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            issue = "Original texture source changed during source-aware conversion verification.";
+            return false;
+        }
+        string confirmedOutputHash = ComputeSha256(output, cancellationToken);
+        if (!string.Equals(confirmedOutputHash, manifest.OutputSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            issue = "Texture output changed during source-aware conversion verification.";
+            return false;
+        }
+        return true;
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static void RejectDuplicateProperties(
