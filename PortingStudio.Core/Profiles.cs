@@ -35,7 +35,7 @@ public static class Profiles
         AssetFamilies = new[]
         {
             new GameAssetFamilyProfile("model", "DX11 GHG/GSC", "unknown", ConfidenceLevel.Hypothesis,
-                "The older DX11 extractor uses BigEndianBitConverter for vertex/index reads, while the newer MIT NuRenderMesh implementation uses little-endian BinaryReader methods for vertex scalars and leaves index decoding unfinished; community discussion only says the order changed relative to NXG. Exact PS4 sample verification is required."),
+                "The legacy part-oriented DX11 0xAF extractor uses big-endian structural fields and vertex float/half scalars but host-little-endian 16-bit indices. The newer NuRenderMesh path uses little-endian BinaryReader methods for vertex scalars and leaves index decoding unfinished. These are community-tool behaviors for different layouts; paired PS4 retail sample verification is required."),
             new GameAssetFamilyProfile("animation", "NXG animation", "unknown", ConfidenceLevel.Hypothesis,
                 "TTGames Workshop reports Batman 3 mixes DX11 models with NXG animations; animation byte order is not established without a platform sample."),
             new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
@@ -44,7 +44,7 @@ public static class Profiles
     };
 
     public static GameProfile Lb3X360 { get; } = new(
-        "legobatman3.xbox360", "LEGO Batman 3: Beyond Gotham", "xbox360", "TT Games", "Cinema DX9", "big", ConfidenceLevel.Hypothesis,
+        "legobatman3.xbox360", "LEGO Batman 3: Beyond Gotham", "xbox360", "TT Games", "Cinema DX9", "mixed", ConfidenceLevel.Hypothesis,
         new[]
         {
             "Engine variant per public TTModding documentation; Xbox 360 retail resources are the reference for native target formats.",
@@ -53,8 +53,8 @@ public static class Profiles
     {
         AssetFamilies = new[]
         {
-            new GameAssetFamilyProfile("model", "NXG GHG/GSC", "big", ConfidenceLevel.Hypothesis,
-                "Community TT Games platform/file-family observations; exact Xbox 360 sample not yet verified."),
+            new GameAssetFamilyProfile("model", "NXG GHG/GSC", "mixed", ConfidenceLevel.Hypothesis,
+                "The community NXG 0xAF extractor uses big-endian structural fields and 16-bit indices but host-little-endian vertex float/half scalars. It also has per-list vertex offsets and a distinct relative-position layout. These are tool observations, not a retail Xbox 360 format specification; paired sample verification is required."),
             new GameAssetFamilyProfile("animation", "NXG animation", "unknown", ConfidenceLevel.Hypothesis,
                 "NXG animation family reported for Batman 3; animation byte order is not established without a retail Xbox 360 sample."),
             new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
