@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using PortingStudio.Core;
 
 namespace PortingStudio.Services;
@@ -24,9 +23,9 @@ public sealed class AssetScenePsmBImporter
         var document = new IndexedMeshBufferReader().Read(fullPath, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        string sha256;
-        using (var source = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            sha256 = Convert.ToHexString(SHA256.HashData(source));
+        string sha256 = document.SourceSha256;
+        if (sha256.Length != 64 || document.SourceLength <= 0)
+            throw new InvalidDataException("The PSMB reader did not provide a complete source-byte fingerprint.");
         var warnings = new List<string>
         {
             "PSMB does not store a coordinate convention; AssetScene.Coordinates is marked Unknown and must be confirmed before conversion.",
@@ -34,7 +33,7 @@ public sealed class AssetScenePsmBImporter
         };
         var materialIds = new Dictionary<string, string>(StringComparer.Ordinal);
         var materials = new List<MaterialAsset>();
-        var materialProvenance = CreateProvenance(fullPath, sha256, "PSMB material labels do not contain shader or texture definitions.", document.Version);
+        var materialProvenance = CreateProvenance(fullPath, sha256, "PSMB material labels do not contain shader or texture definitions.", document.Version, document.SourceLength);
 
         foreach (var part in document.Submeshes)
         {
@@ -115,7 +114,7 @@ public sealed class AssetScenePsmBImporter
         var mesh = new MeshAsset(
             AssetIds.Create("mesh", Path.GetFileName(fullPath), sha256),
             Path.GetFileNameWithoutExtension(fullPath),
-            CreateProvenance(fullPath, sha256, "Geometry and material labels were decoded from a validated PSMB intermediate.", document.Version),
+            CreateProvenance(fullPath, sha256, "Geometry and material labels were decoded from a validated PSMB intermediate.", document.Version, document.SourceLength),
             CoordinateSystem.Unknown, streams,
             new IndexBuffer(IndexFormat.UInt32, PrimitiveType.TriangleList, totalIndices, indices),
             subMeshes);
@@ -134,9 +133,10 @@ public sealed class AssetScenePsmBImporter
         return new AssetScenePsmBImportResult(scene, document, sha256, warnings);
     }
 
-    private static Provenance CreateProvenance(string path, string hash, string note, ushort version) => new()
+    private static Provenance CreateProvenance(
+        string path, string hash, string note, ushort version, long sourceLength) => new()
     {
-        Source = new SourceRef("psmb-file", Path.GetFileName(path), 0, new FileInfo(path).Length, hash),
+        Source = new SourceRef("psmb-file", Path.GetFileName(path), 0, sourceLength, hash),
         Decoder = new DecoderInfo("PortingStudio.PSMB", version.ToString(System.Globalization.CultureInfo.InvariantCulture), ConfidenceLevel.SampleVerified),
         Warnings = new[] { new AssetWarning("PSMB-IMPORT-LIMITATION", note) }
     };
