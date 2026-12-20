@@ -1,0 +1,49 @@
+# NuRenderMesh Position/Float3 and Float4 point-cloud experiment
+
+## Scope
+
+The GHG/GSC inventory window has an opt-in NuRenderMesh-style MESH reader for candidate versions `>= 0xAD`. This follow-up adds a separate experimental export action for vertex buffers whose descriptor contains exactly one `Position` attribute (semantic `0`) with type `Float3` (type `3`) or `Float4` (type `4`).
+
+The exporter writes OBJ vertex records and point elements only. It does not emit faces, consume index buffers, infer primitive topology, attach materials, decode normals/UVs/skin data, apply transforms, or convert coordinate systems/units. The exported values are a diagnostic point cloud, not an imported AssetScene mesh and not a target-ready Xbox 360 asset.
+
+## Evidence used
+
+The implementation follows a deliberately narrow subset of the public MIT-licensed TTGames Explorer Rebirth source:
+
+- [NuVertexDescAttributeDefinition.cs](https://github.com/AcK77/TTGames-Explorer-Rebirth/blob/main/src/TTGamesExplorerRebirthLib/Formats/NuCore/NuVertexDescAttributeDefinition.cs) assigns `Position` enum value 0.
+- [NuVertexDescAttributeType.cs](https://github.com/AcK77/TTGames-Explorer-Rebirth/blob/main/src/TTGamesExplorerRebirthLib/Formats/NuCore/NuVertexDescAttributeType.cs) assigns `Float3` enum value 3 and `Float4` enum value 4.
+- [NuVertexBuffer.cs](https://github.com/AcK77/TTGames-Explorer-Rebirth/blob/main/src/TTGamesExplorerRebirthLib/Formats/NuCore/NuVertexBuffer.cs) reads both `Float3` and `Float4` components using `BinaryReader.ReadSingle()`, which reads little-endian IEEE-754 single-precision values on .NET.
+- [NuVertex.cs](https://github.com/AcK77/TTGames-Explorer-Rebirth/blob/main/src/TTGamesExplorerRebirthLib/Formats/NuCore/NuVertex.cs) emits position values as an OBJ `v` record.
+
+Attribution: the reference project is [TTGames-Explorer-Rebirth](https://github.com/AcK77/TTGames-Explorer-Rebirth), copyright (c) 2024 Ac_K, distributed under the MIT License. This implementation is an independent, narrowly scoped interpretation of the cited format-reading behavior rather than a copy of its decoder source.
+
+This is community-tool behavior, not a normative TT Games specification. The reference `NuVertexBuffer` reader consumes attributes sequentially and uses `BinaryReader.ReadSingle()` for Float3/Float4 values; the local structural reader only permits packed attribute offsets that agree with that sequential layout before using the descriptor's Position offset.
+
+The reference `NuIndexBuffer` implementation contains an explicit TODO noting index issues in some cases, and its own `NuRenderMesh` reader marks draw/index metadata as wrong in some cases. Therefore the point-cloud implementation deliberately does not interpret index payloads, primitive type, draw ranges, or vertex-buffer base offsets. Those fields remain raw/diagnostic data until retail samples establish their semantics.
+
+## Competing HSEM scene-layout research
+
+A second public reference, [Superposition28/Lego — ConvertGhgGscToGlb.py](https://github.com/Superposition28/Lego/blob/main/operations/ConvertGhgGscToGlb.py), describes a different HSEM interpretation and claims empirical coverage across 17 game builds, including Batman 3-era HSEM versions. Its parser treats the post-header count as a mesh count, then reads per-mesh vertex-buffer slots, shared `0xC000xxxx` references, an index-buffer record, draw ranges, a primitive-type field, and optional per-mesh trailing data. It interprets index elements as big-endian 16- or 32-bit values and distinguishes triangle lists from triangle strips.
+
+That conflicts with the simpler `NuRenderMesh` array interpretation in TTGames Explorer Rebirth, whose own reader comments that the outer size is unexplained and that index/draw fields are wrong in some cases. There is also a specific index-span conflict: TTGames Explorer Rebirth consumes two bytes per index and ignores its declared element-size field, while the alternative parser treats that field as a 2- or 4-byte element width (zero defaults to 2). The structural reader now honors declared widths of 2 or 4 for payload bounds, defaults zero to 2, and rejects other values rather than silently misaligning following fields. This is a conservative reconciliation of two community observations, not a retail-validated format rule. The two interpretations may describe different revisions or layers of the HSEM container; synthetic fixtures built for one layout do not validate the other.
+
+Although the reference documentation includes Batman 3 among its HSEM-era builds, its game index identifies the Batman 1–3 work as PS3 and PC; it does not establish that the PS4 release uses the same GHG/GSC/HSEM layout. This application's PS4-specific format validation therefore remains zero.
+
+This is now the primary research lead for real triangle extraction. Do not merge the alternative parser's heuristics into the current decoder until the layout is reconciled against actual PS4 LEGO Batman 3 GHG/GSC files and independently checked against known vertex/index counts. In particular, do not treat its endianness detection, shared-buffer resolution, LOD filtering, material binding, or topology assumptions as validated by this application's tests.
+
+## Safety and rejection rules
+
+- The source file must match the filename, byte length and SHA-256 captured by the inventory.
+- The source and destination are checked for unsafe reparse-point paths; output is written to a temporary file and atomically published only after successful completion.
+- Only a single Position/Float3 or Position/Float4 descriptor is accepted. Missing, duplicate or other position types are skipped with a warning; the exporter does not guess among alternatives. For Float4, W must be finite but is omitted from the XYZ point-cloud output.
+- Vertex count, stride, payload length, payload range and each decoded coordinate are validated. Non-finite coordinates are rejected.
+- Cancellation is checked during source reading, vertex decoding and OBJ writing.
+- A five-million-point output limit bounds the generated OBJ.
+- The source is SHA-256 verified through a streaming read; position values are then decoded directly from a seekable source stream one vertex at a time, avoiding a full-file byte-array copy and a full per-buffer Vector3 array.
+- The OBJ records explicitly state that coordinate system and units are unknown.
+
+## Validation status
+
+Synthetic tests cover little-endian Position/Float3 and Position/Float4 decoding, unsupported and duplicate position descriptors, non-finite coordinates, invalid payload ranges, cancellation, source-fingerprint mismatch and point-only OBJ output.
+
+No real LEGO Batman 3 PS4 GHG/GSC sample has been validated. The NuRenderMesh outer-boundary/layout hypothesis and the source-derived Position/Float3/Float4 interpretation remains experimental until checked against matching retail samples. This does not change the project's real-game validation or playable-output status.
