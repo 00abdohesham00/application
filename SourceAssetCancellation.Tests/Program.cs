@@ -58,11 +58,12 @@ try
         gscCandidate.Kind == SourceAssetKind.TtGamesGhGResourceCandidate &&
         ghgCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate &&
         gscCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate);
-    Check("GHG and GSC readiness directs the operator to the bounded chunk inventory and NuRenderMesh path",
+    Check("GHG and GSC readiness directs the operator to inventory, candidate samples and NuRenderMesh research",
         gameResourceReadiness.Items.Count == 2 &&
         gameResourceReadiness.Items.All(item =>
             item.NextStep.Contains("GHG/GSC chunk inventory", StringComparison.Ordinal) &&
-            item.NextStep.Contains("NuRenderMesh", StringComparison.Ordinal)));
+            item.NextStep.Contains("NuRenderMesh", StringComparison.Ordinal) &&
+            item.NextStep.Contains("candidate HSEM samples", StringComparison.Ordinal)));
 
     string duplicateA = Path.Combine(root, "duplicate-a.bin");
     string duplicateB = Path.Combine(root, "duplicate-b.bin");
