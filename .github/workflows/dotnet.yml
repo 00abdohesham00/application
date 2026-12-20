@@ -75,6 +75,10 @@ jobs:
         run: dotnet build TtGamesMeshAf.Tests/TtGamesMeshAf.Tests.csproj --configuration Release
       - name: Run TT Games MESH 0xAF focused tests
         run: dotnet run --project TtGamesMeshAf.Tests/TtGamesMeshAf.Tests.csproj --configuration Release
+      - name: Build ZIP archive inventory focused tests
+        run: dotnet build ZipArchiveInventory.Tests/ZipArchiveInventory.Tests.csproj --configuration Release
+      - name: Run ZIP archive inventory focused tests
+        run: dotnet run --project ZipArchiveInventory.Tests/ZipArchiveInventory.Tests.csproj --configuration Release
       - name: Build PS4 metadata focused test project
         run: dotnet build Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
       - name: Run PS4 metadata focused checks
