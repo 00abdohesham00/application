@@ -1,0 +1,1241 @@
+using System.Buffers.Binary;
+using System.IO;
+using System.IO.Compression;
+using PortingStudio.Services;
+
+int passed = 0;
+int failed = 0;
+
+void Check(string name, Action test)
+{
+    try
+    {
+        test();
+        passed++;
+        Console.WriteLine($"PASS {name}");
+    }
+    catch (Exception ex)
+    {
+        failed++;
+        Console.WriteLine($"FAIL {name}: {ex.GetType().Name}: {ex.Message}");
+    }
+}
+
+void Expect<TException>(Action action) where TException : Exception
+{
+    try { action(); }
+    catch (TException) { return; }
+    throw new Exception($"Expected {typeof(TException).Name}.");
+}
+
+
+void WriteU32BigEndian(Stream stream, uint value)
+{
+    Span<byte> bytes = stackalloc byte[4];
+    BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
+    stream.Write(bytes);
+}
+
+void WriteU16BigEndian(Stream stream, ushort value)
+{
+    Span<byte> bytes = stackalloc byte[2];
+    BinaryPrimitives.WriteUInt16BigEndian(bytes, value);
+    stream.Write(bytes);
+}
+
+byte[] MakeDx11ReaderFixture(out int reservedFieldOffset, out long vertexPayloadOffset, out long indexPayloadOffset)
+{
+    using var stream = new MemoryStream();
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAF);
+    WriteU32BigEndian(stream, 1); // one part
+    WriteU32BigEndian(stream, 0); // unknown leading word
+    WriteU32BigEndian(stream, 1); // one vertex-list slot
+    stream.Write(new byte[8]);    // new vertex-list preamble
+    WriteU32BigEndian(stream, 2); // vertex count
+    stream.Write(new byte[12]);   // vertex-list body prefix
+    WriteU32BigEndian(stream, 1); // one attribute
+    stream.WriteByte(0);          // position semantic
+    stream.WriteByte(3);          // vec3float type
+    stream.WriteByte(0);          // packed offset
+    stream.Write(new byte[6]);    // descriptor trailer
+    vertexPayloadOffset = stream.Position;
+    stream.Write(new byte[24]);   // two packed vec3float vertices
+    stream.Write(new byte[4]);    // new vertex-list trailer
+    WriteU32BigEndian(stream, 0); // unknown before index-list slot
+    WriteU32BigEndian(stream, 0); // index-list unknown word 0
+    WriteU32BigEndian(stream, 0); // index-list unknown word 1
+    WriteU32BigEndian(stream, 2); // index count
+    WriteU32BigEndian(stream, 0); // index payload preamble
+    indexPayloadOffset = stream.Position;
+    stream.Write(new byte[] { 0, 0, 1, 0 }); // raw index bytes
+    WriteU32BigEndian(stream, 0); // first index
+    WriteU32BigEndian(stream, 2); // draw index count
+    WriteU32BigEndian(stream, 0); // first vertex
+    reservedFieldOffset = checked((int)stream.Position);
+    WriteU16BigEndian(stream, 0); // required zero
+    WriteU32BigEndian(stream, 2); // draw vertex count
+    WriteU32BigEndian(stream, 0); // unknown before byte region
+    WriteU32BigEndian(stream, 0); // byte-region length
+    WriteU32BigEndian(stream, 0); // no relative-position region
+    WriteU32BigEndian(stream, 0); // absent relative-position trailer
+    stream.Write(new byte[36]);   // fixed trailing region
+    return stream.ToArray();
+}
+
+
+byte[] MakeNxgReaderFixture(out int reservedFieldOffset, out long vertexPayloadOffset, out long indexPayloadOffset)
+{
+    using var stream = new MemoryStream();
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAF);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    WriteU32BigEndian(stream, 1);
+    stream.WriteByte(0);
+    stream.WriteByte(3);
+    stream.WriteByte(0);
+    vertexPayloadOffset = stream.Position;
+    stream.Write(new byte[24]);
+    WriteU32BigEndian(stream, 12);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    WriteU32BigEndian(stream, 0);
+    indexPayloadOffset = stream.Position;
+    stream.Write(new byte[] { 0, 0, 0, 1 });
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 2);
+    WriteU32BigEndian(stream, 0);
+    reservedFieldOffset = checked((int)stream.Position);
+    WriteU16BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 1);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    WriteU32BigEndian(stream, 0);
+    stream.Write(new byte[36]);
+    return stream.ToArray();
+}
+
+byte[] MakeSource(bool bigEndian, out TtGamesDx11MeshAfSummary dxSummary,
+    out TtGamesNxgMeshAfSummary nxgSummary)
+{
+    const int vertexOffset = 4;
+    const int indexOffset = 40;
+    const int stride = 16;
+    var source = new byte[64];
+
+    WriteFloat(source.AsSpan(vertexOffset + 4, 4), 1.25f, bigEndian);
+    WriteFloat(source.AsSpan(vertexOffset + 8, 4), -2.5f, bigEndian);
+    WriteFloat(source.AsSpan(vertexOffset + 12, 4), 3.75f, bigEndian);
+    WriteFloat(source.AsSpan(vertexOffset + stride + 4, 4), 4.5f, bigEndian);
+    WriteFloat(source.AsSpan(vertexOffset + stride + 8, 4), 5.5f, bigEndian);
+    WriteFloat(source.AsSpan(vertexOffset + stride + 12, 4), 6.5f, bigEndian);
+
+    ushort[] values = [7, 0xFFFF, 1, 9];
+    for (int i = 0; i < values.Length; i++)
+    {
+        if (bigEndian)
+            BinaryPrimitives.WriteUInt16BigEndian(source.AsSpan(indexOffset + i * 2, 2), values[i]);
+        else
+            BinaryPrimitives.WriteUInt16LittleEndian(source.AsSpan(indexOffset + i * 2, 2), values[i]);
+    }
+
+    var attributes = new[] { new TtGamesMeshAfVertexAttribute(0, 3, 4, 12) };
+    var dxVertex = new TtGamesDx11MeshAfVertexList(10, 2, stride, vertexOffset, 2 * stride, attributes);
+    var dxIndex = new TtGamesDx11MeshAfIndexList(20, 4, indexOffset, 8);
+    var dxPart = new TtGamesDx11MeshAfPart(0, 0, new[] { 10 }, 20, 1, 2, 0, 2, 0, 0, 0, 0, 0);
+    dxSummary = new TtGamesDx11MeshAfSummary(0, 0xAF, 1,
+        new[] { dxVertex }, new[] { dxIndex }, new[] { dxPart }, 5, 5, 64, Array.Empty<string>());
+
+    var nxVertex = new TtGamesNxgMeshAfVertexList(10, 2, stride, vertexOffset, 2 * stride, attributes);
+    var nxIndex = new TtGamesNxgMeshAfIndexList(20, 4, indexOffset, 8);
+    var nxReference = new TtGamesNxgMeshAfVertexListReference(10, 0, 0);
+    var nxPart = new TtGamesNxgMeshAfPart(0, 0, new[] { nxReference }, 20, 1, 2, 0, 2, 0, 0, 0, 0, 0);
+    nxgSummary = new TtGamesNxgMeshAfSummary(0, 0xAF, 1,
+        new[] { nxVertex }, new[] { nxIndex }, new[] { nxPart }, 5, 5, 64, Array.Empty<string>());
+    return source;
+}
+
+void WriteFloat(Span<byte> destination, float value, bool bigEndian)
+{
+    int bits = BitConverter.SingleToInt32Bits(value);
+    if (bigEndian) BinaryPrimitives.WriteInt32BigEndian(destination, bits);
+    else BinaryPrimitives.WriteInt32LittleEndian(destination, bits);
+}
+
+byte[] little = MakeSource(false, out var dx, out var unusedNx);
+byte[] big = MakeSource(true, out var unusedDx, out var nx);
+
+byte[] dxReaderFixture = MakeDx11ReaderFixture(
+    out int dxReservedOffset, out long dxVertexPayloadOffset, out long dxIndexPayloadOffset);
+
+Check("DX11 MESH 0xAF structural reader parses a bounded one-part fixture", () =>
+{
+    var summary = new TtGamesDx11MeshAfReader().Read(dxReaderFixture, 0);
+    if (summary.Version != 0xAF || summary.PartCount != 1 ||
+        summary.VertexLists.Count != 1 || summary.IndexLists.Count != 1 ||
+        summary.Parts.Count != 1 ||
+        summary.VertexLists[0].Id != 5 || summary.VertexLists[0].VertexCount != 2 ||
+        summary.VertexLists[0].Stride != 12 ||
+        summary.VertexLists[0].DataOffset != dxVertexPayloadOffset ||
+        summary.VertexLists[0].DataLength != 24 ||
+        summary.IndexLists[0].Id != 6 || summary.IndexLists[0].IndexCount != 2 ||
+        summary.IndexLists[0].DataOffset != dxIndexPayloadOffset ||
+        summary.Parts[0].IndexListId != 6 || summary.Parts[0].IndexCount != 2 ||
+        summary.Parts[0].VertexCount != 2 || summary.ParsedEndOffset != dxReaderFixture.Length)
+        throw new Exception("DX11 MESH 0xAF parsed summary did not match the bounded fixture.");
+});
+
+Check("DX11 MESH 0xAF reader rejects an unsupported version", () =>
+{
+    byte[] invalid = (byte[])dxReaderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(4, 4), 0xAE);
+    Expect<NotSupportedException>(() => new TtGamesDx11MeshAfReader().Read(invalid, 0));
+});
+
+Check("DX11 MESH 0xAF reader rejects a truncated trailing record", () =>
+{
+    byte[] truncated = dxReaderFixture[..^1];
+    Expect<InvalidDataException>(() => new TtGamesDx11MeshAfReader().Read(truncated, 0));
+});
+
+Check("DX11 MESH 0xAF reader rejects a nonzero reserved part field", () =>
+{
+    byte[] invalid = (byte[])dxReaderFixture.Clone();
+    BinaryPrimitives.WriteUInt16BigEndian(invalid.AsSpan(dxReservedOffset, 2), 1);
+    Expect<InvalidDataException>(() => new TtGamesDx11MeshAfReader().Read(invalid, 0));
+});
+
+
+byte[] nxgReaderFixture = MakeNxgReaderFixture(
+    out int nxgReservedOffset, out long nxgVertexPayloadOffset, out long nxgIndexPayloadOffset);
+
+Check("NXG MESH 0xAF structural reader parses bounded layout and per-stream byte offset", () =>
+{
+    var summary = new TtGamesNxgMeshAfReader().Read(nxgReaderFixture, 0);
+    TtGamesNxgMeshAfVertexListReference reference = summary.Parts[0].VertexLists[0];
+    if (summary.Version != 0xAF || summary.PartCount != 1 ||
+        summary.VertexLists.Count != 1 || summary.IndexLists.Count != 1 ||
+        summary.VertexLists[0].Id != 5 || summary.VertexLists[0].VertexCount != 2 ||
+        summary.VertexLists[0].Stride != 12 ||
+        summary.VertexLists[0].DataOffset != nxgVertexPayloadOffset ||
+        summary.IndexLists[0].Id != 6 || summary.IndexLists[0].IndexCount != 2 ||
+        summary.IndexLists[0].DataOffset != nxgIndexPayloadOffset ||
+        reference.Id != 5 || reference.RawByteOffset != 12 ||
+        reference.EffectiveVertexOffset != 1 ||
+        summary.Parts[0].VertexCount != 1 ||
+        summary.ParsedEndOffset != nxgReaderFixture.Length)
+        throw new Exception("NXG MESH 0xAF parsed summary did not preserve the per-stream byte offset.");
+});
+
+Check("NXG MESH 0xAF reader rejects a truncated trailing record", () =>
+{
+    byte[] truncated = nxgReaderFixture[..^1];
+    Expect<InvalidDataException>(() => new TtGamesNxgMeshAfReader().Read(truncated, 0));
+});
+
+Check("NXG MESH 0xAF reader rejects a nonzero reserved part field", () =>
+{
+    byte[] invalid = (byte[])nxgReaderFixture.Clone();
+    BinaryPrimitives.WriteUInt16BigEndian(invalid.AsSpan(nxgReservedOffset, 2), 1);
+    Expect<InvalidDataException>(() => new TtGamesNxgMeshAfReader().Read(invalid, 0));
+});
+
+Check("NXG MESH 0xAF reader honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        new TtGamesNxgMeshAfReader().Read(nxgReaderFixture, 0,
+            cancellationToken: new CancellationToken(true))));
+
+Check("DX11 MESH 0xAF reader honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        new TtGamesDx11MeshAfReader().Read(dxReaderFixture, 0,
+            cancellationToken: new CancellationToken(true))));
+
+
+
+Check("DX11 position decoder honors little-endian vec3float and descriptor byte offset", () =>
+{
+    var decoded = TtGamesMeshAfPositionDecoder.DecodeDx11(little, dx.VertexLists[0]);
+    if (decoded.Positions.Count != 2 ||
+        decoded.Positions[0] != new System.Numerics.Vector3(1.25f, -2.5f, 3.75f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4.5f, 5.5f, 6.5f))
+        throw new Exception("Decoded DX11 positions did not match the fixture.");
+});
+
+Check("NXG position decoder honors big-endian vec3float", () =>
+{
+    var decoded = TtGamesMeshAfPositionDecoder.DecodeNxg(big, nx.VertexLists[0]);
+    if (decoded.Positions[0] != new System.Numerics.Vector3(1.25f, -2.5f, 3.75f))
+        throw new Exception("Decoded NXG position did not match the fixture.");
+});
+
+Check("DX11 part candidate preserves the declared raw index window", () =>
+{
+    var candidate = TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(little, dx, dx.Parts[0]);
+    if (!candidate.RawIndices.SequenceEqual(new ushort[] { 0xFFFF, 1 }) ||
+        candidate.FirstIndex != 1 || candidate.IndexBaseConvention != "unresolved" ||
+        candidate.PrimitiveTopology != "unresolved")
+        throw new Exception("DX11 candidate changed index values or invented geometry semantics.");
+});
+
+Check("NXG part candidate preserves big-endian raw index values", () =>
+{
+    var candidate = TtGamesMeshAfPartDataCandidateBuilder.BuildNxg(big, nx, nx.Parts[0]);
+    if (!candidate.RawIndices.SequenceEqual(new ushort[] { 0xFFFF, 1 }) ||
+        candidate.ByteOrder != "big" || candidate.IndexBaseConvention != "unresolved")
+        throw new Exception("NXG candidate did not preserve its raw index window.");
+});
+
+Check("position decoder rejects payload length inconsistent with vertex count and stride", () =>
+{
+    var invalid = dx.VertexLists[0] with { DataLength = 31 };
+    Expect<InvalidDataException>(() => TtGamesMeshAfPositionDecoder.DecodeDx11(little, invalid));
+});
+
+Check("position decoder rejects a part window outside its vertex list", () =>
+    Expect<InvalidDataException>(() =>
+        TtGamesMeshAfPositionDecoder.DecodeDx11PartWindow(
+            little, dx.VertexLists[0], 0, 1, 2)));
+
+Check("position decoder rejects non-finite coordinates", () =>
+{
+    byte[] invalid = (byte[])little.Clone();
+    BinaryPrimitives.WriteInt32LittleEndian(invalid.AsSpan(8, 4), BitConverter.SingleToInt32Bits(float.NaN));
+    Expect<InvalidDataException>(() => TtGamesMeshAfPositionDecoder.DecodeDx11(invalid, dx.VertexLists[0]));
+});
+
+Check("position decoder honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        TtGamesMeshAfPositionDecoder.DecodeDx11(little, dx.VertexLists[0], new CancellationToken(true))));
+
+Check("index decoder rejects a part window beyond the referenced list", () =>
+{
+    var invalidPart = dx.Parts[0] with { IndexOffset = 3, IndexCount = 2 };
+    Expect<InvalidDataException>(() =>
+        TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(little, dx, invalidPart));
+});
+
+Check("index decoder rejects a truncated payload", () =>
+{
+    var invalid = dx.IndexLists[0] with { DataLength = 7 };
+    Expect<InvalidDataException>(() => TtGamesMeshAfIndexDecoder.DecodeDx11(little, invalid));
+});
+
+Check("candidate builder rejects multiple position streams instead of guessing", () =>
+{
+    var duplicated = dx.VertexLists[0] with
+    {
+        Attributes = new[]
+        {
+            new TtGamesMeshAfVertexAttribute(0, 3, 4, 12),
+            new TtGamesMeshAfVertexAttribute(0, 3, 4, 12)
+        }
+    };
+    var summary = dx with { VertexLists = new[] { duplicated } };
+    Expect<InvalidDataException>(() =>
+        TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(little, summary, summary.Parts[0]));
+});
+
+
+string MakeTempDirectory()
+{
+    string directory = Path.Combine(Path.GetTempPath(), "TtGamesMeshAf.Tests", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    return directory;
+}
+
+TtGamesGhGChunkInventory MakeInventory(string sourcePath, byte[] sourceBytes,
+    TtGamesDx11MeshAfSummary? dxSummary = null, TtGamesNxgMeshAfSummary? nxSummary = null)
+{
+    return new TtGamesGhGChunkInventory(
+        Path.GetFileName(sourcePath), sourceBytes.Length,
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(sourceBytes)),
+        Array.Empty<long>(), Array.Empty<uint>(), Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<string>())
+    {
+        LegacyDx11MeshAfBlocks = dxSummary is null
+            ? Array.Empty<TtGamesLegacyDx11MeshAfObservation>()
+            : new[] { new TtGamesLegacyDx11MeshAfObservation(0, dxSummary, null) },
+        NxgMeshAfBlocks = nxSummary is null
+            ? Array.Empty<TtGamesNxgMeshAfObservation>()
+            : new[] { new TtGamesNxgMeshAfObservation(0, nxSummary, null) }
+    };
+}
+
+Check("point-cloud exporter writes source-verified positions and OBJ point elements without faces", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        var result = TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.PartCount != 1 || result.VertexCount != 2 ||
+            !obj.Contains("v 1.25 -2.5 3.75", StringComparison.Ordinal) ||
+            !obj.Contains("v 4.5 5.5 6.5", StringComparison.Ordinal) ||
+            !obj.Contains("p 1 2", StringComparison.Ordinal) ||
+            obj.Split('\n').Any(line => line.StartsWith("f ", StringComparison.Ordinal)))
+            throw new Exception("Point-cloud OBJ did not contain the expected positions/point elements or emitted faces.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects a changed source hash before publishing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceSha256 = new string('0', 64) };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.Exists(outputPath))
+            throw new Exception("Exporter published output after source-hash mismatch.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects source/output identity", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, sourcePath));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter preserves an existing destination when no supported parts exist", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        File.WriteAllText(outputPath, "existing-output");
+        var inventory = MakeInventory(sourcePath, little);
+        Expect<InvalidOperationException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.ReadAllText(outputPath) != "existing-output")
+            throw new Exception("Existing destination was changed after an unsuccessful export.");
+        if (Directory.GetFiles(directory, "*.tmp").Length != 0)
+            throw new Exception("Temporary output file was not cleaned up.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter honors cancellation before touching source/output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<OperationCanceledException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(
+                sourcePath, inventory, outputPath, new CancellationToken(true)));
+        if (File.Exists(outputPath))
+            throw new Exception("Exporter published output after cancellation.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+
+Check("point-cloud exporter handles the NXG big-endian position path", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nxg-fixture.gsc");
+        string outputPath = Path.Combine(directory, "nxg-fixture.obj");
+        File.WriteAllBytes(sourcePath, big);
+        var inventory = MakeInventory(sourcePath, big, nxSummary: nx);
+        var result = TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.PartCount != 1 || result.VertexCount != 2 ||
+            !obj.Contains("v 1.25 -2.5 3.75", StringComparison.Ordinal) ||
+            !obj.Contains("v 4.5 5.5 6.5", StringComparison.Ordinal) ||
+            !obj.Contains("p 1 2", StringComparison.Ordinal) ||
+            obj.Split('\n').Any(line => line.StartsWith("f ", StringComparison.Ordinal)))
+            throw new Exception("NXG point-cloud output did not preserve decoded big-endian positions or emitted faces.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects an inventory from a different source filename", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "actual.ghg");
+        string otherPath = Path.Combine(directory, "other.ghg");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(otherPath, little, dx);
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, Path.Combine(directory, "out.obj")));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects a non-OBJ destination before publishing", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.txt");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<NotSupportedException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.Exists(outputPath))
+            throw new Exception("Exporter created a destination with an unsupported extension.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+
+Check("point-cloud exporter keeps OBJ point indices global across multiple parts", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "multi-part.ghg");
+        string outputPath = Path.Combine(directory, "multi-part.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var first = dx.Parts[0] with
+        {
+            Index = 0, IndexOffset = 0, IndexCount = 1, VertexOffset = 0, VertexCount = 1
+        };
+        var second = dx.Parts[0] with
+        {
+            Index = 1, IndexOffset = 1, IndexCount = 1, VertexOffset = 1, VertexCount = 1
+        };
+        var summary = dx with { Parts = new[] { first, second } };
+        var inventory = MakeInventory(sourcePath, little, summary);
+        var result = TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string[] lines = File.ReadAllLines(outputPath);
+        string[] pointLines = lines.Where(line => line.StartsWith("p ", StringComparison.Ordinal)).ToArray();
+        if (result.PartCount != 2 || result.VertexCount != 2 ||
+            !lines.Contains("p 1") || !lines.Contains("p 2") ||
+            pointLines.Length != 2 ||
+            lines.Count(line => line.StartsWith("o ", StringComparison.Ordinal)) != 2 ||
+            lines.Any(line => line.StartsWith("f ", StringComparison.Ordinal)))
+            throw new Exception("Multi-part OBJ did not preserve globally increasing point indices or emitted faces.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects a source length changed after inventory", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        File.WriteAllText(outputPath, "existing-output");
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceBytes = little.Length + 1 };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.ReadAllText(outputPath) != "existing-output")
+            throw new Exception("Existing destination changed after source-length mismatch.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+
+Check("raw-payload exporter archives exact DX11 vertex/index byte ranges with a manifest", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "raw-fixture.ghg");
+        string outputPath = Path.Combine(directory, "raw-fixture.zip");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        var result = TtGamesMeshAfRawPayloadExporter.Export(sourcePath, inventory, outputPath);
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        ZipArchiveEntry vertexEntry = archive.GetEntry("dx11-mesh-af-0-vertex-list-00010.bin")
+            ?? throw new Exception("DX11 vertex-list payload entry is missing.");
+        ZipArchiveEntry indexEntry = archive.GetEntry("dx11-mesh-af-0-index-list-00020.bin")
+            ?? throw new Exception("DX11 index-list payload entry is missing.");
+        ZipArchiveEntry manifestEntry = archive.GetEntry("manifest.json")
+            ?? throw new Exception("Raw-payload manifest is missing.");
+        using var vertexStream = vertexEntry.Open();
+        using var vertexBytes = new MemoryStream();
+        vertexStream.CopyTo(vertexBytes);
+        using var indexStream = indexEntry.Open();
+        using var indexBytes = new MemoryStream();
+        indexStream.CopyTo(indexBytes);
+        if (result.PayloadCount != 2 || result.PayloadBytes != 40 ||
+            !vertexBytes.ToArray().SequenceEqual(little.AsSpan(4, 32).ToArray()) ||
+            !indexBytes.ToArray().SequenceEqual(little.AsSpan(40, 8).ToArray()) ||
+            archive.GetEntry("structure.json") is null ||
+            manifestEntry.Length == 0)
+            throw new Exception("Raw-payload archive did not preserve the exact inventoried source ranges.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("raw-payload exporter rejects a changed source fingerprint without replacing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "raw-fixture.ghg");
+        string outputPath = Path.Combine(directory, "raw-fixture.zip");
+        File.WriteAllBytes(sourcePath, little);
+        File.WriteAllText(outputPath, "existing-archive");
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceSha256 = new string('0', 64) };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfRawPayloadExporter.Export(sourcePath, inventory, outputPath));
+        if (File.ReadAllText(outputPath) != "existing-archive")
+            throw new Exception("Existing raw-payload archive changed after source-hash mismatch.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("GHG/GSC inventory caps aggregate decoded NTBL metadata strings", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "metadata-budget.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            byte[] table = new byte[4 * 1024 * 1024];
+            Array.Fill(table, (byte)'A');
+            table[^1] = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                stream.Write("LBTN"u8);
+                WriteU32BigEndian(stream, 1);
+                WriteU32BigEndian(stream, (uint)table.Length);
+                stream.Write(table);
+            }
+        }
+
+        TtGamesGhGChunkInventory inventory =
+            new TtGamesGhGChunkInventoryReader().Read(sourcePath);
+        if (inventory.NameTables.Count != 4 ||
+            !inventory.Warnings.Any(warning =>
+                warning.Contains("aggregate metadata-string safety limit", StringComparison.Ordinal)))
+            throw new Exception(
+                $"Expected four retained name tables and an aggregate-budget warning; got {inventory.NameTables.Count} tables.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+
+
+byte[] MakeNuRenderMeshFixture(
+    out int attributeTypeOffset, out int centreXOffset,
+    out long vertexPayloadOffset, out long indexPayloadOffset,
+    uint declaredIndexElementSize = 2)
+{
+    using var stream = new MemoryStream();
+    stream.Write(new byte[4]); // preceding outer-size word
+    long markerOffset = stream.Position;
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAD);
+    WriteU32BigEndian(stream, 0); // inner size: preserved, semantics unresolved
+    WriteU32BigEndian(stream, 1); // one index buffer
+    WriteU32BigEndian(stream, 1); // one vertex buffer
+
+    WriteU32BigEndian(stream, 1); // non-empty vertex buffer
+    WriteU32BigEndian(stream, 0); // flags
+    WriteU32BigEndian(stream, 2); // vertex count
+    stream.Write("DXTV"u8);
+    WriteU32BigEndian(stream, 0x2E); // counted descriptor form
+    WriteU32BigEndian(stream, 1); // one attribute
+    stream.WriteByte(0); // position semantic
+    attributeTypeOffset = checked((int)stream.Position);
+    stream.WriteByte(3); // vec3float, 12 bytes
+    stream.WriteByte(0); // packed offset
+    stream.Write(new byte[6]); // descriptor trailer
+    vertexPayloadOffset = stream.Position;
+    Span<byte> bits = stackalloc byte[4];
+    foreach (float value in new[] { 1f, 2f, 3f, 4f, 5f, 6f })
+    {
+        BinaryPrimitives.WriteUInt32BigEndian(bits,
+            unchecked((uint)BitConverter.SingleToInt32Bits(value)));
+        stream.Write(bits);
+    }
+    WriteU32BigEndian(stream, 0); // array-item byte offset, semantics unresolved
+    WriteU32BigEndian(stream, 0); // word before index buffers
+
+    WriteU32BigEndian(stream, 1); // non-empty index buffer
+    WriteU32BigEndian(stream, 0); // flags
+    WriteU32BigEndian(stream, 3); // index count
+    WriteU32BigEndian(stream, declaredIndexElementSize); // provisional element width
+    indexPayloadOffset = stream.Position;
+    if (declaredIndexElementSize == 4)
+        stream.Write(new byte[] { 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2 });
+    else
+        stream.Write(new byte[] { 0, 0, 0, 1, 0, 2 }); // 2-byte payload or zero-width fallback fixture
+
+    WriteU32BigEndian(stream, 0); // draw index-buffer offset
+    WriteU32BigEndian(stream, 3); // draw index count
+    WriteU32BigEndian(stream, 0); // draw index base
+    WriteU32BigEndian(stream, 0); // unknown draw word
+    WriteU16BigEndian(stream, 4); // primitive type, preserved only
+    WriteU32BigEndian(stream, 1); // vertex-buffer used count
+    WriteU32BigEndian(stream, 0); // instance bits
+    WriteU32BigEndian(stream, 0); // skin-matrix map value
+    stream.Write(new byte[16]); // unknown region
+    centreXOffset = checked((int)stream.Position);
+    foreach (float value in new[] { 0f, 0f, 0f, 1f, 1f, 1f })
+    {
+        BinaryPrimitives.WriteUInt32BigEndian(bits,
+            unchecked((uint)BitConverter.SingleToInt32Bits(value)));
+        stream.Write(bits);
+    }
+    WriteU32BigEndian(stream, 0); // defunct option flags
+
+    byte[] result = stream.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(0, 4),
+        checked((uint)(result.Length - markerOffset)));
+    return result;
+}
+
+byte[] nuRenderFixture = MakeNuRenderMeshFixture(
+    out int nuRenderAttributeTypeOffset, out int nuRenderCentreXOffset,
+    out long nuRenderVertexPayloadOffset, out long nuRenderIndexPayloadOffset);
+
+Check("NuRenderMesh MESH >=0xAD reader inventories bounded raw vertex/index payloads", () =>
+{
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(nuRenderFixture, 4);
+    if (summary.Version != 0xAD || summary.VertexBuffers.Count != 1 ||
+        summary.IndexBuffers.Count != 1 ||
+        summary.VertexBuffers[0].VertexCount != 2 ||
+        summary.VertexBuffers[0].Stride != 12 ||
+        summary.VertexBuffers[0].DataOffset != nuRenderVertexPayloadOffset ||
+        summary.VertexBuffers[0].DataLength != 24 ||
+        summary.IndexBuffers[0].IndexCount != 3 ||
+        summary.IndexBuffers[0].DataOffset != nuRenderIndexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 6 ||
+        summary.ParsedEndOffset != nuRenderFixture.Length ||
+        !summary.Warnings.Any(warning => warning.Contains("not been validated against a retail", StringComparison.Ordinal)))
+        throw new Exception("NuRenderMesh structural summary did not preserve the fixture's raw extents and caveat.");
+});
+
+Check("NuRenderMesh reader honors a declared four-byte index element width", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 4);
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    if (summary.IndexBuffers[0].DeclaredElementSize != 4 ||
+        summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 12 ||
+        summary.ParsedEndOffset != fixture.Length)
+        throw new Exception("Four-byte index payload extent or following draw record was misaligned.");
+});
+
+Check("NuRenderMesh reader defaults a zero index element-size field to two bytes", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 0);
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    if (summary.IndexBuffers[0].DeclaredElementSize != 0 ||
+        summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 6 ||
+        summary.ParsedEndOffset != fixture.Length)
+        throw new Exception("Zero-width fallback did not preserve the observed two-byte payload extent.");
+});
+
+Check("NuRenderMesh reader rejects unsupported declared index element widths", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out _, declaredIndexElementSize: 3);
+    Expect<InvalidDataException>(() =>
+        new TtGamesNuRenderMeshBlockReader().Read(fixture, 4));
+});
+
+Check("NuRenderMesh reader rejects an outer block extending past the source", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(0, 4), uint.MaxValue);
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader rejects an unknown vertex attribute type", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    invalid[nuRenderAttributeTypeOffset] = byte.MaxValue;
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader rejects non-finite draw bounds", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(nuRenderCentreXOffset, 4), 0x7FC00000);
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader rejects a truncated raw index payload or trailer", () =>
+{
+    byte[] invalid = nuRenderFixture[..^1];
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        new TtGamesNuRenderMeshBlockReader().Read(
+            nuRenderFixture, 4, new CancellationToken(true))));
+
+
+
+Check("NuRenderMesh reader rejects sequential attribute offsets that cannot establish a packed stride", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    invalid[nuRenderAttributeTypeOffset + 1] = 4;
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader enforces the vertex-count safety limit before payload traversal", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(32, 4),
+        checked((uint)TtGamesNuRenderMeshBlockReader.MaximumVertexCount + 1));
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("GHG inventory opt-in routes MESH 0xAD candidates through NuRenderMesh structural parsing", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-mesh-fixture.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            stream.Write(nuRenderFixture);
+        }
+
+        TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(
+            sourcePath, includeNuRenderMeshAf: true);
+        if (inventory.MeshChunks.Count != 1 || inventory.NuRenderMeshBlocks.Count != 1 ||
+            inventory.NuRenderMeshBlocks[0].MarkerOffset != 12 ||
+            inventory.NuRenderMeshBlocks[0].VertexBuffers.Count != 1 ||
+            inventory.NuRenderMeshBlocks[0].IndexBuffers.Count != 1)
+            throw new Exception("GHG inventory did not route the MESH 0xAD candidate into the bounded NuRenderMesh reader.");
+
+        string outputPath = Path.Combine(directory, "nure-raw-payloads.zip");
+        TtGamesNuRenderMeshBlockSummary block = inventory.NuRenderMeshBlocks[0];
+        TtGamesRawPayloadExportSummary export =
+            TtGamesMeshAfRawPayloadExporter.Export(sourcePath, inventory, outputPath);
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        string marker = block.MarkerOffset.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+        ZipArchiveEntry vertexEntry = archive.GetEntry(
+            $"nu-render-mesh-{marker}-vertex-buffer-0000.bin")
+            ?? throw new Exception("NuRenderMesh vertex payload was not included in the raw-payload archive.");
+        ZipArchiveEntry indexEntry = archive.GetEntry(
+            $"nu-render-mesh-{marker}-index-buffer-0000.bin")
+            ?? throw new Exception("NuRenderMesh index payload was not included in the raw-payload archive.");
+        using var vertexStream = vertexEntry.Open();
+        using var vertexBytes = new MemoryStream();
+        vertexStream.CopyTo(vertexBytes);
+        using var indexStream = indexEntry.Open();
+        using var indexBytes = new MemoryStream();
+        indexStream.CopyTo(indexBytes);
+        if (export.PayloadCount != 2 || export.PayloadBytes != 30 ||
+            !vertexBytes.ToArray().SequenceEqual(
+                nuRenderFixture.AsSpan(checked((int)nuRenderVertexPayloadOffset), 24).ToArray()) ||
+            !indexBytes.ToArray().SequenceEqual(
+                nuRenderFixture.AsSpan(checked((int)nuRenderIndexPayloadOffset), 6).ToArray()))
+            throw new Exception("NuRenderMesh raw-payload archive did not preserve the exact inventoried vertex/index ranges.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+byte[] nuRenderPositionFixture = (byte[])nuRenderFixture.Clone();
+float[] nuRenderPositionValues = [1f, 2f, 3f, 4f, 5f, 6f];
+for (int i = 0; i < nuRenderPositionValues.Length; i++)
+{
+    BinaryPrimitives.WriteInt32LittleEndian(
+        nuRenderPositionFixture.AsSpan(checked((int)nuRenderVertexPayloadOffset) + i * 4, 4),
+        BitConverter.SingleToInt32Bits(nuRenderPositionValues[i]));
+}
+TtGamesNuRenderMeshBlockSummary nuRenderPositionSummary =
+    new TtGamesNuRenderMeshBlockReader().Read(nuRenderPositionFixture, 4);
+
+Check("NuRenderMesh position decoder reads community-observed little-endian Position/Float3 values", () =>
+{
+    TtGamesNuRenderMeshPositionBuffer decoded =
+        TtGamesNuRenderMeshPositionDecoder.Decode(
+            nuRenderPositionFixture, nuRenderPositionSummary.VertexBuffers[0]);
+    if (decoded.VertexCount != 2 || decoded.Stride != 12 ||
+        decoded.Positions.Count != 2 ||
+        decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f))
+        throw new Exception("NuRenderMesh Position/Float3 values did not match the little-endian fixture.");
+});
+
+Check("NuRenderMesh position decoder honors a nonzero packed Position attribute offset", () =>
+{
+    int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+    byte[] offsetFixture = new byte[nuRenderPositionFixture.Length + 8];
+    Array.Copy(nuRenderPositionFixture, 0, offsetFixture, 0, payloadOffset);
+    float[] values = [10f, 1f, 2f, 3f, 20f, 4f, 5f, 6f];
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(
+            offsetFixture.AsSpan(payloadOffset + i * 4, 4),
+            BitConverter.SingleToInt32Bits(values[i]));
+    Array.Copy(nuRenderPositionFixture, payloadOffset + 24,
+        offsetFixture, payloadOffset + 32, nuRenderPositionFixture.Length - payloadOffset - 24);
+
+    var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Stride = 16,
+        DataLength = 32,
+        Attributes = new[]
+        {
+            new TtGamesNuVertexAttribute(1, 1, 0, 4),
+            new TtGamesNuVertexAttribute(0, 3, 4, 12)
+        }
+    };
+    TtGamesNuRenderMeshPositionBuffer decoded =
+        TtGamesNuRenderMeshPositionDecoder.Decode(offsetFixture, buffer);
+    using var stream = new MemoryStream(offsetFixture, writable: false);
+    System.Numerics.Vector3[] streamed = TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+        stream, offsetFixture.Length, buffer).ToArray();
+    if (decoded.Stride != 16 || decoded.PositionAttributeOffset != 4 ||
+        decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f) ||
+        !streamed.SequenceEqual(decoded.Positions))
+        throw new Exception("Array or streaming decoder did not honor the nonzero Position descriptor offset.");
+});
+
+Check("NuRenderMesh position decoder supports Float4 attributes and preserves XYZ", () =>
+{
+    int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+    byte[] fixture = new byte[nuRenderPositionFixture.Length + 8];
+    Array.Copy(nuRenderPositionFixture, 0, fixture, 0, payloadOffset);
+    float[] values = [1f, 2f, 3f, 1f, 4f, 5f, 6f, 1f];
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(
+            fixture.AsSpan(payloadOffset + i * 4, 4),
+            BitConverter.SingleToInt32Bits(values[i]));
+    Array.Copy(nuRenderPositionFixture, payloadOffset + 24,
+        fixture, payloadOffset + 32, nuRenderPositionFixture.Length - payloadOffset - 24);
+
+    var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Stride = 16,
+        DataLength = 32,
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+    };
+    TtGamesNuRenderMeshPositionBuffer decoded =
+        TtGamesNuRenderMeshPositionDecoder.Decode(fixture, buffer);
+    using var stream = new MemoryStream(fixture, writable: false);
+    System.Numerics.Vector3[] streamed =
+        TtGamesNuRenderMeshPositionDecoder.DecodePositions(stream, fixture.Length, buffer).ToArray();
+    if (decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f) ||
+        !streamed.SequenceEqual(decoded.Positions))
+        throw new Exception("Float4 position decoder did not preserve the XYZ components.");
+});
+
+Check("NuRenderMesh position decoder rejects non-finite Float4 W components", () =>
+{
+    byte[] fixture = (byte[])nuRenderPositionFixture.Clone();
+    int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+    byte[] expanded = new byte[fixture.Length + 8];
+    Array.Copy(fixture, 0, expanded, 0, payloadOffset);
+    float[] values = [1f, 2f, 3f, float.NaN, 4f, 5f, 6f, 1f];
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(
+            expanded.AsSpan(payloadOffset + i * 4, 4),
+            BitConverter.SingleToInt32Bits(values[i]));
+    Array.Copy(fixture, payloadOffset + 24,
+        expanded, payloadOffset + 32, fixture.Length - payloadOffset - 24);
+
+    var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Stride = 16,
+        DataLength = 32,
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+    };
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(expanded, buffer));
+});
+
+Check("NuRenderMesh streaming position decoder reads Float3 values without materializing a vertex array", () =>
+{
+    using var stream = new MemoryStream(nuRenderPositionFixture, writable: false);
+    System.Numerics.Vector3[] decoded = TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+        stream, nuRenderPositionFixture.Length, nuRenderPositionSummary.VertexBuffers[0]).ToArray();
+    if (decoded.Length != 2 ||
+        decoded[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
+        decoded[1] != new System.Numerics.Vector3(4f, 5f, 6f))
+        throw new Exception("Streaming decoder values did not match the fixture.");
+});
+
+Check("NuRenderMesh streaming position decoder honors cancellation", () =>
+{
+    using var stream = new MemoryStream(nuRenderPositionFixture, writable: false);
+    Expect<OperationCanceledException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+            stream, nuRenderPositionFixture.Length, nuRenderPositionSummary.VertexBuffers[0],
+            new CancellationToken(true)).ToArray());
+});
+
+Check("NuRenderMesh position decoder rejects unsupported position attribute types", () =>
+{
+    var unsupported = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 2, 0, 8) }
+    };
+    Expect<NotSupportedException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, unsupported));
+});
+
+Check("NuRenderMesh position decoder rejects duplicate position attributes", () =>
+{
+    var duplicate = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        Attributes = new[]
+        {
+            new TtGamesNuVertexAttribute(0, 3, 0, 12),
+            new TtGamesNuVertexAttribute(0, 3, 0, 12)
+        }
+    };
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, duplicate));
+});
+
+Check("NuRenderMesh position decoder rejects non-finite vertex coordinates", () =>
+{
+    byte[] invalid = (byte[])nuRenderPositionFixture.Clone();
+    BinaryPrimitives.WriteInt32LittleEndian(
+        invalid.AsSpan(checked((int)nuRenderVertexPayloadOffset), 4),
+        BitConverter.SingleToInt32Bits(float.NaN));
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(invalid, nuRenderPositionSummary.VertexBuffers[0]));
+});
+
+Check("NuRenderMesh position decoder rejects a payload range outside the source", () =>
+{
+    var invalid = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        DataOffset = nuRenderPositionFixture.Length - 4,
+        DataLength = 24
+    };
+    Expect<InvalidDataException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, invalid));
+});
+
+Check("NuRenderMesh position decoder honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.Decode(
+            nuRenderPositionFixture, nuRenderPositionSummary.VertexBuffers[0],
+            new CancellationToken(true))));
+
+Check("NuRenderMesh point-cloud exporter writes only positions and OBJ point elements", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-position-fixture.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderPositionFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), nuRenderPositionFixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(nuRenderPositionFixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        string outputPath = Path.Combine(directory, "nure-position-cloud.obj");
+        TtGamesMeshAfPointCloudExportSummary result =
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.PartCount != 1 || result.VertexCount != 2 ||
+            !obj.Contains("v 1 2 3", StringComparison.Ordinal) ||
+            !obj.Contains("v 4 5 6", StringComparison.Ordinal) ||
+            !obj.Contains("p 1 2", StringComparison.Ordinal) ||
+            obj.Contains("\nf ", StringComparison.Ordinal) ||
+            !obj.Contains("CoordinateSystem=unknown", StringComparison.Ordinal))
+            throw new Exception("NuRenderMesh point-cloud OBJ did not preserve the expected positions or point-only limitation.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh point-cloud exporter writes Float4 positions as XYZ points", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+        byte[] fixture = new byte[nuRenderPositionFixture.Length + 8];
+        Array.Copy(nuRenderPositionFixture, 0, fixture, 0, payloadOffset);
+        float[] values = [1f, 2f, 3f, 1f, 4f, 5f, 6f, 1f];
+        for (int i = 0; i < values.Length; i++)
+            BinaryPrimitives.WriteInt32LittleEndian(
+                fixture.AsSpan(payloadOffset + i * 4, 4),
+                BitConverter.SingleToInt32Bits(values[i]));
+        Array.Copy(nuRenderPositionFixture, payloadOffset + 24,
+            fixture, payloadOffset + 32, nuRenderPositionFixture.Length - payloadOffset - 24);
+
+        var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+        {
+            Stride = 16,
+            DataLength = 32,
+            Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+        };
+        var block = nuRenderPositionSummary with { VertexBuffers = new[] { buffer } };
+        string sourcePath = Path.Combine(directory, "nure-float4.ghg");
+        File.WriteAllBytes(sourcePath, fixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), fixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { block }
+        };
+        string outputPath = Path.Combine(directory, "float4.obj");
+        TtGamesMeshAfPointCloudExportSummary result =
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.VertexCount != 2 ||
+            !obj.Contains("v 1 2 3", StringComparison.Ordinal) ||
+            !obj.Contains("v 4 5 6", StringComparison.Ordinal))
+            throw new Exception("Float4 point-cloud export did not emit the expected XYZ values.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh point-cloud exporter never publishes partial vertices from an invalid buffer", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        byte[] invalidFixture = (byte[])nuRenderPositionFixture.Clone();
+        BinaryPrimitives.WriteInt32LittleEndian(
+            invalidFixture.AsSpan(checked((int)nuRenderVertexPayloadOffset) + 12, 4),
+            BitConverter.SingleToInt32Bits(float.PositiveInfinity));
+        string sourcePath = Path.Combine(directory, "nure-position-invalid.ghg");
+        File.WriteAllBytes(sourcePath, invalidFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), invalidFixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(invalidFixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        string outputPath = Path.Combine(directory, "invalid.obj");
+        byte[] existingDestination = "keep-existing-output"u8.ToArray();
+        File.WriteAllBytes(outputPath, existingDestination);
+        Expect<InvalidOperationException>(() =>
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (!File.ReadAllBytes(outputPath).SequenceEqual(existingDestination))
+            throw new Exception("Invalid buffer replaced the existing destination or published partial OBJ vertices.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh point-cloud exporter rejects a changed source fingerprint", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-position-changed.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderPositionFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), nuRenderPositionFixture.Length,
+            new string('0', 64), Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        Expect<InvalidDataException>(() =>
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(
+                sourcePath, inventory, Path.Combine(directory, "changed.obj")));
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh point-cloud exporter honors cancellation before publishing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-position-cancel.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderPositionFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), nuRenderPositionFixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(nuRenderPositionFixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        string outputPath = Path.Combine(directory, "cancelled.obj");
+        Expect<OperationCanceledException>(() =>
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(
+                sourcePath, inventory, outputPath, new CancellationToken(true)));
+        if (File.Exists(outputPath))
+            throw new Exception("Cancelled export published an OBJ file.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
+return failed == 0 ? 0 : 1;
