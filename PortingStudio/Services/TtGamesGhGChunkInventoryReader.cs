@@ -209,4 +209,5 @@ public sealed class TtGamesGhGChunkInventoryReader
         }
         cancellationToken.ThrowIfCancellationRequested();
         return offsets;
-    }}
+    }
+}

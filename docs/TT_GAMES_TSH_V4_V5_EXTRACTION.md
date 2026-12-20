@@ -31,3 +31,10 @@ The format description is community reverse engineering, not an official TT Game
 ## Desktop workflow
 
 The main toolbar exposes **Extract TT Games TSH**. The window accepts a source TSH file and a new output directory, runs extraction off the UI thread, reports the parsed version/entry count/atlas hash, and supports cancellation. After atlas extraction, **Extract Crops** decodes and writes individual PNGs into a Crops subfolder. Cancelling waits for staged-output cleanup; the source is never modified.
+
+
+## DDS payload boundary verification
+
+When the embedded DDS format has a recognized payload-size estimate, extraction now requires the bytes remaining after the 128-byte legacy or 148-byte DX10 header to equal that estimate exactly. A short payload is rejected as truncated, and bytes beyond the declared mip/array payload are rejected as unexpected trailing data rather than being silently copied into atlas.dds. Unknown DDS formats retain the existing bounded extraction path and are not assigned a guessed payload size.
+
+Windows CI: run [#50561266750](https://github.com/00abdohesham00/application/actions/runs/50561266750) passed the WPF Release build and all configured focused suites, including the ObjAssetScene adapter test executable containing the synthetic valid/trailing-byte TSH checks. The workflow's general regression step was skipped by its branch trigger policy.

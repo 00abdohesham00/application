@@ -1298,3 +1298,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added a synthetic INFO marker/version regression and surfaced the aggregate candidate count in the WPF inspection window.
 - Candidate markers are deliberately not called parsed chunks: ordering, lengths, nesting, pointers and payloads are not validated, and false positives remain possible. This is a more useful reverse-engineering index, not a DX11/NXG model importer.
 - Windows CI verification pending.
+
+
+## 2026-12-20 — GHG/GSC single-pass inventory and TSH DDS extent validation
+
+- Reworked GHG/GSC marker discovery to search all primary and candidate four-byte signatures in one bounded pass rather than rescanning the entire file once per marker. The scanner retains cancellation checks and a 4,096-observation per-tag cap; marker matches remain candidate offsets, not parsed chunk boundaries.
+- Hardened TSH extraction for recognized DDS formats: the payload after the 128-byte legacy or 148-byte DX10 header must exactly match the inspector's computed mip/array payload estimate. Truncated payloads and unexpected trailing bytes are rejected before publishing the extraction directory; unknown formats are not assigned guessed lengths.
+- Added synthetic TSH v4 tests for a valid BC1 atlas and an atlas with four unexpected trailing bytes. The valid case extracts and read-back verifies; the tampered case is rejected and leaves no output directory.
+- **Windows CI:** run [#50561266750](https://github.com/00abdohesham00/application/actions/runs/50561266750) passed the WPF Release build and all configured focused suites, including compilation of the TSH regression fixture and the ObjAssetScene adapter test executable. The broad regression step was skipped by workflow policy. The single-pass marker scanner then passed the full configured focused workflow in [#50561436647](https://github.com/00abdohesham00/application/actions/runs/50561436647), including WPF build, core asset-model, core scene bridge and ObjAssetScene adapter tests. The broad regression step was skipped there as well.

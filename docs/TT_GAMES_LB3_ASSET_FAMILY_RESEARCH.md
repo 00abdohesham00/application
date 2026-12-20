@@ -75,3 +75,6 @@ The new window and synthetic marker/truncation tests passed Windows CI on commit
 The bounded inspector now also records candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DISP, TANB, ALA3, PORT, PINS, BSCB, OCCB, IVOL, HGOL, META and WMSH markers, including their following big-endian version words. These names and broad ordering come from JaanDev's community-researched GHG/GSC structure notes. They are reported as *candidate markers*, not parsed chunks: the inspector does not validate their order, lengths, nesting, pointers or payload semantics, and arbitrary payload bytes can still produce false positives.
 
 Reference: https://github.com/JaanDev/lego-tt-nxg-formats/blob/main/GHG%2C%20GSC.md
+
+
+The GHG/GSC inspector catalogs candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DISP, TANB, ALA3, PORT, PINS, BSCB, OCCB, IVOL, HGOL, META and WMSH markers. These are candidate signatures only, not validated chunk boundaries. All configured markers are now searched in one bounded pass through the input, with cancellation checks and a per-marker observation cap; candidate version words remain provisional until confirmed against retail files.
