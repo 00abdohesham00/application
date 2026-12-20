@@ -265,6 +265,8 @@ public sealed class SourceAssetReadinessReportBuilder
                 "Run TtGamesDatHeaderInspector and provide its matching HDR companion when required. Do not infer archive layout from the .dat extension alone.",
             SourceAssetKind.TtGamesHdrCandidate =>
                 "Locate the corresponding DAT using verified package/game metadata; only inspect the pair when the relationship is unambiguous. Do not pair files by directory proximity alone.",
+            SourceAssetKind.TtGamesGhGResourceCandidate =>
+                "Run the TT Games GHG/GSC chunk inventory on the selected file. Opt in to bounded NuRenderMesh structural parsing for MESH >= 0xAD, then export raw payloads for further research. Marker discovery and point-cloud positions are not proof of complete geometry, topology, or native conversion.",
             SourceAssetKind.GameSpecificBinaryCandidate =>
                 "Identify the resource using authorized documentation and samples from the exact game/build. Keep it unchanged until its container, compression and encryption are established.",
             SourceAssetKind.Ktx2Texture =>
