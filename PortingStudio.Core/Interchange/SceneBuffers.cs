@@ -21,10 +21,21 @@ public sealed class SceneBufferBuilder
         return (off, data.Length);
     }
 
-    public byte[] Build()
+    public byte[] Build(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         while (_ms.Length % Alignment != 0) _ms.WriteByte(0);
-        return _ms.ToArray();
+        int length = checked((int)_ms.Length);
+        var result = GC.AllocateUninitializedArray<byte>(length);
+        byte[] source = _ms.GetBuffer();
+        const int chunkSize = 1024 * 1024;
+        for (int offset = 0; offset < length; offset += chunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int count = Math.Min(chunkSize, length - offset);
+            Buffer.BlockCopy(source, offset, result, offset, count);
+        }
+        return result;
     }
 }
 
