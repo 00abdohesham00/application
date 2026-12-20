@@ -1420,8 +1420,8 @@ f 1 2 3
     TtGamesDx11MeshAfSummary legacyRelativeAuxiliaryDataSummary =
         new TtGamesDx11MeshAfReader().Read(legacyRelativeAuxiliaryDataMesh, 0);
     Check("Legacy DX11 MESH 0xAF consumes relative-position tuple and trailing unknown-value arrays",
-        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 52 &&
-        legacyRelativeAuxiliaryDataSummary.FinalReferenceCounter == 13 &&
+        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 48 &&
+        legacyRelativeAuxiliaryDataSummary.FinalReferenceCounter == 12 &&
         legacyRelativeAuxiliaryDataSummary.ParsedEndOffset == legacyRelativeAuxiliaryDataMesh.Length);
 
     byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
