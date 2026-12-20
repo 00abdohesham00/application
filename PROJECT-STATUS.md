@@ -1314,3 +1314,10 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Hardened the GHG/GSC marker inventory so a candidate FourCC at end-of-file without a complete following version word is skipped and reported as a warning, rather than aborting an otherwise useful inventory. Primary structural markers retain strict truncation rejection.
 - Added a synthetic regression with a truncated trailing META candidate marker; Windows CI verification pending.
 - No DX11 geometry importer or NXG writer is claimed by this research note.
+
+
+## 2026-12-20 — DX11 MESH byte-order evidence correction
+
+- Corrected the DX11 MESH research note after inspecting the decompiled community extractor: it calls `BigEndianBitConverter` for structural values, vertex float/half values and 16-bit index values. The community forum says DX11 changed vertex/index byte order relative to NXG but does not state direction. The previous little-endian assertion was unsupported and has been withdrawn.
+- Changed the PS4 DX11 model profile byte order to `unknown` pending an exact retail sample. This prevents the profile comparison from issuing a false byte-swap recommendation. The Xbox 360 NXG entry remains a hypothesis, not sample-verified.
+- No parser byte order is hard-coded from this unresolved evidence.
