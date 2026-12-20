@@ -31,13 +31,13 @@ public partial class MainWindow
             string[] issues = report.Entries.Where(item => !item.IsPathSafe || item.IsSymbolicLink || item.IsDuplicatePath ||
                 item.UncompressedBytes > ZipArchiveInventoryService.MaximumEntryUncompressedBytes)
                 .Take(20).Select(item => $"{item.OriginalPath}: {item.Assessment}").ToArray();
-            string details = string.Join(Environment.NewLine, new[]
+            string[] candidates = report.AssetCandidates.Take(30).Select(item => $"{item.AssetFamily}: {item.ArchivePath} ({item.Extension}, {item.DeclaredBytes:N0} bytes; extension candidate only)").ToArray();\n            string details = string.Join(Environment.NewLine, new[]
             {
                 $"Archive: {report.ArchivePath}",
                 $"Entries: {report.EntryCount:N0} ({report.FileCount:N0} files, {report.DirectoryCount:N0} directories)",
                 $"Declared uncompressed bytes: {report.DeclaredUncompressedBytes:N0}",
                 $"Unsafe paths: {report.UnsafePathCount:N0}; symlinks: {report.SymbolicLinkCount:N0}; duplicates: {report.DuplicatePathCount:N0}",
-                $"High expansion ratios: {report.HighExpansionRatioCount:N0}", "",
+                $"High expansion ratios: {report.HighExpansionRatioCount:N0}",\n                $"Potential asset files by extension: {report.AssetCandidates.Count:N0}",\n                "", "Asset candidates (not signature-verified):",\n                candidates.Length == 0 ? "No recognized asset filename extensions were found." : string.Join(Environment.NewLine, candidates), "",
                 report.IsSafeToExtractAsListed ? "Path/metadata checks passed. This does not guarantee every payload is valid or safe to decode." : "CAUTION: archive failed conservative inventory checks. Do not extract it using an unrestricted workflow.",
                 "", "Findings:", issues.Length == 0 ? "No path or link issues were found." : string.Join(Environment.NewLine, issues),
                 "", "No archive entry payload was read, verified, or extracted."
