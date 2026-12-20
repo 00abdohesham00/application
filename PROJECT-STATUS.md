@@ -1297,7 +1297,7 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Extended the bounded GHG/GSC inspector beyond RESH/02UN/MESH/TXGH/IVL5 to inventory candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DISP, TANB, ALA3, PORT, PINS, BSCB, OCCB, IVOL, HGOL, META and WMSH markers and their following big-endian version words.
 - Added a synthetic INFO marker/version regression and surfaced the aggregate candidate count in the WPF inspection window.
 - Candidate markers are deliberately not called parsed chunks: ordering, lengths, nesting, pointers and payloads are not validated, and false positives remain possible. This is a more useful reverse-engineering index, not a DX11/NXG model importer.
-- Windows CI verification pending.
+- **Windows CI:** run [#50563892930](https://github.com/00abdohesham00/application/actions/runs/50563892930) passed the WPF Release build and all configured focused suites, including ObjAssetScene.Tests (82 passed, 0 failed), CoreAssetModel.Tests (137 passed, 0 failed), and CoreBridge.Tests (17 passed, 0 failed). The broad regression step was skipped by the feature-branch workflow policy.
 
 
 ## 2026-12-20 — GHG/GSC single-pass inventory and TSH DDS extent validation
@@ -1353,4 +1353,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - The experimental MESH >=0xAD structural reader now rejects non-empty vertex attributes whose descriptor offsets do not match the inferred packed sequential stride. This prevents silently computing payload extents for gapped or interleaved layouts using a sum-of-widths assumption.
 - Added a focused regression fixture for a non-sequential descriptor offset.
 - The reader explicitly reports that its preceding-word outer block-size convention is unverified and that vertex extents are only inferred for packed sequential descriptors. It still preserves vertex/index bytes without decoding them.
-- Windows CI for this change is pending; retail Batman 3 validation remains outstanding.
+- **Windows CI:** run [#50563892930](https://github.com/00abdohesham00/application/actions/runs/50563892930) passed, including the packed-offset rejection regression. The broad regression step was skipped by the feature-branch workflow policy; retail Batman 3 validation remains outstanding.
+
+
+## 2026-12-20 — Combined GHG metadata and NuRenderMesh CI checkpoint
+
+- Windows GitHub Actions run [#50563892930](https://github.com/00abdohesham00/application/actions/runs/50563892930) completed successfully on commit `a8e04c53`.
+- WPF Release build passed with 0 warnings and 0 errors. `ObjAssetScene.Tests` passed 82/82; `PortingStudio.CoreAssetModel.Tests` passed 137/137; `PortingStudio.CoreBridge.Tests` passed 17/17. The configured PS4 metadata, PKG fingerprint, Xbox 360 vertex stream, semantic validation, shader generation, Xenos DDS, TGA batch and source-cancellation suites also passed.
+- The general regression step was skipped by the workflow's branch policy. No retail Batman 3 PS4/Xbox 360 model sample was used; the NuRenderMesh reader remains a bounded structural diagnostic, not a geometry importer.
