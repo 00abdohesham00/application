@@ -52,6 +52,48 @@ try
     var exportService = new ZipArchiveCandidateExportService();
     var verifiedExport = exportService.VerifyExport(candidateExportPath, safePath);
     Check("Verifies candidate export source provenance and every listed output hash", verifiedExport.ExportedFileCount == exportManifest.ExportedFileCount);
+    string signatureArchivePath = Path.Combine(root, "signature-candidates.zip");
+    using (var stream = File.Create(signatureArchivePath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        byte[] glbHeader = { 0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00 };
+        using (var output = zip.CreateEntry("models/verified.glb").Open()) output.Write(glbHeader);
+        using (var output = zip.CreateEntry("textures/mislabeled.dds").Open()) output.Write(glbHeader);
+        using (var output = zip.CreateEntry("textures/truncated.dds").Open()) output.Write(new byte[] { 0x44, 0x44, 0x53, 0x20 });
+        using (var output = zip.CreateEntry("models/mesh.obj").Open()) output.Write(new byte[] { 0x76, 0x20, 0x30, 0x20, 0x30, 0x20, 0x30 });
+        using (var output = zip.CreateEntry("textures/opaque.xpr2").Open()) output.Write(new byte[] { 0x01, 0x02, 0x03, 0x04 });
+    }
+    string signatureExportPath = Path.Combine(root, "signature-export");
+    var signatureExport = new ZipArchiveCandidateExportService().ExportCandidates(signatureArchivePath, signatureExportPath);
+    var signatureInspection = new ZipArchiveCandidateAssetInspectionService().Inspect(signatureExportPath, signatureArchivePath);
+    Check("Connects verified ZIP exports to bounded content-signature classification",
+        signatureExport.ExportedFileCount == 5 &&
+        signatureInspection.AssetInventory.FilesClassified == 5 &&
+        signatureInspection.SignatureVerifiedCount == 1 &&
+        signatureInspection.SignatureExtensionMismatchCount == 1 &&
+        signatureInspection.MalformedSignatureCount == 1 &&
+        signatureInspection.ExtensionOnlyCandidateCount == 1 &&
+        signatureInspection.UnknownCount == 1);
+    Check("Retains relative archive paths and distinguishes signature evidence from extension-only candidates",
+        signatureInspection.AssetInventory.Files.Any(item =>
+            item.RelativePath == "models/verified.glb" && item.Evidence == SourceAssetEvidence.SignatureVerified) &&
+        signatureInspection.AssetInventory.Files.Any(item =>
+            item.RelativePath == "models/mesh.obj" && item.Evidence == SourceAssetEvidence.ExtensionCandidate) &&
+        signatureInspection.AssetInventory.Files.Any(item =>
+            item.RelativePath == "textures/mislabeled.dds" && item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch));
+
+    using var cancelledCandidateInspection = new CancellationTokenSource();
+    cancelledCandidateInspection.Cancel();
+    bool candidateInspectionCancellationObserved = false;
+    try
+    {
+        _ = new ZipArchiveCandidateAssetInspectionService().Inspect(
+            signatureExportPath, signatureArchivePath, cancelledCandidateInspection.Token);
+    }
+    catch (OperationCanceledException) { candidateInspectionCancellationObserved = true; }
+    Check("Honors cancellation before candidate export verification and signature inspection",
+        candidateInspectionCancellationObserved);
+
     string tamperTarget = Path.Combine(candidateExportPath, "textures", "albedo.dds");
     File.WriteAllText(tamperTarget, "tampered");
     bool tamperedCandidateRejected = false;
