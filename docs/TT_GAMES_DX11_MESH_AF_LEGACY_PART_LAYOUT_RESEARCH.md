@@ -206,3 +206,10 @@ The cursor comparisons above were checked against `AlubJ/TTGames-Extraction-Tool
 - NXG: `ExtractNgxMESH/ExtractNxgMESH.MESHs/MESHAF.cs` and `MESH2E.cs`.
 
 Pinning the revision makes later comparisons reproducible and helps prevent a future reader from silently mixing base-class behavior with the 0xAF overrides.
+
+
+## Raw payload archive workflow
+
+The GHG/GSC inspector can export the exact vertex-list, index-list, NuRenderMesh buffer and parsed relative-position byte ranges into a ZIP archive. The exporter reopens the original source, verifies its length and SHA-256 against the completed inventory, bounds every range against that source, hashes each exported payload, and writes a `manifest.json`. It uses a temporary archive and publishes the final ZIP only after all ranges and the final source hash have been checked. Cancellation or a source/range mismatch leaves no partial archive at the requested destination.
+
+The archive is a forensic/interchange aid, not a model conversion. It preserves bytes exactly as stored; it does not decode endianness, vertex attributes, index values, primitive topology, material bindings, skinning, relative-position semantics, or native Xbox 360 resources. The manifest explicitly records this limitation. Use the exported payloads to compare candidate interpretations against retail samples before implementing a geometry decoder.
