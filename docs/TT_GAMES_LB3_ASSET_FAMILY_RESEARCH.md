@@ -93,3 +93,6 @@ The first profile draft assigned little-endian to PS4 DX11 model data based on a
 ## Bounded GHG metadata parsing
 
 The GHG/GSC inspector now goes beyond signature inventory for two small metadata blocks described by the NXG-era community notes: INFO (version plus two length-prefixed UTF-8 strings, author/date) and NTBL (version plus a length-prefixed UTF-8 name table). The parser enforces a 4 MiB per-string limit, strict UTF-8 decoding, remaining-buffer checks and a 100,000-entry name cap. Candidate markers that do not satisfy these layouts are reported as warnings and are not treated as valid blocks. This is metadata-only parsing based on the community NXG format notes; it does not validate the outer RESH size, block ordering, MESH offsets or payload boundaries, and it is not retail Batman 3 sample verification.
+
+
+The byte-order uncertainty is now supported by two distinct community codebases: the older decompiled ExtractDx11MESH reader uses BigEndianBitConverter for vertex/index reads, while the newer MIT TTGames Explorer Rebirth NuRenderMesh path uses little-endian BinaryReader methods for vertex scalars and explicitly leaves index decoding unfinished. The forum only reports that DX11 changed byte order relative to NXG. The profile therefore stays unknown; see [DX11 MESH 0xAF research](TT_GAMES_DX11_MESH_AF_RESEARCH.md).
