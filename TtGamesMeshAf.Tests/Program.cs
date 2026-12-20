@@ -160,5 +160,122 @@ Check("candidate builder rejects multiple position streams instead of guessing",
         TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(little, summary, summary.Parts[0]));
 });
 
+
+string MakeTempDirectory()
+{
+    string directory = Path.Combine(Path.GetTempPath(), "TtGamesMeshAf.Tests", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    return directory;
+}
+
+TtGamesGhGChunkInventory MakeInventory(string sourcePath, byte[] sourceBytes,
+    TtGamesDx11MeshAfSummary? dxSummary = null, TtGamesNxgMeshAfSummary? nxSummary = null)
+{
+    return new TtGamesGhGChunkInventory(
+        Path.GetFileName(sourcePath), sourceBytes.Length,
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(sourceBytes)),
+        Array.Empty<long>(), Array.Empty<uint>(), Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<string>())
+    {
+        LegacyDx11MeshAfBlocks = dxSummary is null
+            ? Array.Empty<TtGamesLegacyDx11MeshAfObservation>()
+            : new[] { new TtGamesLegacyDx11MeshAfObservation(0, dxSummary, null) },
+        NxgMeshAfBlocks = nxSummary is null
+            ? Array.Empty<TtGamesNxgMeshAfObservation>()
+            : new[] { new TtGamesNxgMeshAfObservation(0, nxSummary, null) }
+    };
+}
+
+Check("point-cloud exporter writes source-verified positions and OBJ point elements without faces", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        var result = TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.PartCount != 1 || result.VertexCount != 2 ||
+            !obj.Contains("v 1.25 -2.5 3.75", StringComparison.Ordinal) ||
+            !obj.Contains("v 4.5 5.5 6.5", StringComparison.Ordinal) ||
+            !obj.Contains("p 1 2", StringComparison.Ordinal) ||
+            obj.Split('\n').Any(line => line.StartsWith("f ", StringComparison.Ordinal)))
+            throw new Exception("Point-cloud OBJ did not contain the expected positions/point elements or emitted faces.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects a changed source hash before publishing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceSha256 = new string('0', 64) };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.Exists(outputPath))
+            throw new Exception("Exporter published output after source-hash mismatch.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects source/output identity", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, sourcePath));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter preserves an existing destination when no supported parts exist", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        File.WriteAllText(outputPath, "existing-output");
+        var inventory = MakeInventory(sourcePath, little);
+        Expect<InvalidOperationException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.ReadAllText(outputPath) != "existing-output")
+            throw new Exception("Existing destination was changed after an unsuccessful export.");
+        if (Directory.GetFiles(directory, "*.tmp").Length != 0)
+            throw new Exception("Temporary output file was not cleaned up.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter honors cancellation before touching source/output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<OperationCanceledException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(
+                sourcePath, inventory, outputPath, new CancellationToken(true)));
+        if (File.Exists(outputPath))
+            throw new Exception("Exporter published output after cancellation.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
