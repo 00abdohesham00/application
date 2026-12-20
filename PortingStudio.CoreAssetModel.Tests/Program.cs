@@ -232,11 +232,11 @@ try
     Check("Batman 3 profiles preserve the shared NXG animation family across platforms",
         Profiles.Lb3Ps4.AssetFamilies.Single(family => family.AssetKind == "animation").FormatFamily ==
         Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "animation").FormatFamily);
-    Check("Batman 3 PS4->X360 comparison reports model-family, model-byte-order, animation-byte-order and engine differences",
-        cmp.Count == 5 && cmp.Any(message => message.Contains("Cinema DX11")) &&
+    Check("Batman 3 PS4->X360 comparison reports engine, model-family and model-byte-order differences without guessing animation byte order",
+        cmp.Count == 4 && cmp.Any(message => message.Contains("Cinema DX11")) &&
         cmp.Any(message => message.Contains("DX11 GHG/GSC -> NXG GHG/GSC")) &&
         cmp.Any(message => message.Contains("model byte order differs")) &&
-        cmp.Any(message => message.Contains("animation byte order differs")) &&
+        !cmp.Any(message => message.Contains("animation byte order differs")) &&
         cmp.Any(message => message.Contains("not yet sample-verified")));
     Check("profile lookup is case-insensitive; unknown returns null", Profiles.Find("LEGOBATMAN3.PS4") != null && Profiles.Find("nope") == null);
     Check("generic target profile carries evidence for every limit and no title-specific limits",
