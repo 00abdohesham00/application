@@ -1259,7 +1259,6 @@ f 1 2 3
         {
             U32(0); U32(0); // new-list preamble
             U32(3);          // vertex count
-            U32(0);          // new-list body preamble
             U32(0); U32(0);  // A9 vertex-list header
             U32(1);          // descriptor count
             bytes.Add(0);    // position semantic
