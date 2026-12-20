@@ -337,6 +337,11 @@ Check("triangle candidate OBJ exporter preserves both index-base hypotheses as s
         string obj = File.ReadAllText(outputPath);
         if (result.CandidatePartCount != 1 || result.InterpretationCount != 2 ||
             result.VertexCount != 8 || result.TriangleCount != 2 ||
+            !result.SourceSha256.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
+            !obj.Contains("# Source SHA-256: " + inventory.SourceSha256, StringComparison.Ordinal) ||
+            !obj.Contains("v 1 0 0", StringComparison.Ordinal) ||
+            obj.Contains("\\nvn ", StringComparison.Ordinal) ||
+            obj.Contains("\\nvt ", StringComparison.Ordinal) ||
             !obj.Contains("IndexBaseHypothesis=part-local", StringComparison.Ordinal) ||
             !obj.Contains("IndexBaseHypothesis=source-vertex-window", StringComparison.Ordinal) ||
             !obj.Contains("f 2 3 4", StringComparison.Ordinal) ||
