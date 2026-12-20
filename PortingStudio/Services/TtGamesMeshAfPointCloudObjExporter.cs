@@ -192,6 +192,17 @@ public static class TtGamesMeshAfPointCloudObjExporter
             writer.WriteLine(
                 $"# IndexList={candidate.IndexListId} FirstIndex={candidate.FirstIndex} IndexCount={candidate.IndexCount}; raw indices are not emitted as faces.");
             writer.WriteLine("# PrimitiveTopology=unresolved IndexBaseConvention=unresolved CoordinateSystem=unknown");
+            TtGamesMeshAfIndexValueDiagnostics indexDiagnostics =
+                TtGamesMeshAfIndexValueDiagnostics.Analyze(candidate, cancellationToken);
+            writer.WriteLine(
+                $"# IndexDiagnostics: min={indexDiagnostics.MinimumNonRestartValue?.ToString(CultureInfo.InvariantCulture) ?? "none"} " +
+                $"max={indexDiagnostics.MaximumNonRestartValue?.ToString(CultureInfo.InvariantCulture) ?? "none"} " +
+                $"potential0xFFFF={indexDiagnostics.PotentialRestartValueCount} " +
+                $"partLocalRange={indexDiagnostics.ValuesWithinPartLocalRange}/{indexDiagnostics.IndexCount - indexDiagnostics.PotentialRestartValueCount} " +
+                $"sourceVertexWindow={indexDiagnostics.ValuesWithinSourceVertexWindow}/{indexDiagnostics.IndexCount - indexDiagnostics.PotentialRestartValueCount} " +
+                $"outsideBoth={indexDiagnostics.ValuesOutsideBothCandidateRanges} " +
+                $"countModulo3={indexDiagnostics.IndexCountModuloThree} " +
+                $"interpretation={indexDiagnostics.Interpretation}");
 
             long firstObjVertex = exportedVertices + 1;
             foreach (System.Numerics.Vector3 position in candidate.Positions)
