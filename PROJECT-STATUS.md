@@ -1224,6 +1224,7 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - The batch report records source scene and payload hashes, source/output format identity, dimensions, block pitch, mip metadata, output hashes and exact skipped-source reasons.
 - Conversion stages the complete output directory and publishes it only after every texture and descriptor has been written successfully. The verifier independently reconciles the source-scene inventory, source texture identity, package and per-mip hashes, descriptor fields, exact output-file inventory, and deterministic re-encoding.
 - Added a prepared-package regression fixture that converts a four-level BC1 mip chain, confirms an RGBA8 texture is reported as unsupported by this BC-only stage, and verifies the generated payload and descriptor.
+- Expanded batch regression coverage to create and independently verify BC1, BC2, BC3 and BC5 textures in one prepared package, including per-format layout sidecars and an explicit endian mode.
 - This is a usable compressed-texture intermediate workflow. It still does not create native XPR/XG containers, packed mip tails, title-specific texture registration, or a runnable Xbox 360 game package.
 
 
