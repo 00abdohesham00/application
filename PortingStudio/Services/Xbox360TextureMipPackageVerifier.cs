@@ -249,9 +249,15 @@ public sealed class Xbox360TextureMipPackageVerifier
                 actualHash = Convert.ToHexString(hash.GetHashAndReset());
                 // Compare against the exact manifest snapshot already validated with the package.
                 // Do not reopen/reparse the path: a second read would create a manifest TOCTOU gap.
-                sourceVerified = actualBytes == manifest.SourceBytes &&
+                bool sourceNameMatches = string.Equals(
+                    Path.GetFileName(sourceFullPath), manifest.SourceFileName, StringComparison.Ordinal);
+                sourceVerified = sourceNameMatches &&
+                    actualBytes == manifest.SourceBytes &&
                     string.Equals(actualHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase);
-                if (!sourceVerified)
+                if (!sourceNameMatches)
+                    errors.Add("Original source filename does not match the package manifest.");
+                if (actualBytes != manifest.SourceBytes ||
+                    !string.Equals(actualHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     errors.Add("Original source byte count or SHA-256 does not match the package manifest.");
             }
         }
