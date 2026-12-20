@@ -216,7 +216,7 @@ try
     string provenanceManifestPath = Path.Combine(
         provenancePackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
     JsonNode provenanceManifestNode = JsonNode.Parse(File.ReadAllText(provenanceManifestPath))!;
-    provenanceManifestNode["mips"]![0]!["sha256"] =
+    provenanceManifestNode["Mips"]![0]!["Sha256"] =
         Convert.ToHexString(SHA256.HashData(tamperedProvenanceMip));
     File.WriteAllText(provenanceManifestPath, provenanceManifestNode.ToJsonString(
         new JsonSerializerOptions { WriteIndented = true }));
