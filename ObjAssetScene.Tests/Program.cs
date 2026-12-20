@@ -1644,6 +1644,9 @@ f 1 2 3
             $"nxg-mesh-af-{nxgCombinedMarkerOffset:X}-vertex-list-00005.bin";
         string relativeEntryName =
             $"dx11-mesh-af-{relativeCombinedMarkerOffset:X}-part-00000-relative-position.bin";
+        string dx11OpaqueEntryName = "dx11-mesh-af-0-part-00000-opaque-byte-region.bin";
+        string nxgOpaqueEntryName =
+            $"nxg-mesh-af-{nxgCombinedMarkerOffset:X}-part-00000-opaque-byte-region.bin";
         using var dx11EntryStream = rawExportArchive.GetEntry(dx11VertexEntryName)!.Open();
         using var dx11EntryBytes = new MemoryStream();
         dx11EntryStream.CopyTo(dx11EntryBytes);
@@ -1653,11 +1656,17 @@ f 1 2 3
         using var relativeEntryStream = rawExportArchive.GetEntry(relativeEntryName)!.Open();
         using var relativeEntryBytes = new MemoryStream();
         relativeEntryStream.CopyTo(relativeEntryBytes);
+        using var dx11OpaqueStream = rawExportArchive.GetEntry(dx11OpaqueEntryName)!.Open();
+        using var dx11OpaqueBytes = new MemoryStream();
+        dx11OpaqueStream.CopyTo(dx11OpaqueBytes);
+        using var nxgOpaqueStream = rawExportArchive.GetEntry(nxgOpaqueEntryName)!.Open();
+        using var nxgOpaqueBytes = new MemoryStream();
+        nxgOpaqueStream.CopyTo(nxgOpaqueBytes);
         using var manifestStream = rawExportArchive.GetEntry("manifest.json")!.Open();
         using var manifestReader = new StreamReader(manifestStream);
         string manifestJson = manifestReader.ReadToEnd();
         Check("TT Games raw-payload exporter archives exact DX11, NXG and relative-position byte ranges",
-            rawExportSummary.PayloadCount == 7 &&
+            rawExportSummary.PayloadCount == 9 &&
             rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11VertexEntryName).MarkerOffset == 0 &&
             rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11VertexEntryName).ElementCount == 3 &&
             rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11VertexEntryName).Stride == 12 &&
@@ -1674,6 +1683,13 @@ f 1 2 3
                 combinedRawPayloadSource.AsSpan(
                     checked((int)combinedRelativeDx11Summary.Parts.Single().RelativePositionOffset),
                     checked((int)combinedRelativeDx11Summary.Parts.Single().RelativePositionLength))) &&
+            dx11OpaqueBytes.ToArray().SequenceEqual(dx11OpaqueByteRegion) &&
+            nxgOpaqueBytes.ToArray().SequenceEqual(nxgOpaqueByteRegion) &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == dx11OpaqueEntryName).SourceOffset ==
+                combinedDx11Summary.Parts.Single().UnknownByteRegionOffset &&
+            rawExportSummary.Payloads.Single(payload => payload.ArchiveEntry == nxgOpaqueEntryName).SourceOffset ==
+                combinedNxgSummary.Parts.Single().UnknownByteRegionOffset &&
+            manifestJson.Contains("opaque-part-byte-region", StringComparison.Ordinal) &&
             manifestJson.Contains("ttgames-mesh-raw-payloads.v1", StringComparison.Ordinal) &&
             manifestJson.Contains("No vertex/index decoding", StringComparison.Ordinal));
     }
