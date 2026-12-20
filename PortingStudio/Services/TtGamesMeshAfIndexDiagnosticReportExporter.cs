@@ -7,6 +7,7 @@ public sealed record TtGamesMeshAfIndexDiagnosticReportSummary(
     string OutputPath,
     int PartCount,
     long IndexValuesAnalyzed,
+    int NuRenderMeshHypothesisCount,
     string SourceSha256,
     IReadOnlyList<string> Warnings);
 
@@ -33,6 +34,16 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         string SourceSha256,
         string Scope,
         IReadOnlyList<PartReport> Parts,
+        IReadOnlyList<NuRenderMeshBlockReport> NuRenderMeshBlocks,
+        IReadOnlyList<string> Warnings);
+
+    private sealed record NuRenderMeshBlockReport(
+        long MarkerOffset,
+        uint Version,
+        uint OuterBlockSize,
+        int NonEmptyVertexBufferCount,
+        int NonEmptyIndexBufferCount,
+        IReadOnlyList<TtGamesNuIndexInterpretation> IndexInterpretations,
         IReadOnlyList<string> Warnings);
 
     private sealed record PartReport(
@@ -189,18 +200,36 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
             }
         }
 
-        if (parts.Count == 0)
+        var nuRenderMeshBlocks = new List<NuRenderMeshBlockReport>(
+            inventory.NuRenderMeshBlocks.Count);
+        foreach (TtGamesNuRenderMeshBlockSummary block in inventory.NuRenderMeshBlocks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            nuRenderMeshBlocks.Add(new NuRenderMeshBlockReport(
+                block.MarkerOffset,
+                block.Version,
+                block.OuterBlockSize,
+                block.VertexBuffers.Count(buffer => buffer.DeclaredSize != 0 && buffer.VertexCount != 0),
+                block.IndexBuffers.Count(buffer => buffer.DeclaredSize != 0 && buffer.IndexCount != 0),
+                block.IndexInterpretations,
+                block.Warnings));
+        }
+
+        int nuRenderMeshHypothesisCount = nuRenderMeshBlocks.Sum(
+            block => block.IndexInterpretations.Count);
+        if (parts.Count == 0 && nuRenderMeshBlocks.Count == 0)
             throw new InvalidOperationException(
-                "No supported MESH 0xAF part index windows could be analyzed. " +
+                "No supported MESH 0xAF part windows or parsed NuRenderMesh blocks are available for index diagnostics. " +
                 (warnings.Count == 0 ? string.Empty : string.Join(" | ", warnings.Take(8))));
 
         var document = new ReportDocument(
-            "ttgames-meshaf-index-diagnostics.v1",
+            "ttgames-mesh-index-diagnostics.v2",
             inventory.SourceFile,
             inventory.SourceBytes,
             inventory.SourceSha256,
-            "Raw 16-bit index values are range diagnostics only. 0xFFFF is counted as a potential restart value, not asserted to be one. Part-local and source-window ranges are competing hypotheses; topology and base-vertex semantics remain unresolved.",
+            "DX11/NXG MESH 0xAF raw 16-bit values are range diagnostics only; 0xFFFF is a potential restart value, not an established marker. NuRenderMesh width/byte-order results are competing hypotheses only. Neither family establishes topology, restart semantics, draw-range interpretation, or index-base rules.",
             parts.AsReadOnly(),
+            nuRenderMeshBlocks.AsReadOnly(),
             warnings.AsReadOnly());
 
         VerifySource(source, inventory, cancellationToken);
@@ -217,6 +246,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
             File.Move(temporaryPath, outputFullPath, overwrite: true);
             return new TtGamesMeshAfIndexDiagnosticReportSummary(
                 outputFullPath, parts.Count, analyzedValues,
+                nuRenderMeshHypothesisCount,
                 inventory.SourceSha256, warnings.AsReadOnly());
         }
         catch

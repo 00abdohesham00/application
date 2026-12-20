@@ -387,7 +387,7 @@ Check("index diagnostic report exports source-fingerprinted DX11 range evidence 
         JsonElement part = root.GetProperty("Parts")[0];
         JsonElement diagnostics = part.GetProperty("Diagnostics");
         if (result.PartCount != 1 || result.IndexValuesAnalyzed != 2 ||
-            root.GetProperty("Schema").GetString() != "ttgames-meshaf-index-diagnostics.v1" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v2" ||
             root.GetProperty("SourceSha256").GetString() != inventory.SourceSha256 ||
             part.GetProperty("Parser").GetString() != "LegacyDX11MESHAF" ||
             part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
@@ -420,6 +420,44 @@ Check("index diagnostic report preserves NXG big-endian part-window evidence", (
             part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
             part.GetProperty("Diagnostics").GetProperty("PotentialRestartValueCount").GetUInt32() != 1)
             throw new Exception("NXG index report did not preserve the big-endian part-window evidence.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("index diagnostic report includes NuRenderMesh width and byte-order hypotheses", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-report-fixture.ghg");
+        string outputPath = Path.Combine(directory, "nure-index-diagnostics.json");
+        File.WriteAllBytes(sourcePath, nuRenderFixture);
+        TtGamesNuRenderMeshBlockSummary block =
+            new TtGamesNuRenderMeshBlockReader().Read(nuRenderFixture, 4);
+        var inventory = MakeInventory(sourcePath, nuRenderFixture) with
+        {
+            NuRenderMeshBlocks = new[] { block }
+        };
+        var result = TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+            sourcePath, inventory, outputPath);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(outputPath));
+        JsonElement root = document.RootElement;
+        JsonElement meshBlock = root.GetProperty("NuRenderMeshBlocks")[0];
+        JsonElement hypotheses = meshBlock.GetProperty("IndexInterpretations");
+        if (result.PartCount != 0 || result.IndexValuesAnalyzed != 0 ||
+            result.NuRenderMeshHypothesisCount != 4 ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v2" ||
+            meshBlock.GetProperty("MarkerOffset").GetInt64() != 4 ||
+            meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 1 ||
+            meshBlock.GetProperty("NonEmptyIndexBufferCount").GetInt32() != 1 ||
+            hypotheses.GetArrayLength() != 4 ||
+            !hypotheses.EnumerateArray().Any(item =>
+                item.GetProperty("ElementSize").GetInt32() == 2 &&
+                item.GetProperty("ByteOrder").GetString() == "big-endian") ||
+            !hypotheses.EnumerateArray().Any(item =>
+                item.GetProperty("ElementSize").GetInt32() == 4 &&
+                item.GetProperty("ByteOrder").GetString() == "little-endian"))
+            throw new Exception("NuRenderMesh index report did not preserve all four width/byte-order hypotheses.");
     }
     finally { Directory.Delete(directory, recursive: true); }
 });

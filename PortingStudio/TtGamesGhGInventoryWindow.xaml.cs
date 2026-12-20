@@ -172,7 +172,8 @@ public partial class TtGamesGhGInventoryWindow : Window
                     source, inventory, dialog.FileName, cancellation.Token),
                 cancellation.Token);
             StatusText.Text =
-                $"Exported {result.PartCount:N0} part index diagnostics / {result.IndexValuesAnalyzed:N0} raw index values to {result.OutputPath}. " +
+                $"Exported {result.PartCount:N0} DX11/NXG part diagnostics / {result.IndexValuesAnalyzed:N0} raw values and " +
+                $"{result.NuRenderMeshHypothesisCount:N0} NuRenderMesh index hypotheses to {result.OutputPath}. " +
                 $"Warnings: {result.Warnings.Count:N0}. No faces, topology, restart semantics, or index-base adjustments were inferred.";
         }
         catch (OperationCanceledException)
@@ -392,7 +393,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         inventory.LegacyDx11MeshAfBlocks.Any(observation =>
             observation.Summary is { Parts.Count: > 0 }) ||
         inventory.NxgMeshAfBlocks.Any(observation =>
-            observation.Summary is { Parts.Count: > 0 });
+            observation.Summary is { Parts.Count: > 0 }) ||
+        inventory.NuRenderMeshBlocks.Count > 0;
 
     private static bool HasPointCloudCandidates(TtGamesGhGChunkInventory inventory) =>
         inventory.LegacyDx11MeshAfBlocks.Any(observation =>

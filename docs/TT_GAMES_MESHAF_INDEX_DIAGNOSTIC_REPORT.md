@@ -1,10 +1,12 @@
-# TT Games MESH 0xAF index diagnostic report
+# TT Games MESH index diagnostic report
 
-The GHG/GSC inventory window can export a JSON report for part-index windows from the optional legacy DX11 and NXG MESH 0xAF readers.
+The GHG/GSC inventory window can export a JSON report for part-index windows from the optional legacy DX11 and NXG MESH 0xAF readers, plus bounded width/byte-order hypotheses from the newer NuRenderMesh-style reader.
 
 ## Report contents
 
 Each supported part record includes parser family, MESH marker offset and part index; referenced index-list ID and payload offsets; part index and vertex windows; parser byte order; min/max non-restart values; potential 0xFFFF restart count; competing vertex-range counts; index-count modulo three; interpretation label; and explicit limitations.
+
+Each NuRenderMesh block record includes its marker/version/outer size, counts of non-empty vertex/index buffers, all bounded index width and byte-order hypotheses, and the block warnings. Multi-buffer cases retain the explicit skip warning rather than guessing an association.
 
 The report is source-fingerprinted with the inventoried filename, byte length and SHA-256. It contains no decoded vertex coordinates and does not alter the source.
 
@@ -14,6 +16,7 @@ The report is evidence, not a mesh decoder:
 
 - 0xFFFF is counted as a potential restart value; restart semantics are not established.
 - Part-local and source-vertex-window ranges are competing hypotheses. A value fitting either range does not prove the base-vertex convention.
+- NuRenderMesh 16/32-bit and big/little-endian interpretations are reported independently. A candidate that fits the provisional outer block is not proof of the true index width or byte order; a candidate may also read beyond the currently declared two-byte payload extent.
 - IndexCount modulo three is descriptive only. It does not establish triangle-list topology; strips, restart-separated runs, other primitives or draw metadata may apply.
 - No faces, normals, UVs, materials, coordinate conversion, or AssetScene mesh are produced.
 - The DX11/NXG readers describe specific community-observed 0xAF layouts. They are opt-in and must not be assumed to describe every platform or game build.
@@ -21,7 +24,8 @@ The report is evidence, not a mesh decoder:
 ## Safety limits
 
 - Source files are limited to 512 MiB and must match the inventory filename, length and SHA-256.
-- At most 100,000 part attempts and 5,000,000 total index values are analyzed.
+- At most 100,000 DX11/NXG part attempts and 5,000,000 total 16-bit index values are analyzed. Parts exceeding the remaining budget are skipped before index decoding.
+- NuRenderMesh index hypotheses are bounded to 250,000 indices per candidate interpretation by the underlying diagnostic analyzer.
 - Output is written to a temporary file and published only after serialization completes; cancellation does not publish a partial report.
 
 Use the report alongside the raw candidate HSEM sample archive when validating an exact retail game/platform/build. Plausible ranges are not proof of correct geometry.
