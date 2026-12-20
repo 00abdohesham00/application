@@ -13,6 +13,9 @@ public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, u
 public sealed record TtGamesLegacyDx11MeshAfObservation(
     long MarkerOffset, TtGamesDx11MeshAfSummary? Summary, string? Warning);
 
+public sealed record TtGamesNxgMeshAfObservation(
+    long MarkerOffset, TtGamesNxgMeshAfSummary? Summary, string? Warning);
+
 public sealed record TtGamesGhGChunkInventory(
     string SourceFile, long SourceBytes, string SourceSha256,
     IReadOnlyList<long> ResourceHeaderMarkerOffsets,
@@ -27,6 +30,7 @@ public sealed record TtGamesGhGChunkInventory(
     public IReadOnlyList<TtGamesGhGNameTableBlock> NameTables { get; init; } = Array.Empty<TtGamesGhGNameTableBlock>();
     public IReadOnlyList<TtGamesNuRenderMeshBlockSummary> NuRenderMeshBlocks { get; init; } = Array.Empty<TtGamesNuRenderMeshBlockSummary>();
     public IReadOnlyList<TtGamesLegacyDx11MeshAfObservation> LegacyDx11MeshAfBlocks { get; init; } = Array.Empty<TtGamesLegacyDx11MeshAfObservation>();
+    public IReadOnlyList<TtGamesNxgMeshAfObservation> NxgMeshAfBlocks { get; init; } = Array.Empty<TtGamesNxgMeshAfObservation>();
 }
 
 /// <summary>
@@ -62,7 +66,7 @@ public sealed class TtGamesGhGChunkInventoryReader
 
     public TtGamesGhGChunkInventory Read(
         string filePath, CancellationToken cancellationToken = default,
-        bool includeLegacyDx11MeshAf = false)
+        bool includeLegacyDx11MeshAf = false, bool includeNxgMeshAf = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         cancellationToken.ThrowIfCancellationRequested();
@@ -199,6 +203,40 @@ public sealed class TtGamesGhGChunkInventoryReader
                     $"{skippedLegacyCandidates:N0} additional MESH 0xAF candidate(s) were not passed to the experimental parser because the {MaximumLegacyAfParseAttempts} attempt limit was reached.");
         }
 
+        var nxgMeshAfBlocks = new List<TtGamesNxgMeshAfObservation>();
+        if (includeNxgMeshAf)
+        {
+            var nxgReader = new TtGamesNxgMeshAfReader();
+            TtGamesGhGChunkObservation[] nxgCandidates =
+                mesh.Where(item => item.Version == 0xAF)
+                    .Take(MaximumLegacyAfParseAttempts)
+                    .ToArray();
+            foreach (TtGamesGhGChunkObservation meshChunk in nxgCandidates)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    TtGamesNxgMeshAfSummary summary =
+                        nxgReader.Read(data, meshChunk.MarkerOffset,
+                            cancellationToken: cancellationToken);
+                    nxgMeshAfBlocks.Add(
+                        new TtGamesNxgMeshAfObservation(meshChunk.MarkerOffset, summary, null));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException)
+                {
+                    string warning = $"Candidate MESH 0xAF at 0x{meshChunk.MarkerOffset:X} was not parsed as the experimental NXG part layout: {ex.Message}";
+                    metadataWarnings.Add(warning);
+                    nxgMeshAfBlocks.Add(
+                        new TtGamesNxgMeshAfObservation(meshChunk.MarkerOffset, null, warning));
+                }
+            }
+
+            int skippedNxgCandidates = mesh.Count(item => item.Version == 0xAF) - nxgCandidates.Length;
+            if (skippedNxgCandidates > 0)
+                metadataWarnings.Add(
+                    $"{skippedNxgCandidates:N0} additional MESH 0xAF candidate(s) were not passed to the experimental NXG parser because the {MaximumLegacyAfParseAttempts} attempt limit was reached.");
+        }
+
         var warnings = new List<string>
         {
             "This is a bounded marker and metadata inventory. It validates candidate INFO/NTBL strings and supported NuRenderMesh-style MESH extents, but does not parse every chunk, pointer, vertex/index value, skeleton or material.",
@@ -222,6 +260,9 @@ public sealed class TtGamesGhGChunkInventoryReader
         if (includeLegacyDx11MeshAf)
             warnings.Add("The experimental legacy DX11 MESH 0xAF parser was explicitly enabled. Version 0xAF overlaps with the newer NuRenderMesh-style layout; a successful structural parse is not proof of the correct game/platform variant or decoded geometry.");
 
+        if (includeNxgMeshAf)
+            warnings.Add("The experimental NXG MESH 0xAF parser was explicitly enabled. It is a separate target-side layout from the DX11 parser; version 0xAF alone does not identify the platform or prove that the selected parser matches the retail asset.");
+
         return new(
             Path.GetFileName(fullPath), bytes.LongLength,
             Convert.ToHexString(SHA256.HashData(bytes)),
@@ -232,7 +273,8 @@ public sealed class TtGamesGhGChunkInventoryReader
             InfoBlocks = infoBlocks.AsReadOnly(),
             NameTables = nameTables.AsReadOnly(),
             NuRenderMeshBlocks = nuRenderMeshBlocks.AsReadOnly(),
-            LegacyDx11MeshAfBlocks = legacyDx11MeshAfBlocks.AsReadOnly()
+            LegacyDx11MeshAfBlocks = legacyDx11MeshAfBlocks.AsReadOnly(),
+            NxgMeshAfBlocks = nxgMeshAfBlocks.AsReadOnly()
         };
     }
 
