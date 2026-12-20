@@ -11,6 +11,7 @@
     <Compile Include="../PortingStudio/Services/Ps4PkgFingerprintComparisonService.cs" />
     <Compile Include="../PortingStudio/Services/Ps4PkgFingerprintReportFileService.cs" />
     <Compile Include="../PortingStudio/Services/Ps4PkgUnencryptedMetadataExtractor.cs" />
+    <Compile Include="../PortingStudio/Services/Ps4PkgMetadataExtractionVerifier.cs" />
     <Compile Include="../PortingStudio/Services/Ps4PkgSourceIntakeService.cs" />\n    <Compile Include="../PortingStudio/Services/Ps4PkgSourceIntakeReportFileService.cs" />
     <Compile Include="../PortingStudio/Services/Ps4SfoInspector.cs" />
     <Compile Include="../PortingStudio/Services/Ps4SfoMetadataInterpreter.cs" />
