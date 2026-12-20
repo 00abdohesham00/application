@@ -388,7 +388,6 @@ public sealed class TtGamesDx11MeshAfReader
         }
 
         _ = cursor.ReadUInt32($"part {partIndex} relative-position list table terminator");
-        cursor.Skip(4, $"part {partIndex} relative-position list-array preamble");
         for (int listIndex = 0; listIndex < listCount; listIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
