@@ -367,6 +367,109 @@ public partial class MainWindow
         }
     }
 
+    private async void ConvertZipObjCandidates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Select a verified ZIP candidate export directory",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select the original ZIP archive for provenance verification",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+        var outputParentDialog = new OpenFolderDialog
+        {
+            Title = "Choose the parent folder for a new OBJ-to-PSMB output directory",
+            Multiselect = false
+        };
+        if (outputParentDialog.ShowDialog(this) != true) return;
+
+        string destination = Path.Combine(outputParentDialog.FolderName,
+            Path.GetFileName(folderDialog.FolderName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) +
+            ".obj-psmb-output");
+        if (Directory.Exists(destination) || File.Exists(destination))
+        {
+            MessageBox.Show(this, $"The output directory already exists and will not be overwritten:\n{destination}",
+                "ZIP OBJ conversion", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Converting verified ZIP OBJ candidates...";
+            FooterText.Text = "Rechecking export provenance, importing bounded OBJ/MTL geometry and supported diffuse images, and validating PSMB intermediates with the production reader.";
+            ZipArchiveObjCandidateConversionManifest report = await Task.Run(
+                () => new ZipArchiveObjCandidateConversionService().ConvertVerifiedCandidates(
+                    folderDialog.FolderName, archiveDialog.FileName, destination, cancellationToken: token), token);
+            token.ThrowIfCancellationRequested();
+
+            string[] outputs = report.Items.Select(item =>
+                item.PsmbProductionReaderValidationPassed
+                    ? $"{item.ArchivePath} -> {item.OutputPsmbPath} | {item.VerticesWritten:N0} vertices, {item.TrianglesWritten:N0} triangles | {item.MaterialsImported:N0} materials, {item.TexturesImported:N0} textures | AssetScene: {(item.AssetSceneValidationPassed ? item.OutputAssetScenePath : item.AssetSceneFailure ?? "not imported")}"
+                    : $"{item.ArchivePath} | PSMB NOT VERIFIED | {item.PsmbFailure ?? "production-reader validation failed"} | AssetScene: {(item.AssetSceneValidationPassed ? item.OutputAssetScenePath : item.AssetSceneFailure ?? "not imported")}").ToArray();
+            string summary = string.Join(Environment.NewLine, new[]
+            {
+                "VERIFIED ZIP OBJ CANDIDATE CONVERSION",
+                "",
+                $"Source archive: {archiveDialog.FileName}",
+                $"Output directory: {destination}",
+                $"Extension-only OBJ candidates: {report.ObjCandidatesFound:N0}",
+                $"PSMB outputs passed production-reader and typed read-back validation: {report.PsmbConversionsPassed:N0}",
+                $"Typed AssetScene imports passed validation: {report.AssetSceneImportsPassed:N0}",
+                $"Meshes imported: {report.MeshesImported:N0}",
+                $"Vertices: {report.VerticesWritten:N0}",
+                $"Triangles: {report.TrianglesWritten:N0}",
+                $"MTL materials imported: {report.MaterialsImported:N0}",
+                $"Diffuse texture images imported: {report.TexturesImported:N0}",
+                "",
+                "Per-file results:",
+                outputs.Length == 0 ? "No OBJ candidates were converted." : string.Join(Environment.NewLine, outputs),
+                "",
+                "OBJ and MTL have no identifying content signature in this workflow; the .obj extension only selects a candidate for bounded parsing. Coordinate convention remains unknown and is recorded as such. PSMB is an application-defined intermediate, not a native Xbox 360 mesh/material resource. The AssetScene retains supported MTL diffuse parameters and decoded diffuse images; unsupported MTL features and material-library file identity are reported as losses.",
+                "",
+                $"Conversion evidence: {Path.Combine(destination, ZipArchiveObjCandidateConversionService.ManifestFileName)}"
+            });
+            InspectionText.Text = summary;
+            StatusText.Text = "ZIP OBJ candidate conversion complete";
+            FooterText.Text = $"Converted {report.PsmbConversionsPassed:N0}/{report.ObjCandidatesFound:N0} OBJ candidates; AssetScene validated for {report.AssetSceneImportsPassed:N0}; imported {report.MaterialsImported:N0} materials and {report.TexturesImported:N0} textures.";
+            MessageBox.Show(this, summary, "ZIP OBJ candidate conversion", MessageBoxButton.OK,
+                report.PsmbConversionsPassed == report.ObjCandidatesFound &&
+                report.AssetSceneImportsPassed == report.ObjCandidatesFound
+                    ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "ZIP OBJ candidate conversion cancelled";
+            FooterText.Text = "Incomplete staging output was discarded; source archive and candidate export were not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP OBJ candidate conversion failed";
+            FooterText.Text = "No incomplete conversion directory was published.";
+            MessageBox.Show(this, ex.Message, "ZIP OBJ candidate conversion failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
     private async void ConvertZipGlbCandidates_Click(object sender, RoutedEventArgs e)
     {
         if (_zipInventoryCancellation is not null) return;
