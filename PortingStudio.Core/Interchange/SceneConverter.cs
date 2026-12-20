@@ -250,6 +250,20 @@ public static class SceneConverter
         return new AssetToSceneResult(scene, side, blob, rep);
     }
 
+    private static byte[] CopyBytes(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
+    {
+        var copy = GC.AllocateUninitializedArray<byte>(data.Length);
+        const int chunkSize = 1024 * 1024;
+        for (int offset = 0; offset < data.Length; offset += chunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int count = Math.Min(chunkSize, data.Length - offset);
+            data.Slice(offset, count).CopyTo(copy.AsSpan(offset, count));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return copy;
+    }
+
     private static string HashBytes(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -359,7 +373,7 @@ public static class SceneConverter
             { rep.Error(DiagnosticKind.Invalid, "TEX-SCENE-MISMATCH", ts.Id, "SceneModel texture dimensions/format disagree with the sidecar."); continue; }
             if (!string.IsNullOrEmpty(st.ContentSha256) && !string.Equals(st.ContentSha256, HashBytes(data.Span, cancellationToken), StringComparison.OrdinalIgnoreCase))
             { rep.Error(DiagnosticKind.Invalid, "TEX-HASH", ts.Id, "Texture content hash in the SceneModel does not match the buffer data."); continue; }
-            textures.Add(new TextureAsset(ts.Id, st.Name, ProvFor(ts.Id, ts.Provenance), ts.Kind, ts.Format, ts.ColorSpace, ts.Alpha, ts.Layout, ts.Width, ts.Height, ts.Depth, ts.ArraySize, ts.Mips, data.ToArray()));
+            textures.Add(new TextureAsset(ts.Id, st.Name, ProvFor(ts.Id, ts.Provenance), ts.Kind, ts.Format, ts.ColorSpace, ts.Alpha, ts.Layout, ts.Width, ts.Height, ts.Depth, ts.ArraySize, ts.Mips, CopyBytes(data.Span, cancellationToken)));
         }
         foreach (var st in scene.Textures.Where(t => !seenTex.Contains(t.Id)))
         {
