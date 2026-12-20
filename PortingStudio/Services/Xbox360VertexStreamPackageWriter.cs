@@ -216,10 +216,12 @@ public sealed class Xbox360VertexStreamPackageWriter
         }
         finally
         {
+            // Staging is application-owned, but never recursively traverse a
+            // path that may have been replaced by a reparse point.
             try
             {
-                if (Directory.Exists(staging))
-                    Directory.Delete(staging, recursive: true);
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Vertex-stream package staging cleanup");
             }
             catch
             {
