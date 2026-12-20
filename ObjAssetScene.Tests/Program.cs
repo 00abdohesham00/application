@@ -1141,6 +1141,15 @@ f 1 2 3
     catch (InvalidDataException) { unknownNuMeshAttributeRejected = true; }
     Check("TT Games MESH 0xAF reader rejects unknown vertex attribute encodings", unknownNuMeshAttributeRejected);
 
+    byte[] nonSequentialNuMeshAttribute = nuMeshBlock.ToArray();
+    nonSequentialNuMeshAttribute[54] = 4;
+    bool nonSequentialNuMeshRejected = false;
+    try { _ = new TtGamesNuRenderMeshBlockReader().Read(nonSequentialNuMeshAttribute, nuMeshMarkerOffset); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("expects offset", StringComparison.OrdinalIgnoreCase))
+    { nonSequentialNuMeshRejected = true; }
+    Check("TT Games MESH 0xAF reader rejects vertex descriptors whose offsets do not match inferred packed stride",
+        nonSequentialNuMeshRejected);
+
     byte[] unsupportedNuMeshIndexSize = nuMeshBlock.ToArray();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(unsupportedNuMeshIndexSize.AsSpan(113, 4), 3);
     bool unsupportedNuMeshIndexSizeRejected = false;
