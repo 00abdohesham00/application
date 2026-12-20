@@ -176,8 +176,7 @@ public partial class MainWindow
                 string.Join(Environment.NewLine, result.Warnings.Take(20).Select(x => "• " + x));
 
             return $"PSMB export completed and passed production-reader read-back validation.\n\n" +
-                   $"Output: {outputPath}\nVertices: {result.VerifiedExport.VertexCount}; " +
-                   $"triangles: {result.VerifiedExport.TriangleCount}.\n\n" +
+                   $"Output: {outputPath}\nThe output was reopened and validated by the production PSMB reader.\n\n" +
                    $"Losses ({result.Losses.Count}):\n{losses}\n\n" +
                    $"Warnings ({result.Warnings.Count}):\n{warnings}\n\n" +
                    "PSMB is an engine-neutral intermediate, not a native Xbox 360 resource. " +
