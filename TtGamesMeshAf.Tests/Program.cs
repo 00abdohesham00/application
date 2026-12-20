@@ -360,7 +360,7 @@ Check("triangle candidate OBJ exporter preserves both index-base hypotheses as s
             string[] values = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return values.Length == 4 &&
                 values.Skip(1).All(value =>
-                    int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int index) &&
+                    int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int index) &&
                     index >= 1 && index <= vertexLines.Length);
         });
         if (result.CandidatePartCount != 1 || result.InterpretationCount != 2 ||
