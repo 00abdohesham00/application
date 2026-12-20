@@ -1,3 +1,11 @@
+## 2026-12-20 — Bounded legacy DX11 MESH 0xAF structural reader
+
+- Added a separate opt-in `TtGamesDx11MeshAfReader`; it does not merge the legacy part-oriented layout into the newer NuRenderMesh-style reader, because community implementations describe overlapping MESH versions with different structures.
+- The reader inventories new vertex/index list definitions and backward references, models the legacy shared reference counter (default initial value 5), records raw payload offsets/lengths, validates part draw ranges against referenced list counts, and traverses relative-position records with bounded sentinel scanning, count limits and cancellation checks.
+- Added synthetic regression coverage for new list definitions, shared list references across parts, draw-range and payload metadata, missing/forward reference rejection, truncated input and pre-cancellation.
+- No vertex/index values or animation frames are decoded. The parser is not automatically selected by version, does not establish the complete enclosing chunk boundary, and has not been validated against a retail Batman 3 sample.
+- **Windows CI:** pending for the implementation commit `26391fee8a06e26125a5ac055bb109c380d1473d`; documentation-only follow-up commits have not yet been verified by CI.
+
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
 - Inspected the decompiled ExtractDx11MESH inheritance chain rather than relying only on the tool's top-level reader. The legacy 0xAF path reads structural fields and float/half vertex scalars as big-endian, but its inherited DX11 index-list override reads 16-bit index values with host `BitConverter.ToUInt16` (little-endian on Windows/.NET).
