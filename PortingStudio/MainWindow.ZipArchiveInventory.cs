@@ -37,7 +37,7 @@ public partial class MainWindow
                 $"Archive: {report.ArchivePath}",
                 $"Entries: {report.EntryCount:N0} ({report.FileCount:N0} files, {report.DirectoryCount:N0} directories)",
                 $"Declared uncompressed bytes: {report.DeclaredUncompressedBytes:N0}",
-                $"Unsafe paths: {report.UnsafePathCount:N0}; symlinks: {report.SymbolicLinkCount:N0}; duplicates: {report.DuplicatePathCount:N0}",
+                $"Unsafe paths: {report.UnsafePathCount:N0}; symlinks: {report.SymbolicLinkCount:N0}; duplicates: {report.DuplicatePathCount:N0}; file/directory conflicts: {report.PathConflictCount:N0}",
                 $"High expansion ratios: {report.HighExpansionRatioCount:N0}",
                 $"Potential asset files by extension: {report.AssetCandidates.Count:N0}",
                 "", "Asset candidates (not signature-verified):",

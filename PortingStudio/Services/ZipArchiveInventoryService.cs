@@ -4,9 +4,9 @@ namespace PortingStudio.Services;
 
 public sealed record ZipArchiveInventoryEntry(string OriginalPath, string NormalizedPath, long CompressedBytes, long UncompressedBytes, bool IsDirectory, bool IsSymbolicLink, bool IsPathSafe, bool IsDuplicatePath, string Assessment);
 public sealed record ZipArchiveAssetCandidate(string ArchivePath, string Extension, string AssetFamily, long DeclaredBytes, string Evidence);
-public sealed record ZipArchiveInventoryReport(string ArchivePath, long ArchiveBytes, int EntryCount, int FileCount, int DirectoryCount, long DeclaredUncompressedBytes, int UnsafePathCount, int SymbolicLinkCount, int DuplicatePathCount, int HighExpansionRatioCount, IReadOnlyList<ZipArchiveInventoryEntry> Entries, IReadOnlyList<ZipArchiveAssetCandidate> AssetCandidates, IReadOnlyList<string> Warnings)
+public sealed record ZipArchiveInventoryReport(string ArchivePath, long ArchiveBytes, int EntryCount, int FileCount, int DirectoryCount, long DeclaredUncompressedBytes, int UnsafePathCount, int SymbolicLinkCount, int DuplicatePathCount, int PathConflictCount, int HighExpansionRatioCount, IReadOnlyList<ZipArchiveInventoryEntry> Entries, IReadOnlyList<ZipArchiveAssetCandidate> AssetCandidates, IReadOnlyList<string> Warnings)
 {
-    public bool IsSafeToExtractAsListed => UnsafePathCount == 0 && SymbolicLinkCount == 0 && DuplicatePathCount == 0 && HighExpansionRatioCount == 0 && Warnings.Count == 0;
+    public bool IsSafeToExtractAsListed => UnsafePathCount == 0 && SymbolicLinkCount == 0 && DuplicatePathCount == 0 && PathConflictCount == 0 && HighExpansionRatioCount == 0 && Warnings.Count == 0;
 }
 
 /// <summary>Read-only ZIP central-directory inventory. Entry payloads are never opened, decompressed, or extracted.</summary>
@@ -37,6 +37,8 @@ public sealed class ZipArchiveInventoryService
         var assetCandidates = new List<ZipArchiveAssetCandidate>();
         var warnings = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pathKinds = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        int pathConflicts = 0;
         long totalUncompressed = 0;
         int files = 0, directories = 0, unsafePaths = 0, symlinks = 0, duplicates = 0, highRatios = 0;
         foreach (ZipArchiveEntry entry in archive.Entries)
@@ -46,12 +48,33 @@ public sealed class ZipArchiveInventoryService
             bool isDirectory = original.EndsWith("/", StringComparison.Ordinal) || original.EndsWith("\\", StringComparison.Ordinal);
             bool isSymlink = IsUnixSymbolicLink(entry.ExternalAttributes);
             string normalized = original.Replace('\\', '/');
+            string collisionKey = normalized.TrimEnd('/');
             bool safe = IsSafeRelativePath(normalized, out string issue);
-            bool duplicate = safe && !seen.Add(normalized);
+            bool duplicate = safe && !seen.Add(collisionKey);
             string assessment = "Central-directory metadata only; entry payload was not opened or extracted.";
             if (!safe) { unsafePaths++; assessment = issue; }
             if (isSymlink) { symlinks++; assessment += " Unix symbolic-link entry; do not follow or extract as a regular file."; }
             if (duplicate) { duplicates++; assessment += " Duplicate path under case-insensitive comparison; extraction target would be ambiguous."; }
+            if (safe && !duplicate)
+            {
+                string[] pathParts = collisionKey.Split('/');
+                for (int part = 1; part < pathParts.Length; part++)
+                {
+                    string ancestor = string.Join('/', pathParts.Take(part));
+                    if (pathKinds.TryGetValue(ancestor, out bool ancestorIsDirectory) && !ancestorIsDirectory)
+                    {
+                        pathConflicts++;
+                        assessment += " Parent path is already declared as a file; extraction target conflicts with an existing file.";
+                        break;
+                    }
+                }
+                if (pathKinds.TryGetValue(collisionKey, out bool existingIsDirectory) && existingIsDirectory != isDirectory)
+                {
+                    pathConflicts++;
+                    assessment += " File/directory type conflict for the same normalized path.";
+                }
+                else pathKinds[collisionKey] = isDirectory;
+            }
             long compressed = entry.CompressedLength, uncompressed = entry.Length;
             if (compressed < 0 || uncompressed < 0) throw new InvalidDataException($"ZIP entry '{original}' has a negative declared size.");
             totalUncompressed = checked(totalUncompressed + uncompressed);
@@ -75,10 +98,10 @@ public sealed class ZipArchiveInventoryService
             if (entry.UncompressedBytes > MaximumEntryUncompressedBytes)
                 warnings.Add($"Entry exceeds the per-entry size limit: {entry.OriginalPath}");
         if (highRatios > 0) warnings.Add($"{highRatios:N0} entry/entries exceed the declared expansion-ratio limit.");
-        if (unsafePaths > 0 || symlinks > 0 || duplicates > 0)
-            warnings.Add("One or more archive paths are unsafe, symbolic links, or duplicate targets. Do not extract this archive.");
+        if (unsafePaths > 0 || symlinks > 0 || duplicates > 0 || pathConflicts > 0)
+            warnings.Add("One or more archive paths are unsafe, symbolic links, duplicates, or file/directory conflicts. Do not extract this archive.");
         cancellationToken.ThrowIfCancellationRequested();
-        return new ZipArchiveInventoryReport(fullPath, archiveBytes, entries.Count, files, directories, totalUncompressed, unsafePaths, symlinks, duplicates, highRatios, entries,
+        return new ZipArchiveInventoryReport(fullPath, archiveBytes, entries.Count, files, directories, totalUncompressed, unsafePaths, symlinks, duplicates, pathConflicts, highRatios, entries,
             assetCandidates.OrderBy(item => item.AssetFamily, StringComparer.Ordinal).ThenBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase).ToArray(), warnings);
     }
 

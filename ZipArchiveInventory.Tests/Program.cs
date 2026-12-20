@@ -41,6 +41,16 @@ try
     Check("Flags traversal, rooted paths, duplicate targets, and Unix symbolic links",
         hostile.UnsafePathCount == 6 && hostile.DuplicatePathCount == 1 && hostile.SymbolicLinkCount == 1 && !hostile.IsSafeToExtractAsListed);
 
+    string conflictPath = Path.Combine(root, "conflict.zip");
+    using (var stream = File.Create(conflictPath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        zip.CreateEntry("assets");
+        zip.CreateEntry("assets/texture.dds");
+    }
+    var conflict = new ZipArchiveInventoryService().Inspect(conflictPath);
+    Check("Rejects file-versus-directory path conflicts", conflict.PathConflictCount == 1 && !conflict.IsSafeToExtractAsListed);
+
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     bool cancellationObserved = false;
