@@ -153,6 +153,7 @@ public sealed class TtGamesGhGChunkInventoryReader
         };
         if (truncatedCandidateMarkers > 0)
             warnings.Add($"{truncatedCandidateMarkers:N0} candidate marker(s) were too close to end-of-file to contain a complete version word and were skipped; candidate matches do not invalidate the resource.");
+        warnings.AddRange(metadataWarnings);
         if (resourceHeaders.Count == 0)
             warnings.Add("No reversed RESH marker (HSER) was found; the expected outer resource-header signature was not confirmed.");
         if (mesh.Count == 0)
@@ -172,6 +173,77 @@ public sealed class TtGamesGhGChunkInventoryReader
             InfoBlocks = infoBlocks.AsReadOnly(),
             NameTables = nameTables.AsReadOnly()
         };
+    }
+
+    private const int MaximumMetadataStringBytes = 4 * 1024 * 1024;
+    private const int MaximumNameTableEntries = 100_000;
+    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
+
+    private static List<TtGamesGhGInfoBlock> ReadInfoBlocks(
+        ReadOnlySpan<byte> data, IReadOnlyList<long> offsets,
+        List<string> warnings, CancellationToken cancellationToken)
+    {
+        var blocks = new List<TtGamesGhGInfoBlock>();
+        foreach (long offset in offsets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                int cursor = checked((int)offset + 8);
+                uint version = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(checked((int)offset + 4), 4));
+                string author = ReadLengthPrefixedUtf8(data, ref cursor, "INFO author");
+                string date = ReadLengthPrefixedUtf8(data, ref cursor, "INFO date");
+                blocks.Add(new TtGamesGhGInfoBlock(offset, version, author, date));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or System.Text.DecoderFallbackException or OverflowException or ArgumentOutOfRangeException)
+            {
+                warnings.Add($"Candidate INFO marker at 0x{offset:X} was not parsed as a valid INFO block: {ex.Message}");
+            }
+        }
+        return blocks;
+    }
+
+    private static List<TtGamesGhGNameTableBlock> ReadNameTables(
+        ReadOnlySpan<byte> data, IReadOnlyList<long> offsets,
+        List<string> warnings, CancellationToken cancellationToken)
+    {
+        var blocks = new List<TtGamesGhGNameTableBlock>();
+        foreach (long offset in offsets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                int cursor = checked((int)offset + 8);
+                uint version = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(checked((int)offset + 4), 4));
+                string rawText = ReadLengthPrefixedUtf8(data, ref cursor, "NTBL name table");
+                string[] names = rawText.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+                if (names.Length > MaximumNameTableEntries)
+                    throw new InvalidDataException($"NTBL contains more than {MaximumNameTableEntries:N0} names.");
+                blocks.Add(new TtGamesGhGNameTableBlock(
+                    offset, version, rawText, Array.AsReadOnly(names)));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or System.Text.DecoderFallbackException or OverflowException or ArgumentOutOfRangeException)
+            {
+                warnings.Add($"Candidate NTBL marker at 0x{offset:X} was not parsed as a valid name table: {ex.Message}");
+            }
+        }
+        return blocks;
+    }
+
+    private static string ReadLengthPrefixedUtf8(
+        ReadOnlySpan<byte> data, ref int cursor, string label)
+    {
+        if (cursor < 0 || cursor > data.Length - 4)
+            throw new InvalidDataException($"{label} is missing its 32-bit length.");
+        uint length = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(cursor, 4));
+        cursor = checked(cursor + 4);
+        if (length > MaximumMetadataStringBytes)
+            throw new InvalidDataException($"{label} length {length:N0} exceeds the {MaximumMetadataStringBytes:N0}-byte safety limit.");
+        if (length > data.Length - cursor)
+            throw new InvalidDataException($"{label} declares {length:N0} bytes but only {data.Length - cursor:N0} remain.");
+        string value = StrictUtf8.GetString(data.Slice(cursor, checked((int)length)));
+        cursor = checked(cursor + (int)length);
+        return value;
     }
 
     private static List<TtGamesGhGChunkObservation> ReadObservations(
