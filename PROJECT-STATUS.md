@@ -1,3 +1,10 @@
+## 2026-12-20 — TT Games inventory and batch-output identity hardening
+
+- Added a read-only GHG/GSC marker/version inventory reader and WPF inspection window. It accepts one .GHG/.GSC file up to 512 MiB, records candidate reversed RESH/MESH/TXGH/IVL5 offsets and 02UN version words, hashes the exact bytes read, and supports cancellation. It does not parse chunk boundaries or decode geometry.
+- Added Batman 3 per-asset-family research that keeps PS4 DX11 model hypotheses separate from Xbox 360 NXG model hypotheses and leaves animation byte order unknown until retail samples establish it.
+- RGBA8 and BC output filenames now include a deterministic hash of the source scene's relative path, preventing sanitized nested paths or identical scene bytes at different locations from colliding. Regression tests cover both batch types.
+- **Windows CI:** [run #50560511230](https://github.com/00abdohesham00/application/actions/runs/50560511230) passed the WPF Release build (0 warnings, 0 errors), ObjAssetScene.Tests (62 passed, 0 failed), prepared-package skeletal integration (170 passed, 0 failed), core asset-model (137 passed, 0 failed), core bridge (17 passed, 0 failed), Xenos DDS tiler (121 passed, 0 failed), semantic validation (28 passed, 0 failed), shader generation (33 passed, 0 failed), vertex-stream (41 passed, 0 failed), source-asset cancellation (11 passed, 0 failed), and core tests (12 passed, 0 failed). The full regression step was skipped by the workflow's current trigger policy.
+
 ## 2026-12-20 — End-to-end BC1/BC2/BC3/BC5 batch regression coverage
 
 - Added prepared-package fixtures for all four supported BC block formats, each with a four-level mip chain, selected endian mode, tiled payload and schema-v1 resource-layout sidecar.
@@ -23,20 +30,20 @@
 
 - Extended the prepared-package readiness auditor to discover `.bc.xenos` tiled payloads and their `.bc.xenos.layout.json` descriptors, then run the same package-hash, subresource, address-extent and guest-storage checks used for other Xenos intermediates.
 - Added a regression fixture that writes a BC1 multi-mip package and confirms the aggregate readiness audit discovers and verifies its descriptor.
-- BC AssetScene encoding is still a lower-level conversion foundation, not a complete UI-integrated batch workflow or native XPR/XG output.
+- This was an earlier checkpoint; it was superseded later on 2026-12-20 by the prepared-package BC batch and standalone WPF action. Native XPR/XG output remains unsupported.
 
 ## 2026-12-20 — AssetScene BC resource-layout descriptors
 
 - Added schema-v1 resource-layout sidecar generation for AssetScene BC1/BC2/BC3/BC5 tiled mip chains, including format-specific block geometry, exact per-mip ranges, package identity and per-mip SHA-256 verification.
 - Regression tests now generate and parse descriptors for all four BC formats after compressed mip tiling and read-back verification.
-- The compressed encoder and descriptor writer are conversion foundations; they are not yet wired into the existing AssetScene batch UI, and they do not generate XPR/XG containers. CI verification is pending.
+- This was an earlier checkpoint; the encoder and descriptor writer were later integrated into a separate prepared-package BC batch and WPF action. They still do not generate native XPR/XG containers. CI verification is pending.
 
 ## 2026-12-20 — AssetScene compressed BC texture encoding foundation
 
 - Added a dedicated AssetScene encoder for linear BC1, BC2, BC3 and BC5 2D textures, including explicit mip chains.
 - The encoder validates block geometry, exact contiguous mip ranges, dimensions, source-size limits and caller-selected endian mode; each mip is tiled independently, page-aligned, hashed and untile/read-back verified.
 - Added regression fixtures covering all four BC formats, full mip chains, malformed/gapped source ranges and cancellation.
-- This is a new conversion foundation, not yet wired into the prepared-package batch UI or native XPR/XG serialization. Windows CI has not yet verified this checkpoint.
+- This was an earlier encoder-only checkpoint. The later prepared-package BC batch, descriptor writer and WPF integration are documented above; native XPR/XG serialization remains unsupported.
 
 ## 2026-12-20 — Strict Xenos batch-report parsing and bounded inventories
 
