@@ -56,6 +56,8 @@ try
         v2.Manifest.Submeshes[0].VertexStride == 32 &&
         v2.Manifest.Submeshes[0].Attributes.Select(a => a.Format)
             .SequenceEqual(["FLOAT3", "SHORT4N", "SHORT4N", "FLOAT16_2"]));
+    Check("Source-aware verification accepts payloads matching their exact PSMB source",
+        new Xbox360VertexStreamPackageVerifier().VerifyAgainstSource(outputV2, psmbV2).IsValid);
 
     var assetSceneForExport = new AssetScenePsmBImporter().ImportToAssetScene(psmbV2).Scene;
     string assetSceneExportPath = Path.Combine(root, "assetscene-default-uv.psmb");
