@@ -139,6 +139,14 @@ Both MESH 0xAF dispatch paths reset their shared reference counter to 5 in the i
 
 The NXG reader's relative-position parser has a different field sequence and reference-counter increment pattern from the DX11 parser. A target-side parser/writer must therefore have its own bounded cursor and tests; reusing the DX11 relative-position reader would misalign the stream and potentially corrupt all following part records.
 
+The exact empty/non-empty relative-position cursor branches were compared separately because the two MESHAF overrides do not share the same implementation:
+
+- DX11 (inherited MESH2E implementation): after the 4-byte table header, 8-byte nonzero table entries and 4-byte zero terminator, each list starts directly with its record count. An empty record skips 5 + 4 + 4 bytes before reading its raw-position byte length, then consumes the raw bytes, a tuple count and count * 4 tuple bytes. Its reference-counter increments are one for the raw-position block, one if tuples exist, and one unconditional increment. A non-empty record consumes count * 12 bytes followed by a 21-byte trailer and increments the counter twice.
+- NXG (MESHAF override): after its 4-byte table header, 8-byte nonzero entries and 4-byte terminator, each list has a 4-byte preamble before its record count. An empty record then has a separate 4-byte preamble before its raw-position byte length, followed by raw bytes, a 4-byte tuple preamble, tuple count and count * 4 tuple bytes. A non-empty record has a 4-byte preamble, count * 12 vector bytes and a 12-byte trailer. Its reference-counter increments differ from DX11.
+
+The old DX11 and NXG MESH2E base implementations contain other relative-position variants; the MESHAF overrides above are the paths reconstructed by these two readers. Do not substitute the base-class relative parser for the MESHAF override.
+
+
 Source files inspected:
 - DX11: https://github.com/AlubJ/TTGames-Extraction-Tools/blob/e878076477ac88c6b5efdd8aa4b34a587589e63c/ExtractDx11MESH/ExtractDx11MESH.MESHs/MESH2E.cs
 - NXG: https://github.com/AlubJ/TTGames-Extraction-Tools/blob/e878076477ac88c6b5efdd8aa4b34a587589e63c/ExtractNgxMESH/ExtractNxgMESH.MESHs/MESH2E.cs
