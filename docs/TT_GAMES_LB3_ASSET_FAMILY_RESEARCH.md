@@ -68,3 +68,10 @@ The desktop toolbar now exposes **Inspect TT GHG/GSC**. Its bounded inventory re
 This is deliberately a marker/version scan, not a chunk parser. It does not validate resource pointers or chunk lengths, decode vertex/index buffers, reconstruct skeletons, or produce AssetScene geometry. A marker inside opaque payload bytes can be a false positive. The output is a research inventory to guide the next parser, not a model conversion result.
 
 The new window and synthetic marker/truncation tests passed Windows CI on commit 9d8deafc. Retail PS4 and Xbox 360 samples are still required before treating any offsets or version layouts as sample-verified.
+
+
+## Expanded GHG/GSC candidate-marker inventory
+
+The bounded inspector now also records candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DISP, TANB, ALA3, PORT, PINS, BSCB, OCCB, IVOL, HGOL, META and WMSH markers, including their following big-endian version words. These names and broad ordering come from JaanDev's community-researched GHG/GSC structure notes. They are reported as *candidate markers*, not parsed chunks: the inspector does not validate their order, lengths, nesting, pointers or payload semantics, and arbitrary payload bytes can still produce false positives.
+
+Reference: https://github.com/JaanDev/lego-tt-nxg-formats/blob/main/GHG%2C%20GSC.md
