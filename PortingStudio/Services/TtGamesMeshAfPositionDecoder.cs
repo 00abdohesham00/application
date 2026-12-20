@@ -47,6 +47,114 @@ public static class TtGamesMeshAfPositionDecoder
             bigEndian: true, "NXGMESHAF", cancellationToken);
     }
 
+    public static TtGamesMeshAfPartPositionWindow DecodeDx11PartWindow(
+        ReadOnlySpan<byte> source,
+        TtGamesDx11MeshAfVertexList vertexList,
+        int partIndex,
+        uint firstVertex,
+        uint vertexCount,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(vertexList);
+        return DecodePartWindow(
+            source, vertexList.Id, vertexList.VertexCount, vertexList.Stride,
+            vertexList.DataOffset, vertexList.DataLength, vertexList.Attributes,
+            partIndex, firstVertex, vertexCount, bigEndian: false,
+            "LegacyDX11MESHAF", cancellationToken);
+    }
+
+    public static TtGamesMeshAfPartPositionWindow DecodeNxgPartWindow(
+        ReadOnlySpan<byte> source,
+        TtGamesNxgMeshAfVertexList vertexList,
+        int partIndex,
+        uint firstVertex,
+        uint vertexCount,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(vertexList);
+        return DecodePartWindow(
+            source, vertexList.Id, vertexList.VertexCount, vertexList.Stride,
+            vertexList.DataOffset, vertexList.DataLength, vertexList.Attributes,
+            partIndex, firstVertex, vertexCount, bigEndian: true,
+            "NXGMESHAF", cancellationToken);
+    }
+
+    private static TtGamesMeshAfPartPositionWindow DecodePartWindow(
+        ReadOnlySpan<byte> source,
+        int listId,
+        uint totalVertexCount,
+        int stride,
+        long dataOffset,
+        long dataLength,
+        IReadOnlyList<TtGamesMeshAfVertexAttribute> attributes,
+        int partIndex,
+        uint firstVertex,
+        uint vertexCount,
+        bool bigEndian,
+        string parser,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source.Length > MaximumSourceBytes)
+            throw new InvalidDataException(
+                $"MESH source exceeds the {MaximumSourceBytes:N0}-byte position-decoding limit.");
+        if (attributes is null)
+            throw new InvalidDataException("Vertex attribute metadata is missing.");
+        if (totalVertexCount > MaximumVertexCount)
+            throw new InvalidDataException(
+                $"Vertex count {totalVertexCount:N0} exceeds the {MaximumVertexCount:N0} position-decoding limit.");
+        if (stride <= 0)
+            throw new InvalidDataException("Vertex stride must be positive.");
+
+        long expectedLength = checked((long)totalVertexCount * stride);
+        if (dataLength != expectedLength)
+            throw new InvalidDataException(
+                $"Vertex payload length {dataLength:N0} does not equal vertexCount * stride ({expectedLength:N0}).");
+        if (dataOffset < 0 || dataOffset > source.Length ||
+            dataLength > source.Length - dataOffset)
+            throw new InvalidDataException("Vertex payload range is outside the supplied source bytes.");
+        if (firstVertex > totalVertexCount || vertexCount > totalVertexCount - firstVertex)
+            throw new InvalidDataException(
+                $"Part {partIndex} vertex window [{firstVertex}, {firstVertex + (ulong)vertexCount}) exceeds position list {listId} with {totalVertexCount} vertices.");
+
+        TtGamesMeshAfVertexAttribute[] positionAttributes = attributes
+            .Where(attribute => attribute.Semantic == PositionSemantic)
+            .ToArray();
+        if (positionAttributes.Length == 0)
+            throw new NotSupportedException("Vertex list has no position semantic.");
+        if (positionAttributes.Length != 1)
+            throw new InvalidDataException("Vertex list contains more than one position semantic.");
+
+        TtGamesMeshAfVertexAttribute position = positionAttributes[0];
+        if (position.Type != Vec3FloatType || position.SizeBytes != 12)
+            throw new NotSupportedException(
+                $"Position semantic uses unsupported {position.TypeName}; only vec3float is decoded.");
+        if ((long)position.Offset + 12 > stride)
+            throw new InvalidDataException("Position attribute extends beyond the vertex stride.");
+
+        var decoded = new Vector3[checked((int)vertexCount)];
+        int attributeOffset = position.Offset;
+        for (int index = 0; index < decoded.Length; index++)
+        {
+            if ((index & 0xFFF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            long sourceVertex = (long)firstVertex + index;
+            int offset = checked((int)(dataOffset + sourceVertex * stride + attributeOffset));
+            float x = ReadFloat(source.Slice(offset, 4), bigEndian);
+            float y = ReadFloat(source.Slice(offset + 4, 4), bigEndian);
+            float z = ReadFloat(source.Slice(offset + 8, 4), bigEndian);
+            if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+                throw new InvalidDataException(
+                    $"Part {partIndex} vertex {sourceVertex} position contains a non-finite component.");
+            decoded[index] = new Vector3(x, y, z);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new TtGamesMeshAfPartPositionWindow(
+            parser, bigEndian ? "big" : "little", partIndex,
+            listId, firstVertex, vertexCount, decoded);
+    }
+
     public static TtGamesMeshAfPartPositionWindow SlicePart(
         TtGamesMeshAfPositionList decodedPositions,
         int partIndex,
