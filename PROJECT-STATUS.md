@@ -1325,9 +1325,9 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 
 ## 2026-12-20 — Bounded TT Games INFO/NTBL metadata extraction
 
-- Extended the GHG/GSC inspector to parse candidate INFO author/date strings and NTBL name tables using the community-documented big-endian length-prefixed UTF-8 layout.
-- Added strict UTF-8 decoding, a 4 MiB per-string ceiling, remaining-buffer checks, and a 100,000-entry name-table cap. Invalid candidate markers produce warnings rather than aborting the inventory.
-- Added synthetic tests for successful INFO/NTBL extraction and a malicious oversized INFO string length. Updated the WPF inspector status summary to show parsed INFO/NTBL counts.
+- Extended the GHG/GSC inspector to parse candidate INFO author/date strings and preserve the NTBL STR32 name-table string using the community-documented big-endian length-prefixed UTF-8 layout.
+- Added strict UTF-8 decoding, a 4 MiB per-string ceiling, remaining-buffer checks, NTBL name delimiters are intentionally not inferred. Invalid candidate markers produce warnings rather than aborting the inventory.
+- Added synthetic tests for successful INFO/NTBL raw-string extraction and a malicious oversized INFO string length. Updated the WPF inspector status summary to show parsed INFO/NTBL counts.
 - This is metadata-only parsing based on NXG-era community documentation. It does not validate outer RESH/block extents or parse geometry; retail Batman 3 samples remain required.
 - Windows CI verification pending.
 
