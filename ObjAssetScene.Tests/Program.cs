@@ -1426,10 +1426,8 @@ f 1 2 3
                 U32(0); // record count
                 U32(0); // empty-record preamble
                 U32(0); // raw position byte length
-                U32(0); // byte-region header
                 U32(0); // tuple preamble
                 U32(0); // tuple count
-                U32(0); // tuple header
             }
             U32(0); // NXG post-relative-position word
             Zeroes(36);
