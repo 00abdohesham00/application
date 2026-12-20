@@ -266,10 +266,26 @@ try
     byte[] malformedDds = new byte[128];
     Encoding.ASCII.GetBytes("DDS ").CopyTo(malformedDds, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedDds.AsSpan(4, 4), 124);
+    byte[] bc7Dx10Dds = new byte[164];
+    Encoding.ASCII.GetBytes("DDS ").CopyTo(bc7Dx10Dds, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(4, 4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(8, 4), 0x1007);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(12, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(16, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(28, 4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(76, 4), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(80, 4), 4);
+    Encoding.ASCII.GetBytes("DX10").CopyTo(bc7Dx10Dds, 84);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(108, 4), 0x1000);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(128, 4), 99);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(132, 4), 3);
+    BinaryPrimitives.WriteUInt32LittleEndian(bc7Dx10Dds.AsSpan(140, 4), 1);
+    new Random(707).NextBytes(bc7Dx10Dds.AsSpan(148));
     using (var stream = File.Create(ddsConversionArchivePath))
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
     {
         using (var output = zip.CreateEntry("textures/valid.dds").Open()) output.Write(validDdsChain);
+        using (var output = zip.CreateEntry("textures/bc7-srgb.dds").Open()) output.Write(bc7Dx10Dds);
         using (var output = zip.CreateEntry("textures/malformed.dds").Open()) output.Write(malformedDds);
     }
     string ddsConversionExportPath = Path.Combine(root, "dds-conversion-export");
@@ -281,15 +297,18 @@ try
     string validDdsCandidatePath = Path.Combine(ddsConversionExportPath, "textures", "valid.dds");
     string validDdsPackagePath = Path.Combine(ddsConversionOutputPath, "textures", "valid.xenos-mips");
     Check("Routes verified ZIP DDS candidates through complete BC1 Xenos mip packaging and source replay verification",
-        ddsConversionReport.DdsCandidatesFound == 2 &&
+        ddsConversionReport.DdsCandidatesFound == 3 &&
         ddsConversionReport.PackagesVerified == 1 &&
         ddsConversionReport.MipsPackaged == 4 &&
         ddsConversionReport.TotalTiledBytes > 0 &&
-        ddsConversionReport.AssetSceneImportsPassed == 1 &&
+        ddsConversionReport.AssetSceneImportsPassed == 2 &&
         ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/valid.dds" &&
             item.StructuralInspectionPassed && item.PackageVerificationPassed &&
             item.AssetSceneValidationPassed && item.PixelFormat == "BC1/DXT1" &&
             item.MipCount == 4 && item.OutputAssetScenePath == "textures/valid.assetscene.json") &&
+        ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/bc7-srgb.dds" &&
+            item.StructuralInspectionPassed && !item.PackageVerificationPassed &&
+            item.AssetSceneValidationPassed && item.PixelFormat == "DXGI BC7_UNORM_SRGB") &&
         ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/malformed.dds" &&
             !item.StructuralInspectionPassed && !item.PackageVerificationPassed &&
             !item.AssetSceneValidationPassed));
@@ -309,6 +328,16 @@ try
         ddsAssetScene.Textures[0].Layout == MemoryLayout.Linear &&
         ddsAssetScene.Textures[0].Mips.Count == 4 &&
         ddsAssetScene.Textures[0].Data.Length == 96);
+    AssetScene bc7AssetScene = AssetSceneJson.Read(
+        Path.Combine(ddsConversionOutputPath, "textures", "bc7-srgb.assetscene.json"));
+    Check("Preserves BC7 sRGB AssetScene data while explicitly rejecting unsupported Xenos mip packaging",
+        AssetSceneValidator.Validate(bc7AssetScene).IsValid &&
+        bc7AssetScene.Textures.Single().Format == TextureFormat.Bc7 &&
+        bc7AssetScene.Textures.Single().ColorSpace == ColorSpace.Srgb &&
+        bc7AssetScene.Textures.Single().Alpha == AlphaMode.Unknown &&
+        bc7AssetScene.Textures.Single().Data.Length == 16 &&
+        ddsConversionReport.Items.Single(item => item.ArchivePath == "textures/bc7-srgb.dds").AssetSceneValidationPassed &&
+        !ddsConversionReport.Items.Single(item => item.ArchivePath == "textures/bc7-srgb.dds").PackageVerificationPassed);
 
     using var cancelledCandidateInspection = new CancellationTokenSource();
     cancelledCandidateInspection.Cancel();
