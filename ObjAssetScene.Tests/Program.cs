@@ -1330,6 +1330,9 @@ f 1 2 3
         legacyDx11Summary.IndexLists.Single().Id == 6 &&
         legacyDx11Summary.IndexLists.Single().IndexCount == 3 &&
         legacyDx11Summary.IndexLists.Single().DataLength == 6);
+    Check("MESH 0xAF vertex descriptors expose semantic and type names for diagnostics",
+        legacyDx11Summary.VertexLists.Single().Attributes.Single().SemanticName == "position" &&
+        legacyDx11Summary.VertexLists.Single().Attributes.Single().TypeName == "vec3float");
     Check("Legacy DX11 MESH 0xAF reader resolves backward shared-list references across parts",
         legacyDx11Summary.Parts[0].VertexListIds.SequenceEqual(new[] { 5 }) &&
         legacyDx11Summary.Parts[0].IndexListId == 6 &&
