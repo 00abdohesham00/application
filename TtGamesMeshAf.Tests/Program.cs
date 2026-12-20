@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
+using System.IO.Compression;
 using PortingStudio.Services;
 
 int passed = 0;
@@ -377,6 +378,58 @@ Check("point-cloud exporter rejects a source length changed after inventory", ()
             TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
         if (File.ReadAllText(outputPath) != "existing-output")
             throw new Exception("Existing destination changed after source-length mismatch.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+
+Check("raw-payload exporter archives exact DX11 vertex/index byte ranges with a manifest", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "raw-fixture.ghg");
+        string outputPath = Path.Combine(directory, "raw-fixture.zip");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        var result = TtGamesMeshAfRawPayloadExporter.Export(sourcePath, inventory, outputPath);
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        ZipArchiveEntry vertexEntry = archive.GetEntry("dx11-mesh-af-0-vertex-list-00010.bin")
+            ?? throw new Exception("DX11 vertex-list payload entry is missing.");
+        ZipArchiveEntry indexEntry = archive.GetEntry("dx11-mesh-af-0-index-list-00020.bin")
+            ?? throw new Exception("DX11 index-list payload entry is missing.");
+        ZipArchiveEntry manifestEntry = archive.GetEntry("manifest.json")
+            ?? throw new Exception("Raw-payload manifest is missing.");
+        using var vertexStream = vertexEntry.Open();
+        using var vertexBytes = new MemoryStream();
+        vertexStream.CopyTo(vertexBytes);
+        using var indexStream = indexEntry.Open();
+        using var indexBytes = new MemoryStream();
+        indexStream.CopyTo(indexBytes);
+        if (result.PayloadCount != 2 || result.PayloadBytes != 40 ||
+            !vertexBytes.ToArray().SequenceEqual(little.AsSpan(4, 32).ToArray()) ||
+            !indexBytes.ToArray().SequenceEqual(little.AsSpan(40, 8).ToArray()) ||
+            archive.GetEntry("structure.json") is null ||
+            manifestEntry.Length == 0)
+            throw new Exception("Raw-payload archive did not preserve the exact inventoried source ranges.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("raw-payload exporter rejects a changed source fingerprint without replacing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "raw-fixture.ghg");
+        string outputPath = Path.Combine(directory, "raw-fixture.zip");
+        File.WriteAllBytes(sourcePath, little);
+        File.WriteAllText(outputPath, "existing-archive");
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceSha256 = new string('0', 64) };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfRawPayloadExporter.Export(sourcePath, inventory, outputPath));
+        if (File.ReadAllText(outputPath) != "existing-archive")
+            throw new Exception("Existing raw-payload archive changed after source-hash mismatch.");
     }
     finally { Directory.Delete(directory, recursive: true); }
 });
