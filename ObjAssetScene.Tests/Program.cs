@@ -1076,6 +1076,83 @@ f 1 2 3
         malformedMetadataInventory.InfoBlocks.Count == 0 &&
         malformedMetadataInventory.Warnings.Any(warning => warning.Contains("INFO author length", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] nuMeshBlock = new byte[197];
+    const int nuMeshMarkerOffset = 8;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(4, 4), 189);
+    Encoding.ASCII.GetBytes("HSEM").CopyTo(nuMeshBlock, nuMeshMarkerOffset);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(12, 4), 0xAF);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(16, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(24, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(28, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(32, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(36, 4), 3);
+    Encoding.ASCII.GetBytes("DXTV").CopyTo(nuMeshBlock, 40);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(44, 4), 0x2E);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(48, 4), 1);
+    nuMeshBlock[52] = 0;
+    nuMeshBlock[53] = 3;
+    nuMeshBlock[54] = 0;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(97, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(101, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(105, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(109, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(113, 4), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(123, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(127, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(131, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(135, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nuMeshBlock.AsSpan(139, 2), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(141, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(145, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(149, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(193, 4), 0);
+    TtGamesNuRenderMeshBlockSummary nuMeshSummary =
+        new TtGamesNuRenderMeshBlockReader().Read(nuMeshBlock, nuMeshMarkerOffset);
+    Check("TT Games MESH 0xAF NuRenderMesh layout reader bounds and inventories vertex/index buffers",
+        nuMeshSummary.Version == 0xAF &&
+        nuMeshSummary.OuterBlockSize == 189 &&
+        nuMeshSummary.VertexBuffers.Count == 1 &&
+        nuMeshSummary.VertexBuffers.Single().VertexCount == 3 &&
+        nuMeshSummary.VertexBuffers.Single().Stride == 12 &&
+        nuMeshSummary.VertexBuffers.Single().DataOffset == 61 &&
+        nuMeshSummary.VertexBuffers.Single().DataLength == 36 &&
+        nuMeshSummary.VertexBuffers.Single().Attributes.Single().Semantic == 0 &&
+        nuMeshSummary.IndexBuffers.Count == 1 &&
+        nuMeshSummary.IndexBuffers.Single().IndexCount == 3 &&
+        nuMeshSummary.IndexBuffers.Single().ElementSize == 2 &&
+        nuMeshSummary.IndexBuffers.Single().DataOffset == 117 &&
+        nuMeshSummary.IndexBuffers.Single().DataLength == 6 &&
+        nuMeshSummary.PrimitiveType == 0 &&
+        nuMeshSummary.VertexBufferUsedCount == 3 &&
+        nuMeshSummary.TrailingBytes == 0);
+
+    byte[] truncatedNuMesh = nuMeshBlock.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(truncatedNuMesh.AsSpan(4, 4), 188);
+    bool truncatedNuMeshRejected = false;
+    try { _ = new TtGamesNuRenderMeshBlockReader().Read(truncatedNuMesh, nuMeshMarkerOffset); }
+    catch (InvalidDataException) { truncatedNuMeshRejected = true; }
+    Check("TT Games MESH 0xAF reader rejects an outer block that truncates the final draw field", truncatedNuMeshRejected);
+
+    byte[] unknownNuMeshAttribute = nuMeshBlock.ToArray();
+    unknownNuMeshAttribute[53] = 0xFF;
+    bool unknownNuMeshAttributeRejected = false;
+    try { _ = new TtGamesNuRenderMeshBlockReader().Read(unknownNuMeshAttribute, nuMeshMarkerOffset); }
+    catch (InvalidDataException) { unknownNuMeshAttributeRejected = true; }
+    Check("TT Games MESH 0xAF reader rejects unknown vertex attribute encodings", unknownNuMeshAttributeRejected);
+
+    byte[] unsupportedNuMeshIndexSize = nuMeshBlock.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(unsupportedNuMeshIndexSize.AsSpan(113, 4), 3);
+    bool unsupportedNuMeshIndexSizeRejected = false;
+    try { _ = new TtGamesNuRenderMeshBlockReader().Read(unsupportedNuMeshIndexSize, nuMeshMarkerOffset); }
+    catch (InvalidDataException) { unsupportedNuMeshIndexSizeRejected = true; }
+    Check("TT Games MESH 0xAF reader rejects unrecognized raw index element sizes", unsupportedNuMeshIndexSizeRejected);
+
+    bool nuMeshCancelled = false;
+    try { _ = new TtGamesNuRenderMeshBlockReader().Read(nuMeshBlock, nuMeshMarkerOffset, new CancellationToken(true)); }
+    catch (OperationCanceledException) { nuMeshCancelled = true; }
+    Check("TT Games MESH 0xAF reader honors pre-cancellation", nuMeshCancelled);
+
 }
 finally { Directory.Delete(temp, true); }
 
