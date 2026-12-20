@@ -803,7 +803,7 @@ f 1 2 3
             Mips = mips
         };
     }
-    AssetScene allBcFormatsScene = new()
+    AssetScene allBcFormatsScene = scene with
     {
         Name = "BC1 BC2 BC3 BC5 batch coverage",
         Textures = new[]
