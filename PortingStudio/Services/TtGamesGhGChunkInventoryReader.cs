@@ -1,0 +1,162 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+
+namespace PortingStudio.Services;
+
+public sealed record TtGamesGhGChunkObservation(
+    string FourCc, uint Version, long MarkerOffset, string VersionByteOrder,
+    bool VersionKnownToCommunityTooling);
+
+public sealed record TtGamesGhGChunkInventory(
+    string SourceFile, long SourceBytes, string SourceSha256,
+    IReadOnlyList<long> ResourceHeaderMarkerOffsets,
+    IReadOnlyList<uint> Nu20Versions,
+    IReadOnlyList<TtGamesGhGChunkObservation> MeshChunks,
+    IReadOnlyList<TtGamesGhGChunkObservation> TxghChunks,
+    IReadOnlyList<TtGamesGhGChunkObservation> Ivl5Chunks,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Performs a bounded signature/version inventory of TT Games GHG/GSC resources.
+/// It does not parse chunk payloads, decode geometry or certify a platform variant.
+/// </summary>
+public sealed class TtGamesGhGChunkInventoryReader
+{
+    public const long MaximumFileBytes = 512L * 1024 * 1024;
+    public const int MaximumObservationsPerTag = 4096;
+
+    private static readonly HashSet<uint> CommunityObservedMeshVersions =
+    [
+        0x04, 0x05, 0x2E, 0x2F, 0x30, 0xA9, 0xAA, 0xAF, 0xC8
+    ];
+
+    public TtGamesGhGChunkInventory Read(
+        string filePath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string fullPath = Path.GetFullPath(filePath);
+        string extension = Path.GetExtension(fullPath);
+        if (!extension.Equals(".ghg", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".gsc", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("TT Games chunk inventory accepts only .GHG or .GSC files.");
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("TT Games GHG/GSC source was not found.", fullPath);
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "TT Games GHG/GSC source");
+
+        byte[] bytes;
+        using (var stream = new FileStream(
+            fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan))
+        {
+            if (stream.Length is <= 0 or > MaximumFileBytes)
+                throw new InvalidDataException("GHG/GSC source must be between 1 byte and 512 MiB.");
+            long declaredLength = stream.Length;
+            bytes = new byte[checked((int)declaredLength)];
+            int offset = 0;
+            while (offset < bytes.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int read = stream.Read(bytes, offset, Math.Min(128 * 1024, bytes.Length - offset));
+                if (read == 0)
+                    throw new EndOfStreamException("GHG/GSC source ended before its declared file length.");
+                offset = checked(offset + read);
+            }
+            if (stream.Length != declaredLength || offset != bytes.Length)
+                throw new IOException("GHG/GSC source length changed while it was being read.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        ReadOnlySpan<byte> data = bytes;
+        List<long> resourceHeaders = FindAll(data, "HSER"u8, cancellationToken);
+        List<long> nu20Offsets = FindAll(data, "02UN"u8, cancellationToken);
+        if (nu20Offsets.Count == 0)
+            throw new InvalidDataException("GHG/GSC inventory did not find the expected 02UN resource marker.");
+
+        var nu20Versions = new List<uint>(nu20Offsets.Count);
+        foreach (long markerOffset in nu20Offsets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            nu20Versions.Add(ReadBigEndianVersion(data, markerOffset, "02UN"));
+        }
+
+        List<TtGamesGhGChunkObservation> mesh = ReadObservations(
+            data, "HSEM"u8, "MESH", cancellationToken);
+        List<TtGamesGhGChunkObservation> txgh = ReadObservations(
+            data, "HGXT"u8, "TXGH", cancellationToken);
+        List<TtGamesGhGChunkObservation> ivl5 = ReadObservations(
+            data, "5LVI"u8, "IVL5", cancellationToken);
+
+        var warnings = new List<string>
+        {
+            "This is a marker/version inventory only. It does not validate chunk sizes, pointers, nested records, vertex/index buffers, skeletons or materials.",
+            "The reversed FourCC byte markers and big-endian version words are community-derived observations; confirm them against the exact game/platform sample.",
+            "A matching marker inside opaque payload bytes may be a false positive; offsets are leads for a full bounded chunk parser, not proof of chunk boundaries.",
+            "No GHG/GSC geometry is decoded or converted to NXG, DX11, PSMB or Xbox 360 native resources."
+        };
+        if (resourceHeaders.Count == 0)
+            warnings.Add("No reversed RESH marker (HSER) was found; the expected outer resource-header signature was not confirmed.");
+        if (mesh.Count == 0)
+            warnings.Add("No reversed MESH marker (HSEM) was found; this may be a non-mesh resource or an unsupported layout.");
+        if (mesh.Any(item => !item.VersionKnownToCommunityTooling))
+            warnings.Add("At least one MESH version is not in the community extraction-tool version list.");
+        if (mesh.Any(item => item.Version == 0xAF))
+            warnings.Add("MESH version 0xAF was reported by community DX11 extraction tooling; its presence alone does not prove a valid DX11 model.");
+
+        return new(
+            Path.GetFileName(fullPath), bytes.LongLength,
+            Convert.ToHexString(SHA256.HashData(bytes)),
+            resourceHeaders.AsReadOnly(), nu20Versions.AsReadOnly(),
+            mesh.AsReadOnly(), txgh.AsReadOnly(), ivl5.AsReadOnly(),
+            warnings.AsReadOnly());
+    }
+
+    private static List<TtGamesGhGChunkObservation> ReadObservations(
+        ReadOnlySpan<byte> data, ReadOnlySpan<byte> marker, string fourCc,
+        CancellationToken cancellationToken)
+    {
+        List<long> offsets = FindAll(data, marker, cancellationToken);
+        var observations = new List<TtGamesGhGChunkObservation>(offsets.Count);
+        foreach (long offset in offsets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            uint version = ReadBigEndianVersion(data, offset, fourCc);
+            observations.Add(new(
+                fourCc, version, offset, "big-endian",
+                fourCc != "MESH" || CommunityObservedMeshVersions.Contains(version)));
+        }
+        return observations;
+    }
+
+    private static uint ReadBigEndianVersion(
+        ReadOnlySpan<byte> data, long markerOffset, string fourCc)
+    {
+        if (markerOffset < 0 || markerOffset > data.Length - 8)
+            throw new InvalidDataException(
+                $"GHG/GSC {fourCc} marker at 0x{markerOffset:X} has no complete version word.");
+        return BinaryPrimitives.ReadUInt32BigEndian(
+            data.Slice(checked((int)markerOffset + 4), 4));
+    }
+
+    private static List<long> FindAll(
+        ReadOnlySpan<byte> data, ReadOnlySpan<byte> marker,
+        CancellationToken cancellationToken)
+    {
+        var offsets = new List<long>();
+        int cursor = 0;
+        while (cursor <= data.Length - marker.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int relative = data[cursor..].IndexOf(marker);
+            if (relative < 0)
+                break;
+            int offset = checked(cursor + relative);
+            offsets.Add(offset);
+            if (offsets.Count > MaximumObservationsPerTag)
+                throw new InvalidDataException(
+                    $"GHG/GSC marker inventory exceeds the {MaximumObservationsPerTag} observation limit.");
+            cursor = checked(offset + marker.Length);
+        }
+        return offsets;
+    }
+}
