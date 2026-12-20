@@ -36,6 +36,7 @@ public sealed record TtGamesDx11MeshAfSummary(
 public sealed class TtGamesDx11MeshAfReader
 {
     public const int DefaultInitialReferenceCounter = 5;
+    public const int MaximumReferenceId = short.MaxValue;
     public const int MaximumPartCount = 100_000;
     public const int MaximumListSlotsPerPart = 4096;
     public const long MaximumTotalVertexListSlots = 1_000_000;
@@ -71,9 +72,9 @@ public sealed class TtGamesDx11MeshAfReader
         if (version != 0xAF)
             throw new NotSupportedException($"Legacy part-oriented DX11 reader accepts only MESH 0xAF, not 0x{version:X}.");
 
-        if (initialReferenceCounter < 0 || initialReferenceCounter > ushort.MaxValue)
+        if (initialReferenceCounter < 0 || initialReferenceCounter > MaximumReferenceId)
             throw new ArgumentOutOfRangeException(nameof(initialReferenceCounter),
-                "Initial reference counter must fit the legacy 16-bit reference identifier.");
+                "Initial reference counter must fit the positive signed 16-bit reference identifier used by the inspected extractor.");
 
         var cursor = new BoundedCursor(source, checked(marker + 8), source.Length);
         uint partCount = cursor.ReadUInt32("MESH 0xAF part count");
@@ -327,7 +328,11 @@ public sealed class TtGamesDx11MeshAfReader
         if (marker != 0xC0)
             throw new InvalidDataException($"{label} does not begin with the inspected 0xC0 reference marker.");
         _ = cursor.ReadByte(label + " reference flags");
-        return cursor.ReadUInt16(label + " reference ID");
+        ushort referenceId = cursor.ReadUInt16(label + " reference ID");
+        if (referenceId > MaximumReferenceId)
+            throw new InvalidDataException(
+                $"{label} reference ID {referenceId} exceeds the inspected signed 16-bit identifier range.");
+        return referenceId;
     }
 
     private static RelativePositionResult ReadRelativePositionLists(
@@ -405,9 +410,9 @@ public sealed class TtGamesDx11MeshAfReader
     private static int IncrementReferenceCounter(int value, int increment)
     {
         int result = checked(value + increment);
-        if (result > ushort.MaxValue)
+        if (result > MaximumReferenceId)
             throw new InvalidDataException(
-                $"Legacy MESH reference counter {result} exceeds the 16-bit reference-ID range.");
+                $"Legacy MESH reference counter {result} exceeds the positive signed 16-bit reference-ID range.");
         return result;
     }
 
