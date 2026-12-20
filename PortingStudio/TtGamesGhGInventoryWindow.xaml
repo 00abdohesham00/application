@@ -42,6 +42,10 @@
                               Content="Also try the experimental NXG MESH 0xAF part-layout reader"
                               Foreground="#E5C58A" Margin="0,6,8,0"
                               ToolTip="Optional target-side diagnostic only. NXG has different per-stream offsets and relative-position records; this does not decode geometry."/>
+                    <CheckBox x:Name="NuRenderMeshAfCheckBox"
+                              Content="Also try the newer NuRenderMesh-style MESH 0xAF reader"
+                              Foreground="#E5C58A" Margin="0,6,8,0"
+                              ToolTip="Optional diagnostic only. This is a third candidate layout; version 0xAF alone cannot select it."/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="Browse..."
                         Click="BrowseSource_Click" VerticalAlignment="Bottom"/>
