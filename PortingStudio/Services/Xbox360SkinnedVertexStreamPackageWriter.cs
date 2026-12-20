@@ -359,7 +359,17 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             if (verticesVerified != partition.OutputVertexCount ||
                 trianglesVerified != partition.OutputTriangleCount)
                 throw new InvalidDataException("Source-validated skinned stream aggregate totals do not match the palette partition.");
-            return integrity with
+            if (!skeletonHash.Equals(HashFile(skeletonPath, cancellationToken), StringComparison.OrdinalIgnoreCase) ||
+                !paletteHash.Equals(HashFile(palettePath, cancellationToken), StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Skeletal or palette source sidecar changed during source-aware verification.");
+
+            // Re-run package integrity after the source comparison so a payload
+            // or manifest replacement during the second read cannot pass.
+            Xbox360SkinnedVertexStreamVerification finalIntegrity = Verify(root, cancellationToken);
+            if (!finalIntegrity.IsValid)
+                throw new InvalidDataException("Skinned package changed during source-aware verification: " +
+                    string.Join("; ", finalIntegrity.Issues.Take(8)));
+            return finalIntegrity with
             {
                 IsValid = true,
                 BatchesVerified = partition.Batches.Count,
