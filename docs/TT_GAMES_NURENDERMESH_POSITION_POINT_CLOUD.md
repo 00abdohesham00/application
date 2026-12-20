@@ -17,6 +17,8 @@ The implementation follows a deliberately narrow subset of the public MIT-licens
 
 Attribution: the reference project is [TTGames-Explorer-Rebirth](https://github.com/AcK77/TTGames-Explorer-Rebirth), copyright (c) 2024 Ac_K, distributed under the MIT License. This implementation is an independent, narrowly scoped interpretation of the cited format-reading behavior rather than a copy of its decoder source.
 
+The separate [Superposition28 HSEM parser](https://github.com/Superposition28/Lego/blob/main/operations/ConvertGhgGscToGlb.py) also publishes a descriptor-width table with type 10 = 4 bytes and type 11 = 2 bytes. The local reader accepts those two IDs only to calculate a bounded packed stride and preserve their descriptors; it does not decode their values or infer their semantics.
+
 This is community-tool behavior, not a normative TT Games specification. The reference `NuVertexBuffer` reader consumes attributes sequentially and uses `BinaryReader.ReadSingle()` for Float3/Float4 values; the local structural reader only permits packed attribute offsets that agree with that sequential layout before using the descriptor's Position offset.
 
 The reference `NuIndexBuffer` implementation contains an explicit TODO noting index issues in some cases, and its own `NuRenderMesh` reader marks draw/index metadata as wrong in some cases. Therefore the point-cloud implementation deliberately does not interpret index payloads, primitive type, draw ranges, or vertex-buffer base offsets. Those fields remain raw/diagnostic data until retail samples establish their semantics.
@@ -35,6 +37,7 @@ This is now the primary research lead for real triangle extraction. Do not merge
 
 - The source file must match the filename, byte length and SHA-256 captured by the inventory.
 - The source and destination are checked for unsafe reparse-point paths; output is written to a temporary file and atomically published only after successful completion.
+- Descriptor types 10 and 11 are accounted for as 4-byte and 2-byte opaque fields solely for stride calculation; their values are never decoded. 
 - Only a single Position/Float3 or Position/Float4 descriptor is accepted. Missing, duplicate or other position types are skipped with a warning; the exporter does not guess among alternatives. For Float4, W must be finite but is omitted from the XYZ point-cloud output.
 - Vertex count, stride, payload length, payload range and each decoded coordinate are validated. Non-finite coordinates are rejected.
 - Cancellation is checked during source reading, vertex decoding and OBJ writing.
