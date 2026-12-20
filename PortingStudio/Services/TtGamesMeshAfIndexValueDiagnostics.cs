@@ -84,7 +84,7 @@ public static class TtGamesMeshAfIndexValueDiagnostics
             interpretation = "mixed-or-unresolved";
 
         cancellationToken.ThrowIfCancellationRequested();
-        return new TtGamesMeshAfIndexValueDiagnostics(
+        return new TtGamesMeshAfIndexValueDiagnosticSummary(
             candidate.PartIndex, candidate.IndexListId, candidate.FirstIndex,
             candidate.IndexCount, candidate.FirstVertex, candidate.VertexCount,
             minimum, maximum, potentialRestartCount, localRangeCount,
