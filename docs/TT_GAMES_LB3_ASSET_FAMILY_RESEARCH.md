@@ -59,3 +59,12 @@ Reference leads:
 6. Validate the output in the target game or a trustworthy target-runtime loader.
 
 Until those steps are completed, the platform asset-family mappings are research hypotheses, not a conversion certificate.
+
+
+## GHG/GSC marker inventory now available
+
+The desktop toolbar now exposes **Inspect TT GHG/GSC**. Its bounded inventory reader accepts .GHG/.GSC inputs up to 512 MiB, hashes the exact bytes read, and reports offsets and big-endian version words for candidate reversed RESH (HSER), MESH (HSEM), TXGH (HGXT), IVL5 (5LVI) and 02UN markers. It identifies MESH versions present in the community extraction-tool version list, including 0xAF, while leaving TXGH/IVL5 version knowledge unasserted.
+
+This is deliberately a marker/version scan, not a chunk parser. It does not validate resource pointers or chunk lengths, decode vertex/index buffers, reconstruct skeletons, or produce AssetScene geometry. A marker inside opaque payload bytes can be a false positive. The output is a research inventory to guide the next parser, not a model conversion result.
+
+The new window and synthetic marker/truncation tests passed Windows CI on commit 9d8deafc. Retail PS4 and Xbox 360 samples are still required before treating any offsets or version layouts as sample-verified.
