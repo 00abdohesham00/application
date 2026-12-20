@@ -110,7 +110,7 @@ public sealed class ZipArchiveInventoryService
             if (segment.Length == 0) continue;
             if (segment.EndsWith(".", StringComparison.Ordinal) || segment.EndsWith(" ", StringComparison.Ordinal))
             { issue = "Trailing dots or spaces are unsafe because Windows normalizes these path names."; return false; }
-            if (segment.Any(character => character < 32 || "<>\\"|?*".Contains(character)))
+            if (segment.Any(character => character < 32 || "<>\\\"|?*".Contains(character)))
             { issue = "Path contains a character that is invalid in Windows file names."; return false; }
             string deviceStem = segment.Split('.')[0].TrimEnd(' ', '.');
             if (IsReservedWindowsDeviceName(deviceStem))
