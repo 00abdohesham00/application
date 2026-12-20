@@ -12,6 +12,36 @@ Directory.CreateDirectory(root);
 
 try
 {
+    // The shared cleanup routine must remove a directory link itself rather
+    // than recursively deleting files from the link target.
+    string cleanupTree = Path.Combine(root, "safe-cleanup-tree");
+    string cleanupTarget = Path.Combine(root, "safe-cleanup-target");
+    Directory.CreateDirectory(Path.Combine(cleanupTree, "nested"));
+    Directory.CreateDirectory(cleanupTarget);
+    string cleanupTargetSentinel = Path.Combine(cleanupTarget, "preserve.txt");
+    File.WriteAllText(cleanupTargetSentinel, "outside-staging-tree");
+    string cleanupLink = Path.Combine(cleanupTree, "redirected-target");
+    bool cleanupLinkCreated = false;
+    try
+    {
+        Directory.CreateSymbolicLink(cleanupLink, cleanupTarget);
+        cleanupLinkCreated = true;
+    }
+    catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or
+                               PlatformNotSupportedException or NotSupportedException)
+    {
+        Console.WriteLine("SKIP reparse-point cleanup link test: symbolic links are unavailable: " + ex.Message);
+    }
+    if (cleanupLinkCreated)
+    {
+        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+            cleanupTree, "Vertex-stream test cleanup");
+        Check("Safe staging cleanup removes a directory link without deleting its target",
+            !Directory.Exists(cleanupTree) &&
+            File.Exists(cleanupTargetSentinel) &&
+            File.ReadAllText(cleanupTargetSentinel) == "outside-staging-tree");
+    }
+
     string psmbV2 = Path.Combine(root, "triangle-v2.psmb");
     CreatePsmbFixture(psmbV2, version: 2, tangentZ: 0.019f);
     string outputV2 = Path.Combine(root, "vertex-stream-v2");
