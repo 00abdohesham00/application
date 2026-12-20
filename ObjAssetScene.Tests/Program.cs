@@ -2027,7 +2027,7 @@ f 1 2 3
         Array.Empty<System.Numerics.Vector3>(), 0, 7,
         new ushort[] { 0, 1, 2, 4, 5, 6, 0xFFFF },
         "little", "unresolved", "unresolved", "unknown", Array.Empty<string>());
-    TtGamesMeshAfIndexValueDiagnostics mixedIndexEvidence =
+    TtGamesMeshAfIndexValueDiagnosticSummary mixedIndexEvidence =
         TtGamesMeshAfIndexValueDiagnostics.Analyze(mixedIndexEvidenceCandidate);
     Check("MESH 0xAF index diagnostics preserve potential restart values and report overlapping base candidates",
         mixedIndexEvidence.MinimumNonRestartValue == 0 &&
