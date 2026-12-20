@@ -106,7 +106,11 @@ public sealed class ZipArchiveCandidateExportService
                 throw new IOException("Source archive fingerprint changed during candidate export; staged output was discarded.");
             var manifest = new ZipArchiveCandidateExportManifest(ManifestSchema, DateTimeOffset.UtcNow,
                 finalHash, exported.Count, exportedBytes, exported);
-            byte[] manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions { WriteIndented = true });
+            byte[] manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true
+            });
             string manifestPath = Path.Combine(staging, "candidate-export-manifest.json");
             using (var manifestStream = new FileStream(manifestPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 16 * 1024, FileOptions.WriteThrough))
             {
