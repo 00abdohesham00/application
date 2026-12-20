@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -11,7 +12,8 @@ public sealed record TtGamesNuRenderMeshBlockSampleEntry(
     uint DeclaredOuterSize,
     long SampleOffset,
     long SampleLength,
-    long TrailingBytes,
+    long? TrailingBytes,
+    bool ParserAccepted,
     string ArchiveEntry,
     string Sha256,
     IReadOnlyList<string> Warnings);
@@ -43,10 +45,15 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
 
     private sealed record SampleRange(
         int Index,
-        TtGamesNuRenderMeshBlockSummary Block,
+        uint Version,
+        long MarkerOffset,
+        uint DeclaredOuterSize,
         long Offset,
         long Length,
-        string ArchiveEntry);
+        long? TrailingBytes,
+        bool ParserAccepted,
+        string ArchiveEntry,
+        IReadOnlyList<string> Warnings);
 
     private sealed record SampleManifest(
         string Schema,
@@ -87,9 +94,11 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
             inventory.SourceSha256.Length != 64 ||
             !inventory.SourceSha256.All(Uri.IsHexDigit))
             throw new InvalidDataException("Inventory source size or SHA-256 metadata is invalid.");
-        if (inventory.NuRenderMeshBlocks.Count == 0)
+        if (inventory.NuRenderMeshBlocks.Count == 0 &&
+            !inventory.MeshChunks.Any(chunk =>
+                chunk.FourCc == "MESH" && chunk.Version >= 0xAD))
             throw new InvalidOperationException(
-                "No bounded NuRenderMesh candidate blocks are available. Enable the optional NuRenderMesh parser and inspect again.");
+                "No MESH candidates with version >= 0xAD are available. Inspect a GHG/GSC file first; raw unparsed MESH markers can also be exported.");
 
         FileSystemPathSafety.RejectReparsePoints(sourceFullPath, "TT Games GHG/GSC source");
         string? outputDirectory = Path.GetDirectoryName(outputFullPath);
@@ -101,25 +110,7 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
         FileSystemPathSafety.RejectReparsePoints(outputFullPath, "HSEM sample output archive");
 
         var warnings = new List<string>();
-        List<SampleRange> ranges = BuildRanges(inventory, warnings);
-        if (ranges.Count == 0)
-            throw new InvalidOperationException(
-                "No candidate HSEM ranges fit the sample-export limits. See the inventory warnings for oversized or overlapping candidates.");
-
         long totalBytes = 0;
-        foreach (SampleRange range in ranges)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (range.Offset < 0 || range.Length <= 0 ||
-                range.Offset > inventory.SourceBytes ||
-                range.Length > inventory.SourceBytes - range.Offset)
-                throw new InvalidDataException(
-                    $"Candidate range '{range.ArchiveEntry}' is outside the inventoried source.");
-            totalBytes = checked(totalBytes + range.Length);
-            if (totalBytes > MaximumTotalSampleBytes)
-                throw new InvalidDataException(
-                    $"Candidate samples total {totalBytes:N0} bytes, exceeding the {MaximumTotalSampleBytes:N0}-byte archive limit.");
-        }
 
         string temporaryPath = Path.Combine(
             outputDirectory, $".{Path.GetFileName(outputFullPath)}.{Guid.NewGuid():N}.tmp");
@@ -140,6 +131,24 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
                     throw new InvalidDataException(
                         "Source file SHA-256 changed after the GHG/GSC inventory was created.");
                 source.Position = 0;
+
+                List<SampleRange> ranges = BuildRanges(inventory, source, warnings);
+                if (ranges.Count == 0)
+                    throw new InvalidOperationException(
+                        "No candidate HSEM ranges fit the sample-export limits. See the inventory warnings for oversized or overlapping candidates.");
+                foreach (SampleRange range in ranges)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (range.Offset < 0 || range.Length <= 0 ||
+                        range.Offset > inventory.SourceBytes ||
+                        range.Length > inventory.SourceBytes - range.Offset)
+                        throw new InvalidDataException(
+                            $"Candidate range '{range.ArchiveEntry}' is outside the inventoried source.");
+                    totalBytes = checked(totalBytes + range.Length);
+                    if (totalBytes > MaximumTotalSampleBytes)
+                        throw new InvalidDataException(
+                            $"Candidate samples total {totalBytes:N0} bytes, exceeding the {MaximumTotalSampleBytes:N0}-byte archive limit.");
+                }
 
                 using (var archiveFile = new FileStream(
                     temporaryPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
@@ -175,23 +184,24 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
 
                         exported.Add(new TtGamesNuRenderMeshBlockSampleEntry(
                             range.Index,
-                            range.Block.Version,
-                            range.Block.MarkerOffset,
-                            range.Block.OuterBlockSize,
+                            range.Version,
+                            range.MarkerOffset,
+                            range.DeclaredOuterSize,
                             range.Offset,
                             range.Length,
-                            range.Block.TrailingBytes,
+                            range.TrailingBytes,
+                            range.ParserAccepted,
                             range.ArchiveEntry,
                             sampleHash,
-                            range.Block.Warnings));
+                            range.Warnings));
                     }
 
                     var manifest = new SampleManifest(
-                        "ttgames-hsem-candidate-samples.v1",
+                        "ttgames-hsem-candidate-samples.v2",
                         inventory.SourceFile,
                         inventory.SourceBytes,
                         inventory.SourceSha256,
-                        "Each .bin contains the four-byte preceding size word plus the provisional outer-size range. This boundary is a parser hypothesis, not a verified TT Games chunk boundary.",
+                        "Each .bin contains the four-byte preceding size word plus the provisional outer-size range. Parsed and unparsed MESH markers are eligible; ParserAccepted distinguishes whether the optional NuRenderMesh reader produced a summary. This boundary is a parser hypothesis, not a verified TT Games chunk boundary.",
                         exported.AsReadOnly(),
                         warnings.AsReadOnly(),
                         inventory.Warnings);
@@ -232,39 +242,95 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
 
     private static List<SampleRange> BuildRanges(
         TtGamesGhGChunkInventory inventory,
+        Stream source,
         List<string> warnings)
     {
-        var ranges = new List<SampleRange>();
-        int candidateCount = Math.Min(inventory.NuRenderMeshBlocks.Count, MaximumSamples);
-        if (inventory.NuRenderMeshBlocks.Count > candidateCount)
-            warnings.Add(
-                $"{inventory.NuRenderMeshBlocks.Count - candidateCount:N0} additional candidate block(s) were omitted by the {MaximumSamples}-sample limit.");
+        var parsedByOffset = inventory.NuRenderMeshBlocks
+            .GroupBy(block => block.MarkerOffset)
+            .ToDictionary(group => group.Key, group => group.First());
+        var candidates = new List<(long MarkerOffset, uint Version, TtGamesNuRenderMeshBlockSummary? Block)>();
+        var seenMarkers = new HashSet<long>();
 
-        for (int index = 0; index < candidateCount; index++)
+        // Prefer parser-backed candidates, then add every remaining community-observed
+        // MESH marker >= 0xAD so a failed/disabled parser does not block evidence capture.
+        foreach (TtGamesNuRenderMeshBlockSummary block in inventory.NuRenderMeshBlocks
+                     .OrderBy(block => block.MarkerOffset))
         {
-            TtGamesNuRenderMeshBlockSummary block = inventory.NuRenderMeshBlocks[index];
-            if (block.MarkerOffset < 4 || block.OuterBlockSize < 12)
+            if (seenMarkers.Add(block.MarkerOffset))
+                candidates.Add((block.MarkerOffset, block.Version, block));
+        }
+        foreach (TtGamesGhGChunkObservation observation in inventory.MeshChunks
+                     .Where(chunk => chunk.FourCc == "MESH" && chunk.Version >= 0xAD)
+                     .OrderBy(chunk => chunk.MarkerOffset))
+        {
+            if (seenMarkers.Add(observation.MarkerOffset))
             {
-                warnings.Add($"Candidate {index} at 0x{block.MarkerOffset:X} has no valid preceding size word or minimum outer extent and was skipped.");
+                parsedByOffset.TryGetValue(observation.MarkerOffset, out TtGamesNuRenderMeshBlockSummary? parsed);
+                candidates.Add((observation.MarkerOffset, observation.Version, parsed));
+            }
+        }
+
+        if (candidates.Count > MaximumSamples)
+            warnings.Add(
+                $"{candidates.Count - MaximumSamples:N0} additional MESH candidate(s) were omitted by the {MaximumSamples}-sample limit.");
+
+        var ranges = new List<SampleRange>(Math.Min(candidates.Count, MaximumSamples));
+        for (int index = 0; index < Math.Min(candidates.Count, MaximumSamples); index++)
+        {
+            (long markerOffset, uint version, TtGamesNuRenderMeshBlockSummary? block) = candidates[index];
+            if (markerOffset < 4 || markerOffset > source.Length - 8)
+            {
+                warnings.Add($"Candidate {index} at 0x{markerOffset:X} has no complete preceding size word and HSEM header and was skipped.");
                 continue;
             }
 
-            long offset = block.MarkerOffset - 4;
-            long length = checked((long)block.OuterBlockSize + 4);
+            Span<byte> markerBytes = stackalloc byte[4];
+            source.Position = markerOffset;
+            source.ReadExactly(markerBytes);
+            if (!markerBytes.SequenceEqual("HSEM"u8))
+            {
+                warnings.Add($"Candidate {index} at 0x{markerOffset:X} no longer contains the inventoried HSEM marker and was skipped.");
+                continue;
+            }
+
+            Span<byte> sizeBytes = stackalloc byte[4];
+            source.Position = markerOffset - 4;
+            source.ReadExactly(sizeBytes);
+            uint outerSize = BinaryPrimitives.ReadUInt32BigEndian(sizeBytes);
+            if (block is not null && block.OuterBlockSize != outerSize)
+            {
+                warnings.Add($"Candidate {index} at 0x{markerOffset:X} has a preceding size word that disagrees with its parsed summary and was skipped.");
+                continue;
+            }
+            if (outerSize < 12)
+            {
+                warnings.Add($"Candidate {index} at 0x{markerOffset:X} declares an outer extent smaller than 12 bytes and was skipped.");
+                continue;
+            }
+
+            long offset = markerOffset - 4;
+            long length = checked((long)outerSize + 4);
             if (length > MaximumSampleBlockBytes)
             {
-                warnings.Add($"Candidate {index} at 0x{block.MarkerOffset:X} is {length:N0} bytes and exceeds the {MaximumSampleBlockBytes:N0}-byte per-sample limit.");
+                warnings.Add($"Candidate {index} at 0x{markerOffset:X} is {length:N0} bytes and exceeds the {MaximumSampleBlockBytes:N0}-byte per-sample limit.");
                 continue;
             }
-            if (offset > inventory.SourceBytes || length > inventory.SourceBytes - offset)
+            if (markerOffset > source.Length || outerSize > source.Length - markerOffset)
             {
-                warnings.Add($"Candidate {index} at 0x{block.MarkerOffset:X} extends beyond the inventoried source and was skipped.");
+                warnings.Add($"Candidate {index} at 0x{markerOffset:X} extends beyond the inventoried source and was skipped.");
                 continue;
             }
 
+            bool parserAccepted = block is not null;
+            IReadOnlyList<string> sampleWarnings = block?.Warnings ??
+            [
+                "No NuRenderMesh structural summary was produced; this is a raw size-prefixed MESH candidate only."
+            ];
             string name =
-                $"candidate-{index:D3}-hsem-v{block.Version:X}-at-{block.MarkerOffset:X}.bin";
-            ranges.Add(new SampleRange(index, block, offset, length, name));
+                $"candidate-{index:D3}-hsem-v{version:X}-at-{markerOffset:X}.bin";
+            ranges.Add(new SampleRange(
+                index, version, markerOffset, outerSize, offset, length,
+                block?.TrailingBytes, parserAccepted, name, sampleWarnings));
         }
 
         ranges.Sort((left, right) => left.Offset.CompareTo(right.Offset));
@@ -275,7 +341,7 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
             if (previousEnd >= 0 && range.Offset < previousEnd)
             {
                 warnings.Add(
-                    $"Candidate {range.Index} at 0x{range.Block.MarkerOffset:X} overlaps an earlier candidate range and was skipped.");
+                    $"Candidate {range.Index} at 0x{range.MarkerOffset:X} overlaps an earlier candidate range and was skipped.");
                 continue;
             }
             nonOverlapping.Add(range);
