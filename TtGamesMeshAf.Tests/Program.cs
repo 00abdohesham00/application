@@ -1124,11 +1124,13 @@ Check("NuRenderMesh candidate sample exporter includes unparsed MESH markers for
     try
     {
         string sourcePath = Path.Combine(directory, "nure-unparsed-candidate.ghg");
+        byte[] unparsedFixture = (byte[])nuRenderFixture.Clone();
+        unparsedFixture[nuRenderAttributeTypeOffset] = byte.MaxValue;
         using (var source = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
         {
             source.Write("02UN"u8);
             WriteU32BigEndian(source, 1);
-            source.Write(nuRenderFixture);
+            source.Write(unparsedFixture);
         }
         TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(sourcePath);
         if (inventory.NuRenderMeshBlocks.Count != 0 ||
