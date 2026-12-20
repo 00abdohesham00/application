@@ -51,3 +51,10 @@ This is now the primary research lead for real triangle extraction. Do not merge
 Synthetic tests cover little-endian Position/Float3 and Position/Float4 decoding, unsupported and duplicate position descriptors, non-finite coordinates, invalid payload ranges, cancellation, source-fingerprint mismatch and point-only OBJ output.
 
 No real LEGO Batman 3 PS4 GHG/GSC sample has been validated. The NuRenderMesh outer-boundary/layout hypothesis and the source-derived Position/Float3/Float4 interpretation remains experimental until checked against matching retail samples. This does not change the project's real-game validation or playable-output status.
+
+
+## Index-layout diagnostics (experimental)
+
+For exactly one non-empty vertex buffer and one non-empty index buffer, the inventory reports four bounded candidate interpretations: 16-bit/32-bit values in big-/little-endian order. Each records whether the candidate byte range remains inside the provisional outer MESH extent, whether it reads beyond the current two-byte-per-index cursor extent, and how many decoded values are below the vertex count.
+
+These are non-selecting diagnostics. A candidate can look numerically plausible while reading bytes belonging to draw metadata. The report does not apply primitive-restart rules, infer topology, validate draw ranges, or establish the correct vertex-buffer association. Multi-buffer layouts are skipped rather than guessed. No index decoder or triangle importer is enabled.

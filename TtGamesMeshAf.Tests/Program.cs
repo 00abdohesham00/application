@@ -1531,6 +1531,32 @@ Check("NuRenderMesh point-cloud exporter honors cancellation before publishing o
     }
 });
 
+Check("NuRenderMesh index diagnostics report all bounded width and byte-order candidates without selecting one", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(out _, out _, out _, out _, declaredIndexElementSize: 4);
+    TtGamesNuRenderMeshBlockSummary summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    TtGamesNuIndexInterpretation[] candidates = summary.IndexInterpretations.ToArray();
+    if (candidates.Length != 4 ||
+        !candidates.Any(x => x.ElementSize == 2 && x.ByteOrder == "big-endian") ||
+        !candidates.Any(x => x.ElementSize == 2 && x.ByteOrder == "little-endian") ||
+        !candidates.Any(x => x.ElementSize == 4 && x.ByteOrder == "big-endian") ||
+        !candidates.Any(x => x.ElementSize == 4 && x.ByteOrder == "little-endian") ||
+        candidates.Any(x => x.DecodedCount != 3 || !x.FitsDeclaredOuterBlock) ||
+        !candidates.Where(x => x.ElementSize == 4).All(x => x.ReadsBeyondProvisionalExtent) ||
+        !summary.Warnings.Any(x => x.Contains("Index diagnostic only", StringComparison.Ordinal)))
+        throw new Exception("Index diagnostics did not preserve all bounded alternatives and their caveats.");
+});
+
+Check("NuRenderMesh index diagnostics decline multi-buffer layouts instead of guessing association", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(out _, out _, out _, out _, declaredIndexElementSize: 2);
+    TtGamesNuRenderMeshBlockSummary summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    var multiple = summary with { VertexBuffers = summary.VertexBuffers.Concat(
+        new[] { summary.VertexBuffers[0] with { Index = 1 } }).ToArray() };
+    if (TtGamesNuRenderMeshIndexDiagnostics.Analyze(fixture, multiple).Count != 0)
+        throw new Exception("Index diagnostics guessed a multi-buffer association.");
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
 

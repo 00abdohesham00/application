@@ -23,7 +23,11 @@ public sealed record TtGamesNuRenderMeshBlockSummary(
     uint UnknownDrawWord, ushort PrimitiveType, uint VertexBufferUsedCount,
     uint VertexBufferInstanceBits, uint SkinMatrixMapValue,
     float[] CentreExtents0, float[] CentreExtents1, uint DefunctOptionFlags,
-    long ParsedEndOffset, long TrailingBytes, IReadOnlyList<string> Warnings);
+    long ParsedEndOffset, long TrailingBytes, IReadOnlyList<string> Warnings)
+{
+    public IReadOnlyList<TtGamesNuIndexInterpretation> IndexInterpretations { get; init; } =
+        Array.Empty<TtGamesNuIndexInterpretation>();
+}
 
 /// <summary>
 /// Bounded structural reader for the newer NuRenderMesh-style MESH layout (version >= 0xAD).
@@ -210,7 +214,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
         if (trailingBytes > 0)
             warnings.Add($"The parsed NuRenderMesh fields leave {trailingBytes:N0} trailing byte(s) inside the declared outer MESH block; this count may also be affected by unresolved index-buffer cursor width.");
 
-        return new TtGamesNuRenderMeshBlockSummary(
+        var summary = new TtGamesNuRenderMeshBlockSummary(
             markerOffset, version, outerSize, innerSize,
             vertexBuffers.AsReadOnly(), indexBuffers.AsReadOnly(),
             unknownBeforeIndices, indexOffset, drawIndexCount, indexBase,
@@ -218,6 +222,25 @@ public sealed class TtGamesNuRenderMeshBlockReader
             vertexBufferInstanceBits, skinMatrixMapValue,
             centreExtents0, centreExtents1, defunctOptionFlags,
             cursor.Position, trailingBytes, warnings.AsReadOnly());
+        IReadOnlyList<TtGamesNuIndexInterpretation> interpretations =
+            TtGamesNuRenderMeshIndexDiagnostics.Analyze(source, summary, cancellationToken);
+        uint diagnosticVertexCount = vertexBuffers.SingleOrDefault(item => item.VertexCount > 0)?.VertexCount ?? 0;
+        foreach (TtGamesNuIndexInterpretation candidate in interpretations)
+        {
+            warnings.Add(
+                $"Index diagnostic only: buffer {candidate.BufferIndex}, {candidate.ElementSize}-byte {candidate.ByteOrder}, " +
+                $"{candidate.InRangeCount:N0}/{candidate.DecodedCount:N0} values are below the sole vertex-buffer count " +
+                $"({diagnosticVertexCount:N0}); candidate range {(candidate.FitsDeclaredOuterBlock ? "fits" : "exceeds")} " +
+                "the provisional outer block" +
+                (candidate.ReadsBeyondProvisionalExtent ? " and reads beyond the current two-byte payload extent" : "") +
+                ". No index interpretation is selected.");
+        }
+        int nonEmptyIndexCount = indexBuffers.Count(item => item.DeclaredSize != 0 && item.IndexCount != 0);
+        int nonEmptyVertexCount = vertexBuffers.Count(item => item.DeclaredSize != 0 && item.VertexCount != 0);
+        if (nonEmptyIndexCount > 0 && nonEmptyVertexCount > 0 &&
+            (nonEmptyIndexCount != 1 || nonEmptyVertexCount != 1))
+            warnings.Add("Index width diagnostics were skipped because this block has multiple non-empty vertex/index buffers; buffer association and per-buffer cursor shifts are unresolved.");
+        return summary with { Warnings = warnings.AsReadOnly(), IndexInterpretations = interpretations };
     }
 
     private static TtGamesNuVertexAttribute CreateAttribute(byte semantic, byte type, byte offset)
