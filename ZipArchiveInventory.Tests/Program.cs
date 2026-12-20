@@ -279,6 +279,7 @@ try
     string conversionOutputPath = Path.Combine(root, "glb-conversion-output");
     var conversionReport = new ZipArchiveGlbCandidateConversionService().ConvertVerifiedCandidates(
         conversionExportPath, conversionArchivePath, conversionOutputPath);
+    Console.WriteLine("GLB conversion item diagnostics: " + JsonSerializer.Serialize(conversionReport.Items));
     Check("Routes verified ZIP GLB candidates through PSMB conversion and typed AssetScene validation",
         conversionReport.GlbCandidatesFound == 2 &&
         conversionReport.PsmbConversionsPassed == 1 &&
@@ -294,29 +295,32 @@ try
             !item.StructuralValidationPassed && !item.PsmbProductionReaderValidationPassed));
     string convertedPsmbPath = Path.Combine(conversionOutputPath, "models", "triangle.psmb");
     string convertedScenePath = convertedPsmbPath + ".assetscene.json";
-    AssetScene glbAssetScene = AssetSceneJson.Read(convertedScenePath);
+    AssetScene? glbAssetScene = File.Exists(convertedScenePath) ? AssetSceneJson.Read(convertedScenePath) : null;
     Check("Publishes PSMB, conversion audit, enriched AssetScene JSON and aggregate conversion manifest",
         File.Exists(convertedPsmbPath) &&
         File.Exists(convertedPsmbPath + ".json") &&
-        File.Exists(convertedScenePath) &&
+        glbAssetScene is not null &&
         File.Exists(Path.Combine(conversionOutputPath, "models", "triangle.psmb.glb-materials", "materials.json")) &&
         File.Exists(Path.Combine(conversionOutputPath, "models", "triangle.psmb.glb-materials", "image_0000.png")) &&
         File.Exists(Path.Combine(conversionOutputPath, ZipArchiveGlbCandidateConversionService.ManifestFileName)) &&
-        AssetSceneValidator.Validate(glbAssetScene).IsValid);
-    MaterialAsset glbMaterial = glbAssetScene.Materials.Single(item => item.Name == "HeroPaint");
-    TextureAsset glbTexture = glbAssetScene.Textures.Single();
-    Check("Maps glTF PBR factors, alpha mode, double-sided state and decoded sRGB base-color texture into AssetScene",
-        glbMaterial.Alpha == AlphaMode.Cutout &&
-        glbMaterial.TwoSided &&
-        Math.Abs(glbMaterial.Parameters["metallicFactor"][0] - 0.25f) < 0.0001f &&
-        Math.Abs(glbMaterial.Parameters["roughnessFactor"][0] - 0.75f) < 0.0001f &&
-        Math.Abs(glbMaterial.Parameters["baseColorFactor"][1] - 0.5f) < 0.0001f &&
-        glbMaterial.TextureSlots.TryGetValue("baseColor", out string? baseColorTextureId) &&
-        baseColorTextureId == glbTexture.Id &&
-        glbAssetScene.Meshes.SelectMany(mesh => mesh.SubMeshes).Any(subMesh => subMesh.MaterialId == glbMaterial.Id) &&
-        glbTexture.Format == TextureFormat.Bgra8 &&
-        glbTexture.ColorSpace == ColorSpace.Srgb &&
-        glbTexture.Width == 1 && glbTexture.Height == 1 && glbTexture.Data.Length == 4);
+        (glbAssetScene is null || AssetSceneValidator.Validate(glbAssetScene).IsValid));
+    if (glbAssetScene is not null)
+    {
+        MaterialAsset glbMaterial = glbAssetScene.Materials.Single(item => item.Name == "HeroPaint");
+        TextureAsset glbTexture = glbAssetScene.Textures.Single();
+        Check("Maps glTF PBR factors, alpha mode, double-sided state and decoded sRGB base-color texture into AssetScene",
+            glbMaterial.Alpha == AlphaMode.Cutout &&
+            glbMaterial.TwoSided &&
+            Math.Abs(glbMaterial.Parameters["metallicFactor"][0] - 0.25f) < 0.0001f &&
+            Math.Abs(glbMaterial.Parameters["roughnessFactor"][0] - 0.75f) < 0.0001f &&
+            Math.Abs(glbMaterial.Parameters["baseColorFactor"][1] - 0.5f) < 0.0001f &&
+            glbMaterial.TextureSlots.TryGetValue("baseColor", out string? baseColorTextureId) &&
+            baseColorTextureId == glbTexture.Id &&
+            glbAssetScene.Meshes.SelectMany(mesh => mesh.SubMeshes).Any(subMesh => subMesh.MaterialId == glbMaterial.Id) &&
+            glbTexture.Format == TextureFormat.Bgra8 &&
+            glbTexture.ColorSpace == ColorSpace.Srgb &&
+            glbTexture.Width == 1 && glbTexture.Height == 1 && glbTexture.Data.Length == 4);
+    }
 
     string ddsConversionArchivePath = Path.Combine(root, "dds-conversion.zip");
     byte[] validDdsChain = MakeDdsChain("DXT1", 16, 8, 8, 4);
