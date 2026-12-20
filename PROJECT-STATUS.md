@@ -1290,3 +1290,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 
 - Recorded the MIT-licensed CuteTenshii/xds project as a separate Forza Horizon standalone texture-resource reference. Its 52-byte D3DBaseTexture header and fetch-constant layout are title-specific evidence, not an XPR/XPR2 specification and not proof of LEGO Batman 3 compatibility.
 - No XDS code was copied or integrated. Native XPR/XG serialization and target-game resource registration remain blocked on exact LEGO Batman 3 retail reference samples.
+
+
+## 2026-12-20 — Expanded GHG/GSC candidate chunk inventory
+
+- Extended the bounded GHG/GSC inspector beyond RESH/02UN/MESH/TXGH/IVL5 to inventory candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DISP, TANB, ALA3, PORT, PINS, BSCB, OCCB, IVOL, HGOL, META and WMSH markers and their following big-endian version words.
+- Added a synthetic INFO marker/version regression and surfaced the aggregate candidate count in the WPF inspection window.
+- Candidate markers are deliberately not called parsed chunks: ordering, lengths, nesting, pointers and payloads are not validated, and false positives remain possible. This is a more useful reverse-engineering index, not a DX11/NXG model importer.
+- Windows CI verification pending.
