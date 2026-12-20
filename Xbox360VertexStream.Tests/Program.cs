@@ -27,8 +27,7 @@ try
         Directory.CreateSymbolicLink(cleanupLink, cleanupTarget);
         cleanupLinkCreated = true;
     }
-    catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or
-                               PlatformNotSupportedException or NotSupportedException)
+    catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or NotSupportedException)
     {
         Console.WriteLine("SKIP reparse-point cleanup link test: symbolic links are unavailable: " + ex.Message);
     }
