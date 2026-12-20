@@ -187,7 +187,7 @@ public sealed class IndexedMeshBufferReader
 
         public HashingReadStream(Stream inner) => _inner = inner;
 
-        public string GetSha256() => Convert.ToHexString(_hash.GetHashAndReset());
+        public string GetSha256() => Convert.ToHexString(_hash.GetHashAndReset()).ToLowerInvariant();
 
         public override bool CanRead => _inner.CanRead;
         public override bool CanSeek => false;
