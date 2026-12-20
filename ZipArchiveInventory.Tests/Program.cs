@@ -69,14 +69,14 @@ try
 
     string exportManifestPath = Path.Combine(candidateExportPath, "candidate-export-manifest.json");
     string originalExportManifest = File.ReadAllText(exportManifestPath);
-    File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\\"schema\\":", "\\"schema\\":\\"tampered\\",\\"schema\\":", StringComparison.Ordinal));
+    File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\"schema\":", "\"schema\":\"tampered\",\"schema\":", StringComparison.Ordinal));
     bool duplicateExportJsonRejected = false;
     try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
     catch (InvalidDataException) { duplicateExportJsonRejected = true; }
     File.WriteAllText(exportManifestPath, originalExportManifest);
     Check("Rejects duplicate JSON properties in candidate export manifests", duplicateExportJsonRejected);
 
-    File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\\"outputPath\\": \\"models/hero.glb\\"", "\\"outputPath\\": \\"../escape.glb\\"", StringComparison.Ordinal));
+    File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\"outputPath\": \"models/hero.glb\"", "\"outputPath\": \"../escape.glb\"", StringComparison.Ordinal));
     bool traversalManifestRejected = false;
     try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
     catch (InvalidDataException) { traversalManifestRejected = true; }
