@@ -1,3 +1,10 @@
+## 2026-12-20 — Experimental DX11/NXG position-only decoder
+
+- Added a bounded decoder for the validated MESH 0xAF position semantic (ID 0) with `vec3float` type (ID 3). Legacy DX11 uses little-endian float reads matching the Windows community extractor; NXG uses big-endian float reads matching its `BigEndianBitConverter` path.
+- The decoder honors each descriptor byte offset and vertex stride, checks exact payload lengths/ranges, rejects non-finite coordinates and unsupported half-float position declarations, and propagates cancellation.
+- Added synthetic tests for both byte orders, nonzero source/attribute offsets, unsupported types, inconsistent payload lengths and cancellation.
+- **Not a mesh importer:** no index decoding, topology/base-vertex resolution, normals/tangents/UVs/skinning, coordinate-system inference, material assignment or native Xbox 360 resource generation. Source coordinates are retained without conversion. Retail Batman 3 validation remains outstanding.
+
 ## 2026-12-20 — Verified raw TT Games MESH payload archive
 
 - Added a ZIP exporter for raw NuRenderMesh vertex/index buffers, legacy DX11 vertex/index lists, NXG vertex/index lists, and parsed relative-position regions. The exporter copies exact source byte ranges and records each payload's source offset, length and SHA-256 in `manifest.json`.
