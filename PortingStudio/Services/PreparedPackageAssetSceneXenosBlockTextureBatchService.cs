@@ -108,7 +108,13 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
                 AssetScene scene = AssetSceneJson.Read(scenePath);
                 ValidationReport validation = AssetSceneValidator.Validate(scene, cancellationToken);
                 if (!validation.IsValid)
-                    throw new InvalidDataException($"AssetScene failed validation before Xenos texture conversion: {Path.GetRelativePath(root, scenePath)}");
+                {
+                    string errors = string.Join("; ", validation.Findings
+                        .Where(finding => finding.Severity == Severity.Error)
+                        .Select(finding => $"{finding.RuleId} at {finding.Location}: {finding.Message}"));
+                    throw new InvalidDataException(
+                        $"AssetScene failed validation before Xenos texture conversion: {Path.GetRelativePath(root, scenePath)}. {errors}");
+                }
                 string sceneRelative = Path.GetRelativePath(root, scenePath).Replace('\\', '/');
                 string sceneHash = HashFile(scenePath, cancellationToken);
                 int textureOrdinal = 0;
