@@ -232,3 +232,12 @@ The decoder deliberately does not turn these values into triangles. The legacy O
 ### Per-part index-window extraction
 
 The 16-bit index decoder can now resolve a part's referenced index-list ID and extract only the declared `IndexOffset` / `IndexCount` window. The result preserves the part's `VertexOffset` (DX11) or `PartVertexOffset` (NXG) as a hint, but returns the raw index values unchanged. Missing list references, inconsistent full-list ranges, and draw windows outside the referenced list are rejected. This provides a validated per-part draw slice without silently applying the still-unverified base-vertex convention.
+
+
+## Per-part data candidates and position-only OBJ preview
+
+The current experimental extraction path can resolve one referenced position-semantic vertex list per DX11/NXG part, decode only that part's declared vertex window, and pair it with the part's validated raw 16-bit index window. DX11 uses its part-level vertex offset; NXG uses the resolved effective per-list offset. Direct window decoding avoids allocating a full decoded vertex list for every part.
+
+The inspector can export supported candidates as a Wavefront OBJ point cloud. It writes source-coordinate `v` vertices and `p` point elements grouped by part, but emits no `f` faces. The export verifies the inspected source length and SHA-256, supports cancellation, and publishes atomically. This gives a way to inspect whether decoded positions look plausible in a 3D tool without pretending that topology or index-base rules are known.
+
+A point-cloud OBJ is not a mesh conversion. The index values are retained as diagnostic draw-window metadata only; primitive topology, restart-index behavior, base-vertex convention, coordinate axes/handedness/scale, materials, normals, UVs and skinning remain unresolved. Retail Batman 3 source samples are still required before building faces or claiming game-accurate geometry.
