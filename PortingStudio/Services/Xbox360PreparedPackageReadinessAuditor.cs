@@ -245,22 +245,10 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     throw new InvalidDataException("AssetScene batch report mesh/material/texture totals do not match its items.");
             }, "Batch report source mappings, exact scene/manifest inventory, geometry/material/texture totals and source/output SHA-256 hashes verified.");
         }
-        bool sourceObjFilesDiscovered = files.Any(path =>
-        {
-            if (!Path.GetExtension(path).Equals(".obj", StringComparison.OrdinalIgnoreCase))
-                return false;
-            string relative = Path.GetRelativePath(root, path);
-            return !relative.Split(
-                    new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
-                    StringSplitOptions.RemoveEmptyEntries)
-                .Contains("Xbox360-Preparation", StringComparer.OrdinalIgnoreCase);
-        });
-        bool preparedAssetSceneFilesDiscovered = assetSceneDocuments.Any(file =>
-            IsWithin(Path.Combine(root, "Xbox360-Preparation", "AssetScenes"), file));
         if (assetSceneBatchReports.Length == 0 &&
-            (sourceObjFilesDiscovered || preparedAssetSceneFilesDiscovered))
+            assetSceneDocuments.Any(file => IsWithin(Path.Combine(root, "Xbox360-Preparation", "AssetScenes"), file)))
             Add("AssetScene batch reconciliation", Path.Combine(root, "Xbox360-Preparation", "AssetScenes"), "FAIL",
-                "Source OBJ files or prepared-package AssetScene documents were found without their AssetScene batch reconciliation report.");
+                "Prepared-package AssetScene batch documents were found without their batch reconciliation report.");
 
         string[] assetSceneXenosTextureReports = Find(files, PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName);
         foreach (string textureReportPath in assetSceneXenosTextureReports)

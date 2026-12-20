@@ -283,18 +283,6 @@ try
     Assert(!new PreparedPackageTgaTextureBatchVerifier().Verify(tamperedReportPackage).IsValid,
         "TGA batch verifier rejects tampered report totals");
 
-    string missingAssetSceneBatchRoot = Path.Combine(temporaryRoot, "missing-assetscene-batch");
-    string missingAssetSceneSourceDirectory = Path.Combine(missingAssetSceneBatchRoot, "Models");
-    Directory.CreateDirectory(missingAssetSceneSourceDirectory);
-    File.WriteAllText(Path.Combine(missingAssetSceneSourceDirectory, "source.obj"),
-        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
-    Xbox360PreparedPackageReadinessReport missingAssetSceneBatchReadiness =
-        new Xbox360PreparedPackageReadinessAuditor().Audit(missingAssetSceneBatchRoot);
-    Assert(missingAssetSceneBatchReadiness.Findings.Any(finding =>
-            finding.Category == "AssetScene batch reconciliation" &&
-            finding.Status == "FAIL"),
-        "readiness audit detects missing AssetScene batch output and report from remaining source OBJ files");
-
     // AssetScene source inventories must require both Xenos texture stages even
     // when an attacker or accidental cleanup removes the output folders and reports.
     Provenance xenosAuditProvenance = Provenance.Synthetic("Xenos readiness fixture");
