@@ -36,8 +36,8 @@ public static class Profiles
         {
             new GameAssetFamilyProfile("model", "DX11 GHG/GSC", "little", ConfidenceLevel.Hypothesis,
                 "TTModding engine-family matrix and DX11 extraction research; exact PS4 sample not yet verified."),
-            new GameAssetFamilyProfile("animation", "NXG animation", "little", ConfidenceLevel.Hypothesis,
-                "TTGames Workshop reports Batman 3 mixes DX11 models with NXG animations; exact PS4 sample not yet verified."),
+            new GameAssetFamilyProfile("animation", "NXG animation", "unknown", ConfidenceLevel.Hypothesis,
+                "TTGames Workshop reports Batman 3 mixes DX11 models with NXG animations; animation byte order is not established without a platform sample."),
             new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
                 "Community TSH documentation identifies v4 as introduced with LEGO Batman 3; platform-specific payload equivalence is unverified.")
         }
@@ -55,8 +55,8 @@ public static class Profiles
         {
             new GameAssetFamilyProfile("model", "NXG GHG/GSC", "big", ConfidenceLevel.Hypothesis,
                 "Community TT Games platform/file-family observations; exact Xbox 360 sample not yet verified."),
-            new GameAssetFamilyProfile("animation", "NXG animation", "big", ConfidenceLevel.Hypothesis,
-                "NXG animation family reported for Batman 3; exact Xbox 360 sample not yet verified."),
+            new GameAssetFamilyProfile("animation", "NXG animation", "unknown", ConfidenceLevel.Hypothesis,
+                "NXG animation family reported for Batman 3; animation byte order is not established without a retail Xbox 360 sample."),
             new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
                 "Community TSH documentation identifies v4 as introduced with LEGO Batman 3; platform-specific payload equivalence is unverified.")
         }
