@@ -1330,3 +1330,10 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added synthetic tests for successful INFO/NTBL extraction and a malicious oversized INFO string length. Updated the WPF inspector status summary to show parsed INFO/NTBL counts.
 - This is metadata-only parsing based on NXG-era community documentation. It does not validate outer RESH/block extents or parse geometry; retail Batman 3 samples remain required.
 - Windows CI verification pending.
+
+
+## 2026-12-20 — Second DX11 MESH implementation reviewed
+
+- Inspected the MIT-licensed TTGames Explorer Rebirth NuRenderMesh implementation. Its >=0xAD path uses big-endian buffer headers/descriptors and little-endian BinaryReader methods for vertex floats/halves; its index decoder is explicitly unfinished and its index-size handling is not reliable.
+- This conflicts with the older decompiled ExtractDx11MESH implementation, which routes vertex/index reads through BigEndianBitConverter. The community forum only says DX11 changed the byte order relative to NXG without stating direction.
+- Kept the PS4 model byte-order profile unknown and documented both implementations separately. No endian-specific DX11 vertex decoder has been added based on guesswork.
