@@ -195,7 +195,6 @@ public static class TtGamesMeshAfRawPayloadExporter
         }
     }
 
-
     private static void VerifyArchive(
         string archivePath,
         IReadOnlyList<TtGamesRawPayloadExportEntry> expectedPayloads,
@@ -227,6 +226,7 @@ public static class TtGamesMeshAfRawPayloadExporter
 
             bool isManifest = entry.FullName.Equals("manifest.json", StringComparison.Ordinal);
             bool isStructure = entry.FullName.Equals("structure.json", StringComparison.Ordinal);
+            TtGamesRawPayloadExportEntry? expected = null;
             if (isManifest)
             {
                 if (manifestFound)
@@ -239,7 +239,7 @@ public static class TtGamesMeshAfRawPayloadExporter
                     throw new InvalidDataException("Raw-payload archive contains duplicate structure.json entries.");
                 structureFound = true;
             }
-            else if (!expectedByName.TryGetValue(entry.FullName, out TtGamesRawPayloadExportEntry? expected))
+            else if (!expectedByName.TryGetValue(entry.FullName, out expected))
             {
                 throw new InvalidDataException(
                     $"Raw-payload archive contains unexpected entry '{entry.FullName}'.");
@@ -265,7 +265,10 @@ public static class TtGamesMeshAfRawPayloadExporter
                     $"Raw-payload archive entry '{entry.FullName}' has an invalid or empty read-back length.");
             if (!isManifest && !isStructure)
             {
-                if (bytesRead != expected!.Length)
+                if (expected is null)
+                    throw new InvalidDataException(
+                        $"Raw-payload archive entry '{entry.FullName}' has no expected source-range metadata.");
+                if (bytesRead != expected.Length)
                     throw new InvalidDataException(
                         $"Raw-payload archive entry '{entry.FullName}' length does not match its source range.");
                 string actualHash = Convert.ToHexString(hash!.GetHashAndReset());
