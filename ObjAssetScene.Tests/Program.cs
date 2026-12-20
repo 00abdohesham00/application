@@ -923,14 +923,15 @@ f 1 2 3
 
     byte[] BuildSyntheticTsh(bool appendUnexpectedBytes)
     {
-        const int tableOffset = 16;
+        const int tableOffset = 24;
         const int entryOffset = tableOffset + 20;
         const int atlasOffset = entryOffset + 56;
         int trailingBytes = appendUnexpectedBytes ? 4 : 0;
         byte[] bytes = new byte[atlasOffset + 128 + 8 + trailingBytes];
         Encoding.ASCII.GetBytes(".CC4").CopyTo(bytes, 4);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8, 4), 1);
-        Encoding.ASCII.GetBytes(".CC4").CopyTo(bytes, 12);
+        Encoding.ASCII.GetBytes("HSERHSER").CopyTo(bytes, 8);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(16, 4), 1);
+        Encoding.ASCII.GetBytes(".CC4").CopyTo(bytes, 20);
         Encoding.ASCII.GetBytes("HSXTHSXT").CopyTo(bytes, tableOffset);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(tableOffset + 8, 4), 4);
         Encoding.ASCII.GetBytes("ROTV").CopyTo(bytes, tableOffset + 12);
