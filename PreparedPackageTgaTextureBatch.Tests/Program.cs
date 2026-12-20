@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PortingStudio.Services;
+using PortingStudio.Core;
 
 string temporaryRoot = Path.Combine(
     Path.GetTempPath(), "PortingStudio.PreparedTgaBatch.Tests." + Guid.NewGuid().ToString("N"));
@@ -281,6 +282,73 @@ try
     File.WriteAllText(reportResult.ReportPath!, report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     Assert(!new PreparedPackageTgaTextureBatchVerifier().Verify(tamperedReportPackage).IsValid,
         "TGA batch verifier rejects tampered report totals");
+
+    // AssetScene source inventories must require both Xenos texture stages even
+    // when an attacker or accidental cleanup removes the output folders and reports.
+    Provenance xenosAuditProvenance = Provenance.Synthetic("Xenos readiness fixture");
+    var xenosAuditScene = new AssetScene
+    {
+        Name = "xenos-audit-fixture",
+        Textures = new[]
+        {
+            new TextureAsset("texture:rgba", "rgba", xenosAuditProvenance,
+                SurfaceKind.Texture2D, TextureFormat.Rgba8, ColorSpace.Srgb, AlphaMode.None,
+                MemoryLayout.Linear, 4, 4, 1, 1,
+                new[] { new MipLevel(0, 4, 4, 1, 0, 64) }, new byte[64]),
+            new TextureAsset("texture:bc1", "bc1", xenosAuditProvenance,
+                SurfaceKind.Texture2D, TextureFormat.Bc1, ColorSpace.Srgb, AlphaMode.None,
+                MemoryLayout.Linear, 4, 4, 1, 1,
+                new[] { new MipLevel(0, 4, 4, 1, 0, 8) }, new byte[8])
+        }
+    };
+    string missingXenosPackage = Path.Combine(temporaryRoot, "missing-assetscene-xenos");
+    string missingXenosSceneDirectory = Path.Combine(missingXenosPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(missingXenosSceneDirectory);
+    File.WriteAllBytes(Path.Combine(missingXenosSceneDirectory,
+        "xenos-fixture.assetscene.v1.json"), AssetSceneJson.Serialize(xenosAuditScene));
+    Xbox360PreparedPackageReadinessReport missingXenosReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(missingXenosPackage);
+    Assert(missingXenosReadiness.Findings.Count(finding =>
+            finding.Category == "AssetScene Xenos stage completeness" &&
+            finding.Status == "FAIL") == 2 &&
+        !missingXenosReadiness.IsInternallyConsistent,
+        "readiness audit detects both absent Xenos texture stages from embedded AssetScene sources");
+
+    string texturelessPackage = Path.Combine(temporaryRoot, "textureless-assetscene");
+    string texturelessSceneDirectory = Path.Combine(texturelessPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(texturelessSceneDirectory);
+    File.WriteAllBytes(Path.Combine(texturelessSceneDirectory, "empty.assetscene.v1.json"),
+        AssetSceneJson.Serialize(new AssetScene { Name = "textureless-fixture" }));
+    Xbox360PreparedPackageReadinessReport texturelessReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(texturelessPackage);
+    Assert(!texturelessReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos stage completeness"),
+        "textureless AssetScenes do not require Xenos texture stages");
+
+    string completeXenosPackage = Path.Combine(temporaryRoot, "complete-assetscene-xenos");
+    string completeXenosSceneDirectory = Path.Combine(completeXenosPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(completeXenosSceneDirectory);
+    File.WriteAllBytes(Path.Combine(completeXenosSceneDirectory,
+        "xenos-fixture.assetscene.v1.json"), AssetSceneJson.Serialize(xenosAuditScene));
+    _ = new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+        completeXenosPackage, Xbox360TextureEndianMode.Swap8In32);
+    _ = new PreparedPackageAssetSceneXenosBlockTextureBatchService().Convert(
+        completeXenosPackage, Xbox360TextureEndianMode.Swap8In32);
+    Xbox360PreparedPackageReadinessReport completeXenosReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(completeXenosPackage);
+    Assert(completeXenosReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos texture batch reconciliation" &&
+            finding.Status == "PASS") &&
+        completeXenosReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos BC texture batch reconciliation" &&
+            finding.Status == "PASS") &&
+        !completeXenosReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos stage completeness" &&
+            finding.Status == "FAIL"),
+        "readiness audit accepts independently verified RGBA and BC AssetScene Xenos batches");
 
     Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
 }
