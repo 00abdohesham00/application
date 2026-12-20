@@ -1337,3 +1337,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Inspected the MIT-licensed TTGames Explorer Rebirth NuRenderMesh implementation. Its >=0xAD path uses big-endian buffer headers/descriptors and little-endian BinaryReader methods for vertex floats/halves; its index decoder is explicitly unfinished and its index-size handling is not reliable.
 - This conflicts with the older decompiled ExtractDx11MESH implementation, which routes vertex/index reads through BigEndianBitConverter. The community forum only says DX11 changed the byte order relative to NXG without stating direction.
 - Kept the PS4 model byte-order profile unknown and documented both implementations separately. No endian-specific DX11 vertex decoder has been added based on guesswork.
+
+
+## 2026-12-20 — Bounded NuRenderMesh MESH 0xAF layout inspection
+
+- Added a separate bounded reader for the newer NuRenderMesh-style MESH layout used by community tooling for versions >=0xAD. It checks the preceding outer block size, inner version/size fields, vertex/index buffer array counts, DXTV descriptor forms and known attribute widths, raw payload extents, draw fields and trailing bytes.
+- The GHG/GSC inspector now invokes this reader for candidate MESH versions >=0xAD and includes parsed summaries in its JSON output. Failed candidate parses become warnings rather than aborting inventory.
+- Added synthetic tests for MESH 0xAF vertex/index buffer summaries and raw data offsets, truncated outer extents, unknown attribute types, unsupported index widths, cancellation, and end-to-end inventory integration.
+- This is structural inspection only. Vertex/index values are not decoded and no AssetScene geometry is produced; endian/index semantics remain unresolved pending retail PS4/Xbox 360 samples.
+- Windows CI verification pending.
