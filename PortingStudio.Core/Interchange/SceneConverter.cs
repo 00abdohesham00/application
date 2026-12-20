@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 
 namespace PortingStudio.Core;
 
@@ -125,7 +126,7 @@ public static class SceneConverter
             clipSide.Add(new ClipSidecar(clip.Id, clip.Name, clip.Provenance, clip.DurationSeconds, clip.Channels));
         }
 
-        byte[] blob = bb.Build();
+        byte[] blob = bb.Build(cancellationToken);
         long len = blob.Length;
         var meshes = new List<SceneMesh>();
         foreach (var p in pending)
@@ -195,17 +196,30 @@ public static class SceneConverter
             Textures = a.Textures.Select(t => new SceneTexture
             {
                 Id = t.Id, Name = t.Name, Format = t.Format.ToString(), Width = t.Width, Height = t.Height,
-                SourcePath = t.Provenance.Source?.LogicalPath, ContentSha256 = SafeIo.Sha256Hex(t.Data),
+                SourcePath = t.Provenance.Source?.LogicalPath, ContentSha256 = HashBytes(t.Data, cancellationToken),
             }).ToList(),
         };
         var side = new SceneSidecar
         {
-            Name = a.Name, GameProfileId = a.GameProfileId, BufferLength = len, BufferSha256 = SafeIo.Sha256Hex(blob),
+            Name = a.Name, GameProfileId = a.GameProfileId, BufferLength = len, BufferSha256 = HashBytes(blob, cancellationToken),
             Meshes = meshSide, Textures = texSide, Materials = matSide, Skeletons = sklSide, Clips = clipSide,
         };
         foreach (var i in SceneValidator.Validate(scene, cancellationToken).Issues)
             rep.Error(DiagnosticKind.Invalid, "SCN-" + i.Code, i.Path, i.Message);
         return new AssetToSceneResult(scene, side, blob, rep);
+    }
+
+    private static string HashBytes(ReadOnlySpan<byte> data, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        const int chunkSize = 1024 * 1024;
+        for (int offset = 0; offset < data.Length; offset += chunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(data.Slice(offset, Math.Min(chunkSize, data.Length - offset)));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
     private static string BoneId(string skeletonId, int index) => $"{skeletonId}/bone{index}";
@@ -246,7 +260,7 @@ public static class SceneConverter
             if (buffers == null) { rep.Error(DiagnosticKind.Missing, "BUF-MISSING", scene.SourceAsset, "A sidecar was supplied without the buffer set."); return new SceneToAssetResult(null, rep); }
             if (sidecar.Schema != SceneSidecar.CurrentSchema) { rep.Error(DiagnosticKind.Invalid, "SC-SCHEMA", scene.SourceAsset, $"Unsupported sidecar schema '{sidecar.Schema}'."); return new SceneToAssetResult(null, rep); }
             if (sidecar.BufferLength != buffers.Length) rep.Error(DiagnosticKind.Invalid, "BUF-LENGTH", scene.SourceAsset, $"Buffer length {buffers.Length} does not match sidecar ({sidecar.BufferLength}).");
-            else if (!string.Equals(SafeIo.Sha256Hex(buffers), sidecar.BufferSha256, StringComparison.OrdinalIgnoreCase)) rep.Error(DiagnosticKind.Invalid, "BUF-HASH", scene.SourceAsset, "Buffer SHA-256 does not match the sidecar.");
+            else if (!string.Equals(HashBytes(buffers, cancellationToken), sidecar.BufferSha256, StringComparison.OrdinalIgnoreCase)) rep.Error(DiagnosticKind.Invalid, "BUF-HASH", scene.SourceAsset, "Buffer SHA-256 does not match the sidecar.");
             if (rep.HasErrors) return new SceneToAssetResult(null, rep);
         }
         else if (buffers != null)
@@ -302,7 +316,7 @@ public static class SceneConverter
             if (!SceneBuffers.TrySlice(buffers!, ts.Offset, ts.Length, out var data)) { rep.Error(DiagnosticKind.Invalid, "SC-RANGE", ts.Id, "Texture data range lies outside the buffer set."); continue; }
             if (st.Width != ts.Width || st.Height != ts.Height || st.Format != ts.Format.ToString())
             { rep.Error(DiagnosticKind.Invalid, "TEX-SCENE-MISMATCH", ts.Id, "SceneModel texture dimensions/format disagree with the sidecar."); continue; }
-            if (!string.IsNullOrEmpty(st.ContentSha256) && !string.Equals(st.ContentSha256, SafeIo.Sha256Hex(data.Span), StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(st.ContentSha256) && !string.Equals(st.ContentSha256, HashBytes(data.Span, cancellationToken), StringComparison.OrdinalIgnoreCase))
             { rep.Error(DiagnosticKind.Invalid, "TEX-HASH", ts.Id, "Texture content hash in the SceneModel does not match the buffer data."); continue; }
             textures.Add(new TextureAsset(ts.Id, st.Name, ProvFor(ts.Id, ts.Provenance), ts.Kind, ts.Format, ts.ColorSpace, ts.Alpha, ts.Layout, ts.Width, ts.Height, ts.Depth, ts.ArraySize, ts.Mips, data.ToArray()));
         }
