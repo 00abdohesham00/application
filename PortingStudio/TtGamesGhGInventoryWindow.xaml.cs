@@ -301,8 +301,9 @@ public partial class TtGamesGhGInventoryWindow : Window
                 buffer.VertexCount > 0 &&
                 buffer.Attributes.Count(attribute => attribute.Semantic == 0) == 1 &&
                 buffer.Attributes.Any(attribute => attribute.Semantic == 0 &&
-                    attribute.Type == 3 && attribute.SizeBytes == 12 &&
-                    attribute.Offset <= buffer.Stride - 12)));
+                    ((attribute.Type == 3 && attribute.SizeBytes == 12) ||
+                     (attribute.Type == 4 && attribute.SizeBytes == 16)) &&
+                    attribute.Offset <= buffer.Stride - attribute.SizeBytes)));
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
 
