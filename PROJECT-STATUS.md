@@ -1,8 +1,8 @@
 ## 2026-12-20 — Correct DX11-to-NXG per-field byte-order profile
 
-- Directly compared the decompiled DX11 and NXG MESH 0xAF readers. Both use big-endian structural fields, but the inspected DX11 path reads vertex float/half scalars as big-endian and 16-bit indices as host-little-endian; the NXG path reads vertex float/half scalars as host-little-endian and 16-bit indices as big-endian.
+- Directly compared the decompiled DX11 and NXG MESH 0xAF readers. Both use big-endian structural fields. The inspected DX11 path reads float vectors and 16-bit indices through host-little-endian BitConverter methods; its half conversion is delegated to an unavailable helper DLL. The NXG path reads float/half vectors and 16-bit indices through BigEndianBitConverter.
 - The NXG path also carries per-vertex-list offsets and uses a different relative-position record layout. These differences require separate source and target readers/writers; the DX11 reader must not be reused as an NXG writer.
-- Corrected `Profiles.cs`: PS4 model byte order remains unknown at profile level because the newer NuRenderMesh path disagrees with the legacy DX11 path; the Xbox 360 NXG model profile now records mixed per-field byte order as a community-tool hypothesis rather than a global big-endian rule. Added a profile regression assertion.
+- Corrected `Profiles.cs`: PS4 model byte order remains unknown at profile level because the newer NuRenderMesh path disagrees with the legacy DX11 path; the Xbox 360 NXG model profile now records big-endian multi-byte numeric fields as a community-tool hypothesis. Added a profile regression assertion.
 - Research sources and limitations are documented in `docs/TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md` and `docs/TT_GAMES_LB3_ASSET_FAMILY_RESEARCH.md`. No paired Batman 3 retail samples have verified these byte-order behaviors.
 
 ## 2026-12-20 — Bounded legacy DX11 MESH 0xAF structural reader and inspector integration
@@ -24,7 +24,7 @@
 
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
-- Inspected the decompiled ExtractDx11MESH inheritance chain rather than relying only on the tool's top-level reader. The legacy 0xAF path reads structural fields and float/half vertex scalars as big-endian, but its inherited DX11 index-list override reads 16-bit index values with host `BitConverter.ToUInt16` (little-endian on Windows/.NET).
+- Inspected the decompiled ExtractDx11MESH inheritance chain rather than relying only on the tool's top-level reader. The legacy 0xAF path reads structural fields as big-endian, float vectors and 16-bit index values with host BitConverter methods (little-endian on Windows/.NET), and half vectors through Half.ToHalf in an unavailable helper DLL (byte order unresolved).
 - Corrected the earlier broad byte-order statement in `docs/TT_GAMES_DX11_MESH_AF_RESEARCH.md` and recorded the exact cursor/reference-counter details in `docs/TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md`.
 - The old tool initializes its shared reference counter to 5; per-part and relative-position records also advance it. Its relative-position sentinel scan is unbounded and must not be copied as-is.
 - This is reverse-engineering evidence from decompiled community tooling, not validation against a retail Batman 3 PS4 sample. No production decoder or geometry conversion is claimed. Documentation-only CI has not yet been observed.
@@ -1374,7 +1374,7 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 ## 2026-12-20 — Second DX11 MESH implementation reviewed
 
 - Inspected the MIT-licensed TTGames Explorer Rebirth NuRenderMesh implementation. Its >=0xAD path uses big-endian buffer headers/descriptors and little-endian BinaryReader methods for vertex floats/halves; its index decoder is explicitly unfinished and its index-size handling is not reliable.
-- This conflicts with the older decompiled ExtractDx11MESH implementation, which routes vertex/index reads through BigEndianBitConverter. The community forum only says DX11 changed the byte order relative to NXG without stating direction.
+- The legacy DX11 and NXG part-oriented readers show field-specific payload byte-order differences: DX11 float/index reads are host-little-endian, NXG float/half/index reads are big-endian; the legacy DX11 half helper is unresolved. The forum reports a DX11-vs-NXG change but does not specify direction.
 - Kept the PS4 model byte-order profile unknown and documented both implementations separately. No endian-specific DX11 vertex decoder has been added based on guesswork.
 
 
@@ -1425,3 +1425,10 @@ The declared index-size field is used provisionally as a byte width only to boun
 - NTBL (LBTN) is a 32-bit-sized region containing null-terminated ASCII names, not a single length-prefixed UTF-8 string. The reader now preserves the bounded raw region, including separators.
 - Corrected the NuRenderMesh integration fixture to include the full 193-byte mesh scene block size.
 - Focused Windows CI is pending. The metadata parsers are still candidate-marker based; they do not prove chunk boundaries or validate retail game files.
+
+
+## 2026-12-20 — Per-field endianness correction and NXG parser alignment
+
+- Corrected the previous byte-order summary after inspecting both decompiled MESH2E implementations. DX11 structural fields are big-endian, float vectors and 16-bit indices use host-little-endian BitConverter methods, and the bundled half helper is unresolved. NXG structural fields, float/half vectors and 16-bit indices use BigEndianBitConverter. The NXG model profile is therefore big-endian for multi-byte numeric fields (hypothesis), not mixed.
+- The NXG relative-position empty-record branch includes a five-byte prefix followed by a four-byte size preamble. The NXG reader now bounds both fields, and tests cover empty and non-empty relative-position records separately.
+- The legacy DX11 and NXG readers remain opt-in diagnostics. Neither decodes payloads, creates AssetScene geometry, nor writes native Xbox 360 NXG resources. Paired retail Batman 3 samples remain required.
