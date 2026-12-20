@@ -123,7 +123,7 @@ public sealed class TtGamesGhGChunkInventoryReader
             uint version = ReadBigEndianVersion(data, offset, fourCc);
             observations.Add(new(
                 fourCc, version, offset, "big-endian",
-                fourCc != "MESH" || CommunityObservedMeshVersions.Contains(version)));
+                fourCc == "MESH" && CommunityObservedMeshVersions.Contains(version)));
         }
         return observations;
     }
