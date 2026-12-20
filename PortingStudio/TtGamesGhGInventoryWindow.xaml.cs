@@ -233,14 +233,14 @@ public partial class TtGamesGhGInventoryWindow : Window
             summary.Parts.Any(part =>
                 part.VertexCount > 0 &&
                 part.VertexListIds.Any(id => summary.VertexLists.Any(
-                    list => list.Id == id && list.Attributes.Any(attribute => attribute.Semantic == 0))) &&
+                    list => list.Id == id && list.Attributes.Any(attribute => attribute.Semantic == 0 && attribute.Type == 3))) &&
                 summary.IndexLists.Any(list => list.Id == part.IndexListId))) ||
         inventory.NxgMeshAfBlocks.Any(observation =>
             observation.Summary is { } summary &&
             summary.Parts.Any(part =>
                 part.VertexCount > 0 &&
                 part.VertexLists.Any(reference => summary.VertexLists.Any(
-                    list => list.Id == reference.Id && list.Attributes.Any(attribute => attribute.Semantic == 0))) &&
+                    list => list.Id == reference.Id && list.Attributes.Any(attribute => attribute.Semantic == 0 && attribute.Type == 3))) &&
                 summary.IndexLists.Any(list => list.Id == part.IndexListId)));
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
