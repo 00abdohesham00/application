@@ -48,6 +48,24 @@ try
         File.Exists(Path.Combine(candidateExportPath, "candidate-export-manifest.json")) &&
         exportManifest.SourceArchiveSha256 == sourceHashBeforeExport &&
         Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(safePath))) == sourceHashBeforeExport);
+
+    var exportService = new ZipArchiveCandidateExportService();
+    var verifiedExport = exportService.VerifyExport(candidateExportPath, safePath);
+    Check("Verifies candidate export source provenance and every listed output hash", verifiedExport.ExportedFileCount == exportManifest.ExportedFileCount);
+    string tamperTarget = Path.Combine(candidateExportPath, "textures", "albedo.dds");
+    File.WriteAllText(tamperTarget, "tampered");
+    bool tamperedCandidateRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
+    catch (InvalidDataException) { tamperedCandidateRejected = true; }
+    File.WriteAllText(tamperTarget, "fixture");
+    Check("Rejects candidate export files whose bytes no longer match the manifest SHA-256", tamperedCandidateRejected);
+    string unlistedPath = Path.Combine(candidateExportPath, "unlisted.bin");
+    File.WriteAllText(unlistedPath, "unexpected");
+    bool unlistedCandidateRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
+    catch (InvalidDataException) { unlistedCandidateRejected = true; }
+    File.Delete(unlistedPath);
+    Check("Rejects unlisted files added to a candidate export directory", unlistedCandidateRejected);
     bool existingExportRejected = false;
     try { _ = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath); }
     catch (IOException) { existingExportRejected = true; }
