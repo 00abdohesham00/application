@@ -14,6 +14,7 @@ public sealed record TtGamesGhGChunkInventory(
     IReadOnlyList<TtGamesGhGChunkObservation> MeshChunks,
     IReadOnlyList<TtGamesGhGChunkObservation> TxghChunks,
     IReadOnlyList<TtGamesGhGChunkObservation> Ivl5Chunks,
+    IReadOnlyList<TtGamesGhGChunkObservation> CandidateChunks,
     IReadOnlyList<string> Warnings);
 
 /// <summary>
@@ -28,6 +29,21 @@ public sealed class TtGamesGhGChunkInventoryReader
     private static readonly HashSet<uint> CommunityObservedMeshVersions =
     [
         0x04, 0x05, 0x2E, 0x2F, 0x30, 0xA9, 0xAA, 0xAF, 0xC8
+    ];
+
+    // Reversed on-disk spellings from the community-researched GHG/GSC structure.
+    // These are candidate markers only: finding one in opaque bytes does not prove a chunk boundary.
+    private static readonly (string FourCc, byte[] Marker)[] CandidateChunkMarkers =
+    [
+        ("INFO", "OFNI"u8.ToArray()), ("NTBL", "LBTN"u8.ToArray()),
+        ("BNDS", "SDNB"u8.ToArray()), ("UMTL", "LTMU"u8.ToArray()),
+        ("LMDT", "TDML"u8.ToArray()), ("CPUS", "SUPC"u8.ToArray()),
+        ("DISP", "PSID"u8.ToArray()), ("TANB", "BNAT"u8.ToArray()),
+        ("ALA3", "3ALA"u8.ToArray()), ("PORT", "TROP"u8.ToArray()),
+        ("PINS", "SNIP"u8.ToArray()), ("BSCB", "BCSB"u8.ToArray()),
+        ("OCCB", "BCCO"u8.ToArray()), ("IVOL", "LOVI"u8.ToArray()),
+        ("HGOL", "LOGH"u8.ToArray()), ("META", "ATEM"u8.ToArray()),
+        ("WMSH", "HSMW"u8.ToArray())
     ];
 
     public TtGamesGhGChunkInventory Read(
@@ -86,12 +102,22 @@ public sealed class TtGamesGhGChunkInventoryReader
             data, "HGXT"u8, "TXGH", cancellationToken);
         List<TtGamesGhGChunkObservation> ivl5 = ReadObservations(
             data, "5LVI"u8, "IVL5", cancellationToken);
+        var candidateChunks = new List<TtGamesGhGChunkObservation>();
+        foreach ((string fourCc, byte[] marker) in CandidateChunkMarkers)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            candidateChunks.AddRange(ReadObservations(data, marker, fourCc, cancellationToken));
+            if (candidateChunks.Count > MaximumObservationsPerTag * CandidateChunkMarkers.Length)
+                throw new InvalidDataException("GHG/GSC candidate chunk inventory exceeds its aggregate observation limit.");
+        }
+        candidateChunks.Sort((left, right) => left.MarkerOffset.CompareTo(right.MarkerOffset));
 
         var warnings = new List<string>
         {
             "This is a marker/version inventory only. It does not validate chunk sizes, pointers, nested records, vertex/index buffers, skeletons or materials.",
             "The reversed FourCC byte markers and big-endian version words are community-derived observations; confirm them against the exact game/platform sample.",
             "A matching marker inside opaque payload bytes may be a false positive; offsets are leads for a full bounded chunk parser, not proof of chunk boundaries.",
+            "Candidate INFO/NTBL/BNDS/UMTL/LMDT/CPUS/DISP and related markers are inventoried from community structure notes; their presence, order and lengths are not validated.",
             "No GHG/GSC geometry is decoded or converted to NXG, DX11, PSMB or Xbox 360 native resources."
         };
         if (resourceHeaders.Count == 0)
@@ -108,7 +134,7 @@ public sealed class TtGamesGhGChunkInventoryReader
             Convert.ToHexString(SHA256.HashData(bytes)),
             resourceHeaders.AsReadOnly(), nu20Versions.AsReadOnly(),
             mesh.AsReadOnly(), txgh.AsReadOnly(), ivl5.AsReadOnly(),
-            warnings.AsReadOnly());
+            candidateChunks.AsReadOnly(), warnings.AsReadOnly());
     }
 
     private static List<TtGamesGhGChunkObservation> ReadObservations(
