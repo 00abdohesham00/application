@@ -418,7 +418,7 @@ public partial class MainWindow
 
             string[] outputs = report.Items.Select(item =>
                 item.PsmbProductionReaderValidationPassed
-                    ? $"{item.ArchivePath} -> {item.OutputPsmbPath} | {item.VerticesWritten:N0} vertices, {item.TrianglesWritten:N0} triangles | AssetScene: {(item.AssetSceneValidationPassed ? "validated" : "not imported")}"
+                    ? $"{item.ArchivePath} -> {item.OutputPsmbPath} | {item.VerticesWritten:N0} vertices, {item.TrianglesWritten:N0} triangles | materials {item.MaterialsImported:N0}, textures {item.TexturesImported:N0} | AssetScene: {(item.AssetSceneValidationPassed ? "validated" : "not imported")}"
                     : $"{item.ArchivePath} | NOT CONVERTED | {item.ConversionFailure ?? "structural or conversion validation failed"}").ToArray();
             string summary = string.Join(Environment.NewLine, new[]
             {
@@ -429,17 +429,19 @@ public partial class MainWindow
                 $"GLB content-signature candidates: {report.GlbCandidatesFound:N0}",
                 $"PSMB conversions passed production-reader validation: {report.PsmbConversionsPassed:N0}",
                 $"Typed AssetScene imports passed validation: {report.AssetSceneImportsPassed:N0}",
+                $"PBR materials imported: {report.MaterialsImported:N0}",
+                $"Decoded texture assets imported: {report.TexturesImported:N0}",
                 "",
                 "Per-file results:",
                 outputs.Length == 0 ? "No GLB candidates were converted." : string.Join(Environment.NewLine, outputs),
                 "",
-                "PSMB is an application-defined intermediate, not a native Xbox 360 mesh resource. AssetScene imports retain unknown coordinate conventions where the source format does not provide them. GLB materials, skins, morph targets and animations are not embedded in the PSMB geometry output; see each conversion audit for limitations.",
+                "PSMB is an application-defined intermediate, not a native Xbox 360 mesh resource. The separate AssetScene document now carries extracted glTF PBR factors, alpha/double-sided state and decoded BGRA8 texture assets. Sampler filtering, wrap modes, UV transforms, alternate UV sets, skins, morph targets and animations are not fully translated; see the materials.json extraction manifest and conversion audit for limitations. Unknown coordinate conventions remain unknown.",
                 "",
                 $"Conversion evidence: {Path.Combine(destination, ZipArchiveGlbCandidateConversionService.ManifestFileName)}"
             });
             InspectionText.Text = summary;
             StatusText.Text = "ZIP GLB candidate conversion complete";
-            FooterText.Text = $"Converted {report.PsmbConversionsPassed:N0}/{report.GlbCandidatesFound:N0} GLB candidates; AssetScene validated for {report.AssetSceneImportsPassed:N0}.";
+            FooterText.Text = $"Converted {report.PsmbConversionsPassed:N0}/{report.GlbCandidatesFound:N0} GLBs; AssetScene validated for {report.AssetSceneImportsPassed:N0}; imported {report.MaterialsImported:N0} materials and {report.TexturesImported:N0} textures.";
             MessageBox.Show(this, summary, "ZIP GLB candidate conversion", MessageBoxButton.OK,
                 report.PsmbConversionsPassed == report.GlbCandidatesFound && report.AssetSceneImportsPassed == report.GlbCandidatesFound
                     ? MessageBoxImage.Information : MessageBoxImage.Warning);
