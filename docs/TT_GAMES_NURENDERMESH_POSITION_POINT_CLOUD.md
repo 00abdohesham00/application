@@ -25,6 +25,7 @@ This is community-tool behavior, not a normative TT Games specification. The sou
 - Vertex count, stride, payload length, payload range and each decoded coordinate are validated. Non-finite coordinates are rejected.
 - Cancellation is checked during source reading, vertex decoding and OBJ writing.
 - A five-million-point output limit bounds the generated OBJ.
+- The source is SHA-256 verified through a streaming read; position values are then decoded directly from a seekable source stream one vertex at a time, avoiding a full-file byte-array copy and a full per-buffer Vector3 array.
 - The OBJ records explicitly state that coordinate system and units are unknown.
 
 ## Validation status
