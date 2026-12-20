@@ -1218,6 +1218,31 @@ Check("NuRenderMesh streaming position decoder honors cancellation", () =>
             new CancellationToken(true)).ToArray());
 });
 
+Check("NuRenderMesh streaming decoder observes cancellation during a large buffer", () =>
+{
+    const int vertexCount = 1025;
+    const int stride = 12;
+    byte[] payload = new byte[vertexCount * stride];
+    var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+    {
+        VertexCount = vertexCount,
+        Stride = stride,
+        DataOffset = 0,
+        DataLength = payload.Length,
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 3, 0, 12) }
+    };
+    using var inner = new MemoryStream(payload, writable: false);
+    using var cancellation = new CancellationTokenSource();
+    using var stream = new CancellationAfterBytesReadStream(
+        inner, cancellation, bytesBeforeCancellation: 1024 * stride);
+    Expect<OperationCanceledException>(() =>
+        TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+            stream, payload.Length, buffer, cancellation.Token).ToArray());
+    if (stream.BytesRead != 1024 * stride)
+        throw new Exception(
+            $"Streaming decoder read {stream.BytesRead} bytes before cancellation; expected exactly {1024 * stride}.");
+});
+
 Check("NuRenderMesh position decoder rejects unsupported position attribute types", () =>
 {
     var unsupported = nuRenderPositionSummary.VertexBuffers[0] with
@@ -1447,3 +1472,65 @@ Check("NuRenderMesh point-cloud exporter honors cancellation before publishing o
 
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
+
+internal sealed class CancellationAfterBytesReadStream : Stream
+{
+    private readonly Stream _inner;
+    private readonly CancellationTokenSource _cancellation;
+    private readonly long _bytesBeforeCancellation;
+
+    public CancellationAfterBytesReadStream(
+        Stream inner,
+        CancellationTokenSource cancellation,
+        long bytesBeforeCancellation)
+    {
+        _inner = inner;
+        _cancellation = cancellation;
+        _bytesBeforeCancellation = bytesBeforeCancellation;
+    }
+
+    public long BytesRead { get; private set; }
+    public override bool CanRead => _inner.CanRead;
+    public override bool CanSeek => _inner.CanSeek;
+    public override bool CanWrite => false;
+    public override long Length => _inner.Length;
+    public override long Position
+    {
+        get => _inner.Position;
+        set => _inner.Position = value;
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        int read = _inner.Read(buffer, offset, count);
+        ObserveRead(read);
+        return read;
+    }
+
+    public override int Read(Span<byte> buffer)
+    {
+        int read = _inner.Read(buffer);
+        ObserveRead(read);
+        return read;
+    }
+
+    private void ObserveRead(int read)
+    {
+        BytesRead += read;
+        if (BytesRead >= _bytesBeforeCancellation)
+            _cancellation.Cancel();
+    }
+
+    public override void Flush() { }
+    public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            _inner.Dispose();
+        base.Dispose(disposing);
+    }
+}
+
