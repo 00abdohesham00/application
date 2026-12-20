@@ -261,6 +261,21 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 Path.Combine(root, "Xbox360-Preparation", "AssetSceneXenosTextures"), "FAIL",
                 "AssetScene Xenos texture outputs were found without their batch reconciliation report.");
 
+        string[] assetSceneXenosBlockTextureReports = Find(files, PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName);
+        foreach (string blockTextureReportPath in assetSceneXenosBlockTextureReports)
+        {
+            Run("AssetScene Xenos BC texture batch reconciliation", blockTextureReportPath, () =>
+            {
+                PreparedPackageAssetSceneXenosBlockTextureBatchService verifier = new();
+                _ = verifier.Verify(root, blockTextureReportPath, cancellationToken);
+            }, "Source AssetScene hashes, BC payload and per-mip hashes, explicit block pitch/endian settings, resource descriptors, exact output inventory and deterministic re-encoding verified.");
+        }
+        if (assetSceneXenosBlockTextureReports.Length == 0 &&
+            Directory.Exists(Path.Combine(root, "Xbox360-Preparation", "AssetSceneXenosBlockTextures")))
+            Add("AssetScene Xenos BC texture batch reconciliation",
+                Path.Combine(root, "Xbox360-Preparation", "AssetSceneXenosBlockTextures"), "FAIL",
+                "AssetScene Xenos BC texture outputs were found without their batch reconciliation report.");
+
         bool packageIntegrityVerified = false;
         string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
         if (File.Exists(packageManifest))
