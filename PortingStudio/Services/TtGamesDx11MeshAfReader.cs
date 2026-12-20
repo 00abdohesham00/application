@@ -388,6 +388,7 @@ public sealed class TtGamesDx11MeshAfReader
         }
 
         _ = cursor.ReadUInt32($"part {partIndex} relative-position list table terminator");
+        cursor.Skip(4, $"part {partIndex} relative-position list-array preamble");
         for (int listIndex = 0; listIndex < listCount; listIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -398,9 +399,7 @@ public sealed class TtGamesDx11MeshAfReader
 
             if (recordCount == 0)
             {
-                cursor.Skip(5, $"part {partIndex} relative-position empty-record byte preamble");
                 cursor.Skip(4, $"part {partIndex} relative-position empty-record size preamble");
-                cursor.Skip(4, $"part {partIndex} relative-position empty-record data preamble");
                 uint positionByteLength = cursor.ReadUInt32(
                     $"part {partIndex} relative-position byte length");
                 if (positionByteLength > MaximumPayloadBytes)
@@ -417,6 +416,13 @@ public sealed class TtGamesDx11MeshAfReader
                 if (tupleCount > 0)
                     referenceCounterIncrements++;
 
+                uint unknownValueCount = cursor.ReadUInt32(
+                    $"part {partIndex} relative-position unknown-value count");
+                ValidateCount(unknownValueCount, MaximumRelativeRecordCount,
+                    $"part {partIndex} relative-position unknown-value count");
+                cursor.Skip(checked((long)unknownValueCount * 4),
+                    $"part {partIndex} relative-position unknown values");
+                cursor.Skip(4, $"part {partIndex} relative-position empty-record trailer");
                 referenceCounterIncrements++;
             }
             else
