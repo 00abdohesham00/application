@@ -8,6 +8,7 @@ public partial class TtGamesGhGInventoryWindow : Window
 {
     private CancellationTokenSource? _cancellation;
     private bool _busy;
+    private bool _closeWhenDone;
 
     public TtGamesGhGInventoryWindow()
     {
@@ -38,15 +39,16 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
 
         _busy = true;
-        _cancellation = new CancellationTokenSource();
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
         SetBusy(true);
         ReportBox.Clear();
         StatusText.Text = "Reading bounded source bytes and inventorying known markers...";
         try
         {
             TtGamesGhGChunkInventory result = await Task.Run(
-                () => new TtGamesGhGChunkInventoryReader().Read(source, _cancellation.Token),
-                _cancellation.Token);
+                () => new TtGamesGhGChunkInventoryReader().Read(source, cancellation.Token),
+                cancellation.Token);
             ReportBox.Text = JsonSerializer.Serialize(
                 result, new JsonSerializerOptions { WriteIndented = true });
             StatusText.Text =
@@ -68,6 +70,8 @@ public partial class TtGamesGhGInventoryWindow : Window
             _cancellation = null;
             _busy = false;
             SetBusy(false);
+            if (_closeWhenDone)
+                Close();
         }
     }
 
@@ -79,6 +83,7 @@ public partial class TtGamesGhGInventoryWindow : Window
     {
         if (_busy)
         {
+            _closeWhenDone = true;
             _cancellation?.Cancel();
             e.Cancel = true;
             StatusText.Text = "Cancelling inspection. The window will close when the bounded read stops.";
