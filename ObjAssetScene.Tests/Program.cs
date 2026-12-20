@@ -1036,6 +1036,46 @@ f 1 2 3
     catch (InvalidDataException) { truncatedGhgRejected = true; }
     Check("TT Games GHG/GSC inventory rejects a truncated MESH version word", truncatedGhgRejected);
 
+    byte[] authorBytes = Encoding.UTF8.GetBytes("TTGames Workshop");
+    byte[] dateBytes = Encoding.UTF8.GetBytes("2014-06-22");
+    byte[] nameTableBytes = Encoding.UTF8.GetBytes("body\\0cape\\0head");
+    int infoCursor = 20 + authorBytes.Length + 4 + dateBytes.Length;
+    byte[] metadataGhg = new byte[infoCursor + 12 + nameTableBytes.Length];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(metadataGhg, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(4, 4), 1);
+    Encoding.ASCII.GetBytes("OFNI").CopyTo(metadataGhg, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(12, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(16, 4), (uint)authorBytes.Length);
+    authorBytes.CopyTo(metadataGhg, 20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(20 + authorBytes.Length, 4), (uint)dateBytes.Length);
+    dateBytes.CopyTo(metadataGhg, 24 + authorBytes.Length);
+    Encoding.ASCII.GetBytes("LBTN").CopyTo(metadataGhg, infoCursor);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(infoCursor + 4, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(infoCursor + 8, 4), (uint)nameTableBytes.Length);
+    nameTableBytes.CopyTo(metadataGhg, infoCursor + 12);
+    string metadataGhgPath = Path.Combine(temp, "metadata-ghg.GHG");
+    File.WriteAllBytes(metadataGhgPath, metadataGhg);
+    TtGamesGhGChunkInventory metadataInventory =
+        new TtGamesGhGChunkInventoryReader().Read(metadataGhgPath);
+    Check("TT Games GHG/GSC inventory parses bounded INFO author/date and NTBL names",
+        metadataInventory.InfoBlocks.Single().Author == "TTGames Workshop" &&
+        metadataInventory.InfoBlocks.Single().Date == "2014-06-22" &&
+        metadataInventory.NameTables.Single().Names.SequenceEqual(new[] { "body", "cape", "head" }));
+
+    byte[] malformedMetadataGhg = new byte[32];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(malformedMetadataGhg, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(malformedMetadataGhg.AsSpan(4, 4), 1);
+    Encoding.ASCII.GetBytes("OFNI").CopyTo(malformedMetadataGhg, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(malformedMetadataGhg.AsSpan(12, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(malformedMetadataGhg.AsSpan(16, 4), 0x7FFFFFFF);
+    string malformedMetadataPath = Path.Combine(temp, "malformed-metadata-ghg.GHG");
+    File.WriteAllBytes(malformedMetadataPath, malformedMetadataGhg);
+    TtGamesGhGChunkInventory malformedMetadataInventory =
+        new TtGamesGhGChunkInventoryReader().Read(malformedMetadataPath);
+    Check("TT Games GHG/GSC inventory bounds malformed candidate INFO string lengths",
+        malformedMetadataInventory.InfoBlocks.Count == 0 &&
+        malformedMetadataInventory.Warnings.Any(warning => warning.Contains("INFO author length", StringComparison.OrdinalIgnoreCase)));
+
 }
 finally { Directory.Delete(temp, true); }
 
