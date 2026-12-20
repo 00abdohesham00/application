@@ -267,6 +267,104 @@ public partial class MainWindow
         }
     }
 
+    private async void PackageZipDdsCandidates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Select a verified ZIP candidate export directory",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select the original ZIP archive for provenance verification",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+        var outputParentDialog = new OpenFolderDialog
+        {
+            Title = "Choose the parent folder for a new DDS Xenos mip-package output directory",
+            Multiselect = false
+        };
+        if (outputParentDialog.ShowDialog(this) != true) return;
+
+        string destination = Path.Combine(outputParentDialog.FolderName,
+            Path.GetFileName(folderDialog.FolderName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) +
+            ".dds-xenos-mip-output");
+        if (Directory.Exists(destination) || File.Exists(destination))
+        {
+            MessageBox.Show(this, $"The output directory already exists and will not be overwritten:\n{destination}",
+                "ZIP DDS mip packaging", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Packaging verified ZIP DDS candidates...";
+            FooterText.Text = "Verifying archive provenance and DDS signatures, building complete supported BC mip chains, and replay-verifying each Xenos-tiled package.";
+            ZipArchiveDdsCandidateMipPackageManifest report = await Task.Run(
+                () => new ZipArchiveDdsCandidateMipPackageService().BuildVerifiedCandidatesAsync(
+                    folderDialog.FolderName, archiveDialog.FileName, destination, token), token);
+            token.ThrowIfCancellationRequested();
+
+            string[] outputs = report.Items.Select(item =>
+                item.PackageVerificationPassed
+                    ? $"{item.ArchivePath} -> {item.OutputPackageDirectory} | {item.PixelFormat} {item.Width}x{item.Height} | {item.MipCount:N0} mips | {item.TotalTiledBytes:N0} bytes | source replay passed"
+                    : $"{item.ArchivePath} | NOT PACKAGED | {item.Failure ?? "DDS structural or package verification failed"}").ToArray();
+            string summary = string.Join(Environment.NewLine, new[]
+            {
+                "VERIFIED ZIP DDS XENOS MIP PACKAGES",
+                "",
+                $"Source archive: {archiveDialog.FileName}",
+                $"Output directory: {destination}",
+                $"DDS content-signature candidates: {report.DdsCandidatesFound:N0}",
+                $"Packages verified against exported DDS sources: {report.PackagesVerified:N0}",
+                $"Mip levels packaged: {report.MipsPackaged:N0}",
+                $"Total tiled payload bytes: {report.TotalTiledBytes:N0}",
+                "",
+                "Per-file results:",
+                outputs.Length == 0 ? "No DDS candidates were packaged." : string.Join(Environment.NewLine, outputs),
+                "",
+                "Packages contain independently hashed BC1/BC2/BC3/BC5 mip payloads in Xenos tiled block order. They are intermediate asset data, not native Xbox 360 XPR/XG resources. Unsupported formats, cubemaps, arrays and volume textures are rejected rather than guessed.",
+                "",
+                $"Conversion evidence: {Path.Combine(destination, ZipArchiveDdsCandidateMipPackageService.ManifestFileName)}"
+            });
+            InspectionText.Text = summary;
+            StatusText.Text = "ZIP DDS Xenos mip packaging complete";
+            FooterText.Text = $"Verified {report.PackagesVerified:N0}/{report.DdsCandidatesFound:N0} DDS packages with {report.MipsPackaged:N0} mip levels.";
+            MessageBox.Show(this, summary, "ZIP DDS Xenos mip packaging", MessageBoxButton.OK,
+                report.PackagesVerified == report.DdsCandidatesFound
+                    ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "ZIP DDS Xenos mip packaging cancelled";
+            FooterText.Text = "Incomplete staging output was discarded; source archive and candidate export were not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP DDS Xenos mip packaging failed";
+            FooterText.Text = "No incomplete package directory was published.";
+            MessageBox.Show(this, ex.Message, "ZIP DDS Xenos mip packaging failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
     private async void ConvertZipGlbCandidates_Click(object sender, RoutedEventArgs e)
     {
         if (_zipInventoryCancellation is not null) return;
