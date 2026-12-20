@@ -160,7 +160,7 @@ public sealed class TtGamesGhGChunkInventoryReader
 
         var warnings = new List<string>
         {
-            "This is a marker/version inventory only. It does not validate chunk sizes, pointers, nested records, vertex/index buffers, skeletons or materials.",
+            "This is a bounded marker and metadata inventory. It validates candidate INFO/NTBL strings and supported NuRenderMesh-style MESH extents, but does not parse every chunk, pointer, vertex/index value, skeleton or material.",
             "The reversed FourCC byte markers and big-endian version words are community-derived observations; confirm them against the exact game/platform sample.",
             "A matching marker inside opaque payload bytes may be a false positive; offsets are leads for a full bounded chunk parser, not proof of chunk boundaries.",
             "INFO and NTBL candidates are tentatively parsed only when their documented metadata fields pass bounded length and UTF-8 checks; all other candidate markers remain inventory-only and outer block boundaries are not validated.",
