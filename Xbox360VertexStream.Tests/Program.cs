@@ -184,6 +184,30 @@ try
         File.Exists(Path.Combine(rollbackBatchSourceDirectory, "z-invalid.psmb")));
 
     var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
+
+    string missingVertexBatchReportPackage = Path.Combine(root, "missing-vertex-batch-report");
+    string missingVertexBatchSourceDirectory = Path.Combine(missingVertexBatchReportPackage,
+        "Xbox360-Preparation", "IntermediateMeshes");
+    Directory.CreateDirectory(missingVertexBatchSourceDirectory);
+    CreatePsmbFixture(Path.Combine(missingVertexBatchSourceDirectory, "source.psmb"), version: 2);
+    Check("Readiness audit detects PSMB sources without their vertex-stream batch report",
+        PreparedPackageVertexStreamBatchService.HasSources(missingVertexBatchReportPackage) &&
+        readinessAuditor.Audit(missingVertexBatchReportPackage).Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "FAIL"));
+
+    string orphanVertexBatchOutputPackage = Path.Combine(root, "orphan-vertex-batch-output");
+    Directory.CreateDirectory(Path.Combine(orphanVertexBatchOutputPackage,
+        "Xbox360-Preparation", "VertexStreams"));
+    Check("Readiness audit detects orphaned vertex-stream batch output without its report",
+        readinessAuditor.Audit(orphanVertexBatchOutputPackage).Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "FAIL"));
+
+    string noVertexBatchPackage = Path.Combine(root, "no-vertex-batch-required");
+    Directory.CreateDirectory(noVertexBatchPackage);
+    Check("Readiness audit accepts packages with neither PSMB sources nor vertex-stream batch outputs",
+        readinessAuditor.Audit(noVertexBatchPackage).Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS"));
+
     Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
     string orphanStaticPackage = Path.Combine(root, "orphan-static-stream-package");
     DirectoryCopy(integratedPackage, orphanStaticPackage);
