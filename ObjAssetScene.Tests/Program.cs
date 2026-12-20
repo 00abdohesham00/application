@@ -1276,7 +1276,7 @@ f 1 2 3
             bytes.Add(3);    // vec3float (12 bytes)
             bytes.Add(0);    // packed offset
             Zeroes(6);       // descriptor trailer
-            Zeroes(36);      // raw vertex payload
+            for (int value = 1; value <= 36; value++) bytes.Add((byte)value); // raw DX11 vertex payload
             U32(0);          // new-list trailer
         }
         void NewIndexList()
@@ -1331,6 +1331,8 @@ f 1 2 3
         legacyDx11Summary.VertexLists.Single().VertexCount == 3 &&
         legacyDx11Summary.VertexLists.Single().Stride == 12 &&
         legacyDx11Summary.VertexLists.Single().DataLength == 36 &&
+        legacyDx11MeshAf.AsSpan(checked((int)legacyDx11Summary.VertexLists.Single().DataOffset), 36)[0] == 1 &&
+        legacyDx11MeshAf.AsSpan(checked((int)legacyDx11Summary.VertexLists.Single().DataOffset), 36)[35] == 36 &&
         legacyDx11Summary.IndexLists.Count == 1 &&
         legacyDx11Summary.IndexLists.Single().Id == 6 &&
         legacyDx11Summary.IndexLists.Single().IndexCount == 3 &&
@@ -1496,7 +1498,7 @@ f 1 2 3
             bytes.Add(0);    // position semantic
             bytes.Add(3);    // vec3float (12 bytes)
             bytes.Add(0);    // packed offset
-            Zeroes(36);      // raw vertex payload
+            for (int value = 0x41; value < 0x41 + 36; value++) bytes.Add((byte)value); // raw NXG vertex payload
             U32(12);         // per-list byte offset -> one vertex
         }
         void NewIndexList()
@@ -1556,6 +1558,8 @@ f 1 2 3
         nxgMeshAfSummary.VertexLists.Single().Id == 5 &&
         nxgMeshAfSummary.VertexLists.Single().Stride == 12 &&
         nxgMeshAfSummary.VertexLists.Single().DataLength == 36 &&
+        nxgMeshAf.AsSpan(checked((int)nxgMeshAfSummary.VertexLists.Single().DataOffset), 36)[0] == 0x41 &&
+        nxgMeshAf.AsSpan(checked((int)nxgMeshAfSummary.VertexLists.Single().DataOffset), 36)[35] == 0x64 &&
         nxgMeshAfSummary.IndexLists.Single().Id == 6 &&
         nxgMeshAfSummary.IndexLists.Single().IndexCount == 3 &&
         nxgMeshAfSummary.IndexLists.Single().DataLength == 6);
