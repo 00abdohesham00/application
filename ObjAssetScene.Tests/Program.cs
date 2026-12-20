@@ -1513,6 +1513,12 @@ f 1 2 3
         nxgMeshAfSummary.FinalReferenceCounter == 11 &&
         nxgMeshAfSummary.ParsedEndOffset == nxgMeshAf.Length);
 
+    TtGamesDx11MeshAfSummary dx11InterpretationOfNxg =
+        new TtGamesDx11MeshAfReader().Read(nxgMeshAf, 0);
+    Check("MESH 0xAF version alone cannot choose DX11 versus NXG vertex-offset semantics",
+        dx11InterpretationOfNxg.Parts.Single().VertexOffset == 0 &&
+        nxgMeshAfSummary.Parts.Single().VertexLists.Single().EffectiveVertexOffset == 1);
+    
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
         nxgMeshAfSummary.VertexLists.Single().DataOffset +
