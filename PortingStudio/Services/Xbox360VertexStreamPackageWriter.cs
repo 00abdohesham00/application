@@ -196,16 +196,11 @@ public sealed class Xbox360VertexStreamPackageWriter
             }
 
             Xbox360VertexStreamPackageVerificationReport verification =
-                new Xbox360VertexStreamPackageVerifier().Verify(staging, cancellationToken);
+                new Xbox360VertexStreamPackageVerifier().VerifyAgainstSource(staging, source, cancellationToken);
             if (!verification.IsValid)
                 throw new InvalidDataException(
-                    "The staged vertex-stream package failed read-back verification: " +
+                    "The staged vertex-stream package failed source-aware read-back verification: " +
                     string.Join("; ", verification.Issues.Take(8)));
-
-            // Hashes prove that the files match their manifest, but not that
-            // those files faithfully encode this PSMB. Compare every decoded
-            // payload value against the in-memory source document before publish.
-            ValidatePayloadsAgainstSource(staging, document, records, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(output) || File.Exists(output))
