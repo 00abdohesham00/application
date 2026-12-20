@@ -1213,7 +1213,7 @@ f 1 2 3
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().IndexBuffers.Single().IndexCount == 3);
 
  
-    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false, uint relativeTupleCount = 0, uint relativeUnknownValueCount = 0)
+    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false, uint relativeTupleCount = 0, uint relativeUnknownValueCount = 0, byte[]? opaqueByteRegion = null)
     {
         var bytes = new List<byte>();
         void U32(uint value)
@@ -1240,7 +1240,8 @@ f 1 2 3
             U16(0); // required zero
             U32(3); // vertex count
             U32(0); // unknown word
-            U32(0); // unknown byte-region length
+            U32((uint)(opaqueByteRegion?.Length ?? 0)); // opaque byte-region length
+            if (opaqueByteRegion is not null) bytes.AddRange(opaqueByteRegion);
             U32(includeRelativePositionList ? 1u : 0u); // relative-position flag
             if (includeRelativePositionList)
             {
@@ -1441,7 +1442,7 @@ f 1 2 3
     Check("Legacy DX11 MESH 0xAF bounds the trailing relative-position unknown-value array",
         legacyUnknownCountRejected);
 
-    byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
+    byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false, byte[]? opaqueByteRegion = null)
     {
         var bytes = new List<byte>();
         void U32(uint value)
@@ -1468,7 +1469,8 @@ f 1 2 3
             U16(0); // required zero
             U32(2); // draw two vertices from effective vertex offset 1
             U32(0); // unknown word
-            U32(0); // unknown byte-region length
+            U32((uint)(opaqueByteRegion?.Length ?? 0)); // opaque byte-region length
+            if (opaqueByteRegion is not null) bytes.AddRange(opaqueByteRegion);
             U32(includeRelativePositionList ? 1u : 0u);
             if (includeRelativePositionList)
             {
@@ -1586,14 +1588,20 @@ f 1 2 3
         nxgMeshAfSummary.Parts[0].VertexLists.Single().EffectiveVertexOffset == 1);
 
 
+    byte[] dx11OpaqueByteRegion = [0xDE, 0xAD, 0xBE, 0xEF];
+    byte[] nxgOpaqueByteRegion = [0xBA, 0xAD, 0xF0, 0x0D];
+    byte[] dx11RawExportMesh = BuildLegacyDx11MeshAf(
+        includeReferencePart: false, out _, opaqueByteRegion: dx11OpaqueByteRegion);
+    byte[] nxgRawExportMesh = BuildNxgMeshAf(
+        includeReferencePart: false, out _, opaqueByteRegion: nxgOpaqueByteRegion);
     byte[] combinedRawPayloadSource = new byte[
-        legacyDx11MeshAf.Length + nxgMeshAf.Length + legacyRelativeAuxiliaryDataMesh.Length];
-    legacyDx11MeshAf.CopyTo(combinedRawPayloadSource, 0);
-    nxgMeshAf.CopyTo(combinedRawPayloadSource, legacyDx11MeshAf.Length);
+        dx11RawExportMesh.Length + nxgRawExportMesh.Length + legacyRelativeAuxiliaryDataMesh.Length];
+    dx11RawExportMesh.CopyTo(combinedRawPayloadSource, 0);
+    nxgRawExportMesh.CopyTo(combinedRawPayloadSource, dx11RawExportMesh.Length);
     legacyRelativeAuxiliaryDataMesh.CopyTo(
-        combinedRawPayloadSource, legacyDx11MeshAf.Length + nxgMeshAf.Length);
-    int nxgCombinedMarkerOffset = legacyDx11MeshAf.Length;
-    int relativeCombinedMarkerOffset = legacyDx11MeshAf.Length + nxgMeshAf.Length;
+        combinedRawPayloadSource, dx11RawExportMesh.Length + nxgRawExportMesh.Length);
+    int nxgCombinedMarkerOffset = dx11RawExportMesh.Length;
+    int relativeCombinedMarkerOffset = dx11RawExportMesh.Length + nxgRawExportMesh.Length;
     TtGamesDx11MeshAfSummary combinedDx11Summary =
         new TtGamesDx11MeshAfReader().Read(combinedRawPayloadSource, 0);
     TtGamesNxgMeshAfSummary combinedNxgSummary =
