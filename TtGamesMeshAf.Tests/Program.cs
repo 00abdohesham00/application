@@ -652,5 +652,127 @@ Check("GHG/GSC inventory caps aggregate decoded NTBL metadata strings", () =>
     }
 });
 
+
+
+byte[] MakeNuRenderMeshFixture(
+    out int attributeTypeOffset, out int centreXOffset,
+    out long vertexPayloadOffset, out long indexPayloadOffset)
+{
+    using var stream = new MemoryStream();
+    stream.Write(new byte[4]); // preceding outer-size word
+    long markerOffset = stream.Position;
+    stream.Write("HSEM"u8);
+    WriteU32BigEndian(stream, 0xAD);
+    WriteU32BigEndian(stream, 0); // inner size: preserved, semantics unresolved
+    WriteU32BigEndian(stream, 1); // one index buffer
+    WriteU32BigEndian(stream, 1); // one vertex buffer
+
+    WriteU32BigEndian(stream, 1); // non-empty vertex buffer
+    WriteU32BigEndian(stream, 0); // flags
+    WriteU32BigEndian(stream, 2); // vertex count
+    stream.Write("DXTV"u8);
+    WriteU32BigEndian(stream, 0x2E); // counted descriptor form
+    WriteU32BigEndian(stream, 1); // one attribute
+    stream.WriteByte(0); // position semantic
+    attributeTypeOffset = checked((int)stream.Position);
+    stream.WriteByte(3); // vec3float, 12 bytes
+    stream.WriteByte(0); // packed offset
+    stream.Write(new byte[6]); // descriptor trailer
+    vertexPayloadOffset = stream.Position;
+    foreach (float value in new[] { 1f, 2f, 3f, 4f, 5f, 6f })
+    {
+        Span<byte> bits = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(bits,
+            unchecked((uint)BitConverter.SingleToInt32Bits(value)));
+        stream.Write(bits);
+    }
+    WriteU32BigEndian(stream, 0); // array-item byte offset, semantics unresolved
+    WriteU32BigEndian(stream, 0); // word before index buffers
+
+    WriteU32BigEndian(stream, 1); // non-empty index buffer
+    WriteU32BigEndian(stream, 0); // flags
+    WriteU32BigEndian(stream, 3); // index count
+    WriteU32BigEndian(stream, 2); // declared element-size field, preserved only
+    indexPayloadOffset = stream.Position;
+    stream.Write(new byte[] { 0, 0, 0, 1, 0, 2 }); // provisional 2-byte payload extent
+
+    WriteU32BigEndian(stream, 0); // draw index-buffer offset
+    WriteU32BigEndian(stream, 3); // draw index count
+    WriteU32BigEndian(stream, 0); // draw index base
+    WriteU32BigEndian(stream, 0); // unknown draw word
+    WriteU16BigEndian(stream, 4); // primitive type, preserved only
+    WriteU32BigEndian(stream, 1); // vertex-buffer used count
+    WriteU32BigEndian(stream, 0); // instance bits
+    WriteU32BigEndian(stream, 0); // skin-matrix map value
+    stream.Write(new byte[16]); // unknown region
+    centreXOffset = checked((int)stream.Position);
+    foreach (float value in new[] { 0f, 0f, 0f, 1f, 1f, 1f })
+    {
+        Span<byte> bits = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(bits,
+            unchecked((uint)BitConverter.SingleToInt32Bits(value)));
+        stream.Write(bits);
+    }
+    WriteU32BigEndian(stream, 0); // defunct option flags
+
+    byte[] result = stream.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(0, 4),
+        checked((uint)(result.Length - markerOffset)));
+    return result;
+}
+
+byte[] nuRenderFixture = MakeNuRenderMeshFixture(
+    out int nuRenderAttributeTypeOffset, out int nuRenderCentreXOffset,
+    out long nuRenderVertexPayloadOffset, out long nuRenderIndexPayloadOffset);
+
+Check("NuRenderMesh MESH >=0xAD reader inventories bounded raw vertex/index payloads", () =>
+{
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(nuRenderFixture, 4);
+    if (summary.Version != 0xAD || summary.VertexBuffers.Count != 1 ||
+        summary.IndexBuffers.Count != 1 ||
+        summary.VertexBuffers[0].VertexCount != 2 ||
+        summary.VertexBuffers[0].Stride != 12 ||
+        summary.VertexBuffers[0].DataOffset != nuRenderVertexPayloadOffset ||
+        summary.VertexBuffers[0].DataLength != 24 ||
+        summary.IndexBuffers[0].IndexCount != 3 ||
+        summary.IndexBuffers[0].DataOffset != nuRenderIndexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 6 ||
+        summary.ParsedEndOffset != nuRenderFixture.Length ||
+        !summary.Warnings.Any(warning => warning.Contains("not been validated against a retail", StringComparison.Ordinal)))
+        throw new Exception("NuRenderMesh structural summary did not preserve the fixture's raw extents and caveat.");
+});
+
+Check("NuRenderMesh reader rejects an outer block extending past the source", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(0, 4), uint.MaxValue);
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader rejects an unknown vertex attribute type", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    invalid[nuRenderAttributeTypeOffset] = byte.MaxValue;
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader rejects non-finite draw bounds", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(nuRenderCentreXOffset, 4), 0x7FC00000);
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader rejects a truncated raw index payload or trailer", () =>
+{
+    byte[] invalid = nuRenderFixture[..^1];
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader honors pre-cancellation", () =>
+    Expect<OperationCanceledException>(() =>
+        new TtGamesNuRenderMeshBlockReader().Read(
+            nuRenderFixture, 4, new CancellationToken(true))));
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
