@@ -62,6 +62,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         uint FirstVertex,
         uint VertexCount,
         string ByteOrder,
+        IReadOnlyList<ushort> SampleValues,
         TtGamesMeshAfIndexValueDiagnosticSummary Diagnostics,
         IReadOnlyList<string> Limitations);
 
@@ -216,7 +217,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 (warnings.Count == 0 ? string.Empty : string.Join(" | ", warnings.Take(8))));
 
         var document = new ReportDocument(
-            "ttgames-mesh-index-diagnostics.v3",
+            "ttgames-mesh-index-diagnostics.v4",
             inventory.SourceFile,
             inventory.SourceBytes,
             inventory.SourceSha256,
@@ -299,7 +300,8 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 checked(indexListDataOffset + (long)firstIndex * 2),
                 indexListDeclaredByteLength,
                 firstIndex, indexCount, firstVertex, vertexCount,
-                byteOrder, diagnostics, candidate.Limitations));
+                byteOrder, rawIndices.Take(16).ToArray(),
+                diagnostics, candidate.Limitations));
             analyzedValues = checked(analyzedValues + indexCount);
         }
     }

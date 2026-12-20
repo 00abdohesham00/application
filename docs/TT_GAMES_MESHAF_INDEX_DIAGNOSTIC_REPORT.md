@@ -6,7 +6,7 @@ The GHG/GSC inventory window can export a JSON report for part-index windows fro
 
 Each supported part record includes parser family, MESH marker offset and part index; referenced index-list ID and payload offsets; part index and vertex windows; parser byte order; min/max non-restart values; potential 0xFFFF restart count; competing vertex-range counts; index-count modulo three; interpretation label; and explicit limitations.
 
-Each NuRenderMesh block record includes its marker/version/outer size, raw vertex/index buffer descriptors (declared sizes, counts, stride, byte offsets and attribute descriptors), all bounded index width and byte-order hypotheses, and the block warnings. Multi-buffer cases retain the explicit skip warning rather than guessing an association.
+Each NuRenderMesh block record includes its marker/version/outer size, raw vertex/index buffer descriptors (declared sizes, counts, stride, byte offsets and attribute descriptors), all bounded index width and byte-order hypotheses (including the first 16 decoded values for candidates actually decoded), and the block warnings. Multi-buffer cases retain the explicit skip warning rather than guessing an association.
 
 The report is source-fingerprinted with the inventoried filename, byte length and SHA-256. Source hashing is performed in bounded chunks, and only the selected part-index windows are read for analysis; the exporter does not load the entire source file into a byte array. It rechecks the source fingerprint before publishing the report. It contains no decoded vertex coordinates and does not alter the source.
 
@@ -30,4 +30,4 @@ The report is evidence, not a mesh decoder:
 - NuRenderMesh index hypotheses are bounded to 250,000 indices per candidate interpretation by the underlying diagnostic analyzer.
 - Output is written to a temporary file and published only after serialization completes; cancellation does not publish a partial report.
 
-Use the report alongside the raw candidate HSEM sample archive when validating an exact retail game/platform/build. Plausible ranges are not proof of correct geometry.
+Use the report alongside the raw candidate HSEM sample archive when validating an exact retail game/platform/build. Plausible ranges are not proof of correct geometry. The 16-value previews are convenience samples only; use the raw payload export for complete binary evidence.

@@ -5,7 +5,7 @@ public sealed record TtGamesNuIndexInterpretation(
     bool FitsDeclaredOuterBlock, bool ReadsBeyondProvisionalExtent,
     uint DecodedCount, uint InRangeCount, uint OutOfRangeCount,
     uint? MinimumIndex, uint? MaximumIndex, uint? FirstOutOfRangeValue,
-    int? FirstOutOfRangeElement, string Caveat);
+    int? FirstOutOfRangeElement, IReadOnlyList<uint> SampleValues, string Caveat);
 /// <summary>Reports bounded 16/32-bit and big/little-endian index hypotheses without selecting one.</summary>
 public static class TtGamesNuRenderMeshIndexDiagnostics
 {
@@ -40,6 +40,7 @@ public static class TtGamesNuRenderMeshIndexDiagnostics
             {
                 results.Add(new(index.Index, width, order, byteLength, false,
                     byteLength > index.DataLength, 0, 0, 0, null, null, null, null,
+                    Array.Empty<uint>(),
                     "Candidate payload exceeds the provisional outer MESH boundary; no bytes were decoded."));
                 continue;
             }
@@ -47,12 +48,14 @@ public static class TtGamesNuRenderMeshIndexDiagnostics
             {
                 results.Add(new(index.Index, width, order, byteLength, true,
                     byteLength > index.DataLength, 0, 0, 0, null, null, null, null,
+                    Array.Empty<uint>(),
                     $"Candidate payload fits the provisional outer block, but {index.IndexCount:N0} indices exceed the {MaximumDiagnosticIndices:N0}-element diagnostic limit; no bytes were decoded."));
                 continue;
             }
             uint inside = 0, outside = 0;
             uint? min = null, max = null, firstBad = null;
             int? firstBadElement = null;
+            var sampleValues = new List<uint>(Math.Min(16, checked((int)index.IndexCount)));
             int offset = checked((int)index.DataOffset);
             for (uint i = 0; i < index.IndexCount; i++)
             {
@@ -64,12 +67,13 @@ public static class TtGamesNuRenderMeshIndexDiagnostics
                     : (bigEndian ? BinaryPrimitives.ReadUInt32BigEndian(bytes) : BinaryPrimitives.ReadUInt32LittleEndian(bytes));
                 min = min is null ? value : Math.Min(min.Value, value);
                 max = max is null ? value : Math.Max(max.Value, value);
+                if (sampleValues.Count < 16) sampleValues.Add(value);
                 if (value < vertexCount) inside++;
                 else { outside++; if (firstBadElement is null) { firstBadElement = checked((int)i); firstBad = value; } }
             }
             results.Add(new(index.Index, width, order, byteLength, true,
                 byteLength > index.DataLength, index.IndexCount, inside, outside, min, max,
-                firstBad, firstBadElement,
+                firstBad, firstBadElement, sampleValues.AsReadOnly(),
                 "Range fit and index-range statistics are not proof. Restart-index semantics, draw offsets, topology and retail-game correspondence remain unknown."));
         }
         return results.AsReadOnly();

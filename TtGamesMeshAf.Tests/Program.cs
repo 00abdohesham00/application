@@ -547,10 +547,13 @@ Check("index diagnostic report exports source-fingerprinted DX11 range evidence 
         JsonElement part = root.GetProperty("Parts")[0];
         JsonElement diagnostics = part.GetProperty("Diagnostics");
         if (result.PartCount != 1 || result.IndexValuesAnalyzed != 2 ||
-            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v3" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v4" ||
             root.GetProperty("SourceSha256").GetString() != inventory.SourceSha256 ||
             part.GetProperty("Parser").GetString() != "LegacyDX11MESHAF" ||
             part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
+            part.GetProperty("SampleValues").GetArrayLength() != 2 ||
+            part.GetProperty("SampleValues")[0].GetUInt16() != ushort.MaxValue ||
+            part.GetProperty("SampleValues")[1].GetUInt16() != 1 ||
             diagnostics.GetProperty("PotentialRestartValueCount").GetUInt32() != 1 ||
             diagnostics.GetProperty("ValuesWithinPartLocalRange").GetUInt32() != 1 ||
             diagnostics.GetProperty("Interpretation").GetString() != "both-local-and-source-window-candidates" ||
@@ -624,7 +627,10 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
                 item.GetProperty("ByteOrder").GetString() == "big-endian") ||
             !hypotheses.EnumerateArray().Any(item =>
                 item.GetProperty("ElementSize").GetInt32() == 4 &&
-                item.GetProperty("ByteOrder").GetString() == "little-endian"))
+                item.GetProperty("ByteOrder").GetString() == "little-endian") ||
+            hypotheses.EnumerateArray().Where(item =>
+                item.GetProperty("DecodedCount").GetUInt32() > 0).Any(item =>
+                item.GetProperty("SampleValues").GetArrayLength() != 3))
             throw new Exception("NuRenderMesh index report did not preserve all four width/byte-order hypotheses.");
     }
     finally { Directory.Delete(directory, recursive: true); }
