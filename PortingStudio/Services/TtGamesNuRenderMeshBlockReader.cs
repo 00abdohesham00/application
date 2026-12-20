@@ -196,8 +196,19 @@ public sealed class TtGamesNuRenderMeshBlockReader
             "Descriptor types 10 and 11 use 4-byte and 2-byte widths from a separate community HSEM parser solely for stride accounting; their value encodings and semantics remain opaque.",
             "Each vertex-buffer array item includes a following byte-offset word, including for empty buffers; the word is preserved but its reference/relocation semantics are unresolved."
         };
+        foreach (TtGamesNuIndexBufferSummary indexBuffer in indexBuffers)
+        {
+            if (indexBuffer.DeclaredSize == 0 || indexBuffer.DeclaredElementSize is 0 or 2)
+                continue;
+
+            warnings.Add(
+                $"Index buffer {indexBuffer.Index} declares element-size field {indexBuffer.DeclaredElementSize}, " +
+                "but this parser consumed two bytes per index. If that field is a byte width, the following draw fields " +
+                "were read from the wrong offset and must be treated as untrusted; export the full candidate HSEM block for re-analysis.");
+        }
+
         if (trailingBytes > 0)
-            warnings.Add($"The parsed NuRenderMesh fields leave {trailingBytes:N0} trailing byte(s) inside the declared outer MESH block.");
+            warnings.Add($"The parsed NuRenderMesh fields leave {trailingBytes:N0} trailing byte(s) inside the declared outer MESH block; this count may also be affected by unresolved index-buffer cursor width.");
 
         return new TtGamesNuRenderMeshBlockSummary(
             markerOffset, version, outerSize, innerSize,
