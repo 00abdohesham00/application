@@ -38,7 +38,11 @@ public sealed class AssetScenePsmBExporter
         FileSystemPathSafety.RejectReparsePoints(directory, "AssetScene PSMB output directory");
 
         var losses = new List<string>();
-        var warnings = new List<string> { "AssetScene coordinate metadata is not stored in PSMB; supply MeshCoordinateTransform explicitly when conversion is required." };
+        var warnings = new List<string>
+        {
+            "AssetScene coordinate metadata is not stored in PSMB; supply MeshCoordinateTransform explicitly when conversion is required.",
+            "UV values are preserved as supplied unless MeshCoordinateTransform.FlipTextureV is explicitly enabled; PSMB does not record a UV-origin convention."
+        };
         foreach (var mesh in scene.Meshes)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -216,7 +220,7 @@ public sealed class AssetScenePsmBExporter
         writer.Write("vt ");
         writer.Write(uv[0].ToString("R", CultureInfo.InvariantCulture));
         writer.Write(' ');
-        writer.Write((1f - uv[1]).ToString("R", CultureInfo.InvariantCulture));
+        writer.Write(uv[1].ToString("R", CultureInfo.InvariantCulture));
         writer.WriteLine();
     }
 
