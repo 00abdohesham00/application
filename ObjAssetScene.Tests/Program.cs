@@ -1366,6 +1366,26 @@ f 1 2 3
         legacyRelativeSummary.FinalReferenceCounter == 11 &&
         legacyRelativeSummary.ParsedEndOffset == legacyRelativePositionMesh.Length);
 
+
+    byte[] legacyMeshInventoryBytes = new byte[8 + legacyDx11MeshAf.Length];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(legacyMeshInventoryBytes, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        legacyMeshInventoryBytes.AsSpan(4, 4), 1);
+    legacyDx11MeshAf.CopyTo(legacyMeshInventoryBytes, 8);
+    string legacyMeshInventoryPath = Path.Combine(temp, "legacy-dx11-mesh-af.GHG");
+    File.WriteAllBytes(legacyMeshInventoryPath, legacyMeshInventoryBytes);
+    TtGamesGhGChunkInventory defaultLegacyInventory =
+        new TtGamesGhGChunkInventoryReader().Read(legacyMeshInventoryPath);
+    Check("GHG inventory leaves the ambiguous legacy DX11 MESH 0xAF parser disabled by default",
+        defaultLegacyInventory.LegacyDx11MeshAfBlocks.Count == 0);
+    TtGamesGhGChunkInventory optInLegacyInventory =
+        new TtGamesGhGChunkInventoryReader().Read(
+            legacyMeshInventoryPath, includeLegacyDx11MeshAf: true);
+    Check("GHG inventory invokes the legacy DX11 MESH 0xAF reader only when explicitly requested",
+        optInLegacyInventory.LegacyDx11MeshAfBlocks.Count == 1 &&
+        optInLegacyInventory.LegacyDx11MeshAfBlocks.Single().Summary?.Parts.Count == 2 &&
+        optInLegacyInventory.LegacyDx11MeshAfBlocks.Single().Warning is null);
+
 }
 finally { Directory.Delete(temp, true); }
 
