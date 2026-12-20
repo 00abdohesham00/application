@@ -22,7 +22,31 @@ try
         safe.AssetCandidates.Any(item => item.AssetFamily == "Texture / Console package candidate") &&
         safe.AssetCandidates.Any(item => item.AssetFamily == "Geometry / Model"));
 
-    string hostilePath = Path.Combine(root, "hostile.zip");
+
+    string inventoryReportPath = Path.Combine(root, "safe-inventory.json");
+    var inventoryFiles = new ZipArchiveInventoryReportFileService();
+    inventoryFiles.WriteAtomic(inventoryReportPath, safePath, safe);
+    var reopenedInventory = inventoryFiles.Read(inventoryReportPath);
+    Check("Persists ZIP inventory as strict JSON with a source SHA-256", reopenedInventory.Report.EntryCount == safe.EntryCount && reopenedInventory.ArchiveSha256.Length == 64);
+    var verifiedInventory = inventoryFiles.VerifyAgainstArchive(inventoryReportPath, safePath);
+    Check("Revalidates a saved ZIP inventory against the unchanged source archive", verifiedInventory.EntryCount == safe.EntryCount);
+
+    string modifiedArchivePath = Path.Combine(root, "modified.zip");
+    File.Copy(safePath, modifiedArchivePath);
+    using (var stream = new FileStream(modifiedArchivePath, FileMode.Append, FileAccess.Write)) stream.WriteByte(0x42);
+    bool changedArchiveRejected = false;
+    try { _ = inventoryFiles.VerifyAgainstArchive(inventoryReportPath, modifiedArchivePath); }
+    catch (InvalidDataException) { changedArchiveRejected = true; }
+    Check("Rejects a saved inventory when the source archive fingerprint changes", changedArchiveRejected);
+
+    string duplicateJsonPath = Path.Combine(root, "duplicate-inventory-property.json");
+    string inventoryJson = File.ReadAllText(inventoryReportPath);
+    File.WriteAllText(duplicateJsonPath, inventoryJson.Replace("\"schema\":", "\"schema\":\"tampered\",\"schema\":", StringComparison.Ordinal));
+    bool duplicateJsonRejected = false;
+    try { _ = inventoryFiles.Read(duplicateJsonPath); }
+    catch (InvalidDataException) { duplicateJsonRejected = true; }
+    Check("Rejects duplicate JSON properties in saved ZIP inventories", duplicateJsonRejected);
+\n    string hostilePath = Path.Combine(root, "hostile.zip");
     using (var stream = File.Create(hostilePath))
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
     {
