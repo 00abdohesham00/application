@@ -33,7 +33,7 @@ public sealed class TgaTextureBatchOptionsWindow : Window
         });
         panel.Children.Add(new TextBlock
         {
-            Text = "This setting applies to supported TGA textures and embedded AssetScene RGBA8/BGRA8 textures. Row pitch is padded to the next 32-pixel boundary; no game-specific format is inferred.",
+            Text = "This setting applies to supported TGA textures and embedded AssetScene RGBA8/BGRA8 and BC1/BC2/BC3/BC5 textures. RGBA8 row pitch is padded to 32 pixels; compressed block pitch is padded to 32 blocks. No game-specific format is inferred.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         });
