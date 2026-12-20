@@ -734,6 +734,21 @@ f 1 2 3
     Check("AssetScene BC batch verifier rejects modified tiled block payload bytes",
         alteredBlockPayloadRejected);
 
+    string originalBlockLayout = File.ReadAllText(generatedBlockLayoutPath);
+    string alteredBlockLayout = originalBlockLayout.Replace(
+        blockBatchResult.Items.Single().OutputSha256,
+        new string('0', 64), StringComparison.Ordinal);
+    bool alteredBlockLayoutRejected = false;
+    if (!string.Equals(alteredBlockLayout, originalBlockLayout, StringComparison.Ordinal))
+    {
+        File.WriteAllText(generatedBlockLayoutPath, alteredBlockLayout);
+        try { _ = blockBatchService.Verify(blockBatchPackageRoot, blockBatchReportPath); }
+        catch (InvalidDataException) { alteredBlockLayoutRejected = true; }
+        File.WriteAllText(generatedBlockLayoutPath, originalBlockLayout);
+    }
+    Check("AssetScene BC batch verifier rejects a tampered resource-layout package hash",
+        alteredBlockLayoutRejected);
+
     string originalBlockReport = File.ReadAllText(blockBatchReportPath);
     string alteredBlockCounter = originalBlockReport.Replace(
         "\"texturesDiscovered\": 2", "\"texturesDiscovered\": 3", StringComparison.Ordinal);
