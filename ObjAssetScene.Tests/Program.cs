@@ -1569,6 +1569,17 @@ f 1 2 3
     catch (OperationCanceledException) { nxgMeshCancelled = true; }
     Check("NXG MESH 0xAF reader honors pre-cancellation", nxgMeshCancelled);
 
+    byte[] nxgNonEmptyRelativeMeshAf = BuildNxgMeshAf(
+        includeReferencePart: false, out _, includeRelativePositionList: true,
+        includeNonEmptyRelativePositionRecord: true);
+    TtGamesNxgMeshAfSummary nxgNonEmptyRelativeSummary =
+        new TtGamesNxgMeshAfReader().Read(nxgNonEmptyRelativeMeshAf, 0);
+    Check("NXG MESH 0xAF reader traverses non-empty relative-position vector records and their 12-byte trailer",
+        nxgNonEmptyRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
+        nxgNonEmptyRelativeSummary.Parts.Single().RelativePositionLength > 0 &&
+        nxgNonEmptyRelativeSummary.FinalReferenceCounter == 10 &&
+        nxgNonEmptyRelativeSummary.ParsedEndOffset == nxgNonEmptyRelativeMeshAf.Length);
+
 
     byte[] nuMeshInventoryBytes = new byte[8 + nuMeshBlock.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(nuMeshInventoryBytes, 0);
