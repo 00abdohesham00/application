@@ -7,6 +7,10 @@ public sealed record TtGamesMeshAfPositionList(
     string Parser, string ByteOrder, int ListId, uint VertexCount,
     int Stride, long SourceOffset, IReadOnlyList<Vector3> Positions);
 
+public sealed record TtGamesMeshAfPartPositionWindow(
+    string Parser, string ByteOrder, int PartIndex, int PositionListId,
+    uint FirstVertex, uint VertexCount, IReadOnlyList<Vector3> Positions);
+
 /// <summary>
 /// Experimental position-only decoder for the source-derived DX11 and NXG MESH 0xAF
 /// layouts. It decodes only semantic position / vec3float and leaves every other
@@ -41,6 +45,37 @@ public static class TtGamesMeshAfPositionDecoder
             source, vertexList.Id, vertexList.VertexCount, vertexList.Stride,
             vertexList.DataOffset, vertexList.DataLength, vertexList.Attributes,
             bigEndian: true, "NXGMESHAF", cancellationToken);
+    }
+
+    public static TtGamesMeshAfPartPositionWindow SlicePart(
+        TtGamesMeshAfPositionList decodedPositions,
+        int partIndex,
+        uint firstVertex,
+        uint vertexCount,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(decodedPositions);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (decodedPositions.Positions is null ||
+            decodedPositions.Positions.Count != decodedPositions.VertexCount)
+            throw new InvalidDataException("Decoded position count does not match its source vertex-list metadata.");
+        if (firstVertex > decodedPositions.VertexCount ||
+            vertexCount > decodedPositions.VertexCount - firstVertex)
+            throw new InvalidDataException(
+                $"Part {partIndex} vertex window [{firstVertex}, {firstVertex + (ulong)vertexCount}) exceeds position list {decodedPositions.ListId} with {decodedPositions.VertexCount} vertices.");
+
+        var positions = new Vector3[checked((int)vertexCount)];
+        for (int index = 0; index < positions.Length; index++)
+        {
+            if ((index & 0xFFF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            positions[index] = decodedPositions.Positions[checked((int)firstVertex + index)];
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new TtGamesMeshAfPartPositionWindow(
+            decodedPositions.Parser, decodedPositions.ByteOrder, partIndex,
+            decodedPositions.ListId, firstVertex, vertexCount, positions);
     }
 
     private static TtGamesMeshAfPositionList Decode(
