@@ -358,7 +358,9 @@ public partial class TtGamesGhGInventoryWindow : Window
             block.OuterBlockSize >= 12 &&
             (long)block.OuterBlockSize + 4 <= TtGamesNuRenderMeshBlockSampleExporter.MaximumSampleBlockBytes &&
             block.MarkerOffset <= inventory.SourceBytes &&
-            (long)block.OuterBlockSize <= inventory.SourceBytes - block.MarkerOffset);
+            (long)block.OuterBlockSize <= inventory.SourceBytes - block.MarkerOffset) ||
+        inventory.MeshChunks.Any(chunk =>
+            chunk.FourCc == "MESH" && chunk.Version >= 0xAD);
 
     private static bool HasNuRenderMeshPointCloudCandidates(TtGamesGhGChunkInventory inventory) =>
         inventory.NuRenderMeshBlocks.Any(block =>
