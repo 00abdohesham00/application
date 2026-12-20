@@ -75,9 +75,18 @@ and per-file size and SHA-256 digest. It accepts only the expected sequential
 `mip-NN.bin` payload names, rejects reparse-point paths/files, caps the manifest
 at 1 MiB and checks cancellation while hashing.
 
-The verifier is intended to detect accidental corruption and malformed package
-metadata. It is not a cryptographic signature or proof of trusted provenance, and
-it does not independently certify Xbox 360 hardware layout.
+Without an original source path, the verifier detects accidental corruption and
+malformed package metadata but does not prove conversion provenance. When the
+original DDS is supplied, it additionally validates the source filename, length and
+SHA-256, regenerates the complete mip chain from the source DDS, checks each
+regenerated mip's dimensions, block layout, pitch, endian mode and allocation size
+against the manifest, and compares every regenerated tiled byte with its package
+payload. It rechecks the source hash after conversion verification. The prepared
+DDS batch pipeline uses this source-aware mode before publication and during later
+batch verification. Regression coverage recalculates a tampered mip's manifest hash
+and confirms that integrity-only verification can pass while source-aware verification
+rejects the altered payload. This is a reproducibility check for the intermediate
+format, not a cryptographic signature or certification of Xbox 360 hardware layout.
 
 The single-top-mip `DdsXbox360TextureConversionVerifier` separately verifies the
 `texture.xenos2d` output manifest and payload. It rejects duplicate JSON properties,
