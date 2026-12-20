@@ -164,7 +164,7 @@ public sealed class ZipArchiveGlbCandidateConversionService
                 {
                     AssetScenePsmBImportResult imported =
                         new AssetScenePsmBImporter().ImportToAssetScene(outputPsmb, cancellationToken);
-                    AssetSceneValidationReport validation =
+                    ValidationReport validation =
                         AssetSceneValidator.Validate(imported.Scene, cancellationToken);
                     if (!validation.IsValid)
                         throw new InvalidDataException("AssetScene validation failed after PSMB import: " +
