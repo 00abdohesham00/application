@@ -1153,6 +1153,21 @@ f 1 2 3
     catch (OperationCanceledException) { nuMeshCancelled = true; }
     Check("TT Games MESH 0xAF reader honors pre-cancellation", nuMeshCancelled);
 
+    byte[] nuMeshGhG = new byte[205];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(nuMeshGhG, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshGhG.AsSpan(4, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshGhG.AsSpan(12, 4), 189);
+    nuMeshBlock.AsSpan(nuMeshMarkerOffset, 189).CopyTo(nuMeshGhG.AsSpan(16));
+    string nuMeshGhGPath = Path.Combine(temp, "nu-render-mesh-ghg.GHG");
+    File.WriteAllBytes(nuMeshGhGPath, nuMeshGhG);
+    TtGamesGhGChunkInventory nuMeshGhGInventory =
+        new TtGamesGhGChunkInventoryReader().Read(nuMeshGhGPath);
+    Check("TT Games GHG inventory invokes bounded NuRenderMesh parser for MESH 0xAF",
+        nuMeshGhGInventory.MeshChunks.Single().Version == 0xAF &&
+        nuMeshGhGInventory.NuRenderMeshBlocks.Count == 1 &&
+        nuMeshGhGInventory.NuRenderMeshBlocks.Single().VertexBuffers.Single().VertexCount == 3 &&
+        nuMeshGhGInventory.NuRenderMeshBlocks.Single().IndexBuffers.Single().IndexCount == 3);
+
 }
 finally { Directory.Delete(temp, true); }
 
