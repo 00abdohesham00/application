@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
+using PortingStudio.Core;
 using System.Security.Cryptography;
 using PortingStudio.Services;
 
@@ -120,6 +122,106 @@ try
             item.RelativePath == "textures/valid.dds" && item.Kind == SourceAssetKind.DdsTexture && item.IsValid) &&
         signatureInspection.StructuralChecks.Any(item =>
             item.RelativePath == "textures/mislabeled.dds" && item.Kind == SourceAssetKind.GltfBinary && !item.IsValid));
+    byte[] triangleBuffer = new byte[104];
+    float[] triangleValues =
+    {
+        0, 0, 0, 1, 0, 0, 0, 1, 0,
+        0, 0, 1, 0, 0, 1, 0, 0, 1,
+        0, 0, 1, 0, 1, 0
+    };
+    for (int i = 0; i < triangleValues.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(triangleBuffer.AsSpan(i * 4, 4),
+            BitConverter.SingleToInt32Bits(triangleValues[i]));
+    BinaryPrimitives.WriteUInt16LittleEndian(triangleBuffer.AsSpan(96, 2), 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(triangleBuffer.AsSpan(98, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(triangleBuffer.AsSpan(100, 2), 2);
+    var triangleGlbDocument = new
+    {
+        asset = new { version = "2.0" },
+        buffers = new[] { new { byteLength = 102 } },
+        bufferViews = new object[]
+        {
+            new { buffer = 0, byteOffset = 0, byteLength = 36 },
+            new { buffer = 0, byteOffset = 36, byteLength = 36 },
+            new { buffer = 0, byteOffset = 72, byteLength = 24 },
+            new { buffer = 0, byteOffset = 96, byteLength = 6 }
+        },
+        accessors = new object[]
+        {
+            new { bufferView = 0, componentType = 5126, count = 3, type = "VEC3", min = new[] { 0f, 0f, 0f }, max = new[] { 1f, 1f, 0f } },
+            new { bufferView = 1, componentType = 5126, count = 3, type = "VEC3" },
+            new { bufferView = 2, componentType = 5126, count = 3, type = "VEC2" },
+            new { bufferView = 3, componentType = 5123, count = 3, type = "SCALAR" }
+        },
+        meshes = new[]
+        {
+            new
+            {
+                primitives = new[]
+                {
+                    new
+                    {
+                        attributes = new Dictionary<string, int>
+                        {
+                            ["POSITION"] = 0, ["NORMAL"] = 1, ["TEXCOORD_0"] = 2
+                        },
+                        indices = 3,
+                        mode = 4
+                    }
+                }
+            }
+        },
+        nodes = new[] { new { mesh = 0 } },
+        scenes = new[] { new { nodes = new[] { 0 } } },
+        scene = 0
+    };
+    byte[] triangleJson = JsonSerializer.SerializeToUtf8Bytes(triangleGlbDocument);
+    int triangleJsonPadding = (4 - triangleJson.Length % 4) % 4;
+    int triangleJsonLength = triangleJson.Length + triangleJsonPadding;
+    byte[] triangleGlb = new byte[12 + 8 + triangleJsonLength + 8 + triangleBuffer.Length];
+    Encoding.ASCII.GetBytes("glTF").CopyTo(triangleGlb, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(4, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(8, 4), (uint)triangleGlb.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(12, 4), (uint)triangleJsonLength);
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(16, 4), 0x4E4F534A);
+    triangleJson.CopyTo(triangleGlb, 20);
+    triangleGlb.AsSpan(20 + triangleJson.Length, triangleJsonPadding).Fill(0x20);
+    int triangleBinHeader = 20 + triangleJsonLength;
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(triangleBinHeader, 4), (uint)triangleBuffer.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(triangleBinHeader + 4, 4), 0x004E4942);
+    triangleBuffer.CopyTo(triangleGlb, triangleBinHeader + 8);
+
+    string conversionArchivePath = Path.Combine(root, "glb-conversion.zip");
+    using (var stream = File.Create(conversionArchivePath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        using (var output = zip.CreateEntry("models/triangle.glb").Open()) output.Write(triangleGlb);
+        using (var output = zip.CreateEntry("models/broken.glb").Open())
+            output.Write(new byte[] { 0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00 });
+    }
+    string conversionExportPath = Path.Combine(root, "glb-conversion-export");
+    _ = new ZipArchiveCandidateExportService().ExportCandidates(conversionArchivePath, conversionExportPath);
+    string conversionOutputPath = Path.Combine(root, "glb-conversion-output");
+    var conversionReport = new ZipArchiveGlbCandidateConversionService().ConvertVerifiedCandidates(
+        conversionExportPath, conversionArchivePath, conversionOutputPath);
+    Check("Routes verified ZIP GLB candidates through PSMB conversion and typed AssetScene validation",
+        conversionReport.GlbCandidatesFound == 2 &&
+        conversionReport.PsmbConversionsPassed == 1 &&
+        conversionReport.AssetSceneImportsPassed == 1 &&
+        conversionReport.Items.Any(item => item.ArchivePath == "models/triangle.glb" &&
+            item.StructuralValidationPassed && item.PsmbProductionReaderValidationPassed &&
+            item.AssetSceneValidationPassed && item.VerticesWritten == 3 && item.TrianglesWritten == 1) &&
+        conversionReport.Items.Any(item => item.ArchivePath == "models/broken.glb" &&
+            !item.StructuralValidationPassed && !item.PsmbProductionReaderValidationPassed));
+    string convertedPsmbPath = Path.Combine(conversionOutputPath, "models", "triangle.psmb");
+    string convertedScenePath = convertedPsmbPath + ".assetscene.json";
+    Check("Publishes PSMB, conversion audit, validated AssetScene JSON and aggregate conversion manifest",
+        File.Exists(convertedPsmbPath) &&
+        File.Exists(convertedPsmbPath + ".json") &&
+        File.Exists(convertedScenePath) &&
+        File.Exists(Path.Combine(conversionOutputPath, ZipArchiveGlbCandidateConversionService.ManifestFileName)) &&
+        AssetSceneValidator.Validate(AssetSceneJson.Read(convertedScenePath)).IsValid);
+
     using var cancelledCandidateInspection = new CancellationTokenSource();
     cancelledCandidateInspection.Cancel();
     bool candidateInspectionCancellationObserved = false;
