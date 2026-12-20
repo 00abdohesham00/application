@@ -269,6 +269,19 @@ try
         verifiedAssetSceneXenosBatch.Items.Single().SourceAlphaMode == generatedAssetScene.Textures.Single().Alpha &&
         verifiedAssetSceneXenosBatch.Items.Single().SourceMipCount == generatedAssetScene.Textures.Single().Mips.Count,
         "AssetScene Xenos texture report preserves source color/alpha/mip semantics and explicit output format");
+    PreparedPackageAssetSceneXenosBlockTextureResult blockBatchResult =
+        unifiedPipeline.AssetSceneXenosBlockTextures;
+    string blockBatchReportPath = Path.Combine(blockBatchResult.OutputDirectory,
+        PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosBlockTextureReport verifiedBlockBatch =
+        new PreparedPackageAssetSceneXenosBlockTextureBatchService().Verify(
+            unifiedPipelinePackage, blockBatchReportPath);
+    Assert(verifiedBlockBatch.ScenesDiscovered == 1 &&
+        verifiedBlockBatch.TexturesDiscovered == 1 &&
+        verifiedBlockBatch.TexturesConverted == 0 &&
+        verifiedBlockBatch.UnsupportedTexturesSkipped == 1 &&
+        verifiedBlockBatch.Skipped.Single().Contains(generatedAssetScene.Textures.Single().Id, StringComparison.Ordinal),
+        "unified geometry pipeline publishes and verifies the BC batch report without coercing embedded RGBA8 textures");
     Xbox360PreparedPackageReadinessReport assetSceneXenosAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(unifiedPipelinePackage);
     Assert(assetSceneXenosAudit.Findings.Any(finding =>
