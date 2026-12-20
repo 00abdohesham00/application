@@ -26,8 +26,9 @@ public sealed record TtGamesGhGChunkInventory(
 }
 
 /// <summary>
-/// Performs a bounded signature/version inventory of TT Games GHG/GSC resources.
-/// It does not parse chunk payloads, decode geometry or certify a platform variant.
+/// Performs a bounded TT Games GHG/GSC marker inventory plus limited INFO/NTBL metadata
+/// and NuRenderMesh-style MESH layout parsing. It does not decode vertex/index values,
+/// construct geometry or certify a platform variant.
 /// </summary>
 public sealed class TtGamesGhGChunkInventoryReader
 {
