@@ -156,11 +156,19 @@ public sealed class TtGamesNuRenderMeshBlockReader
             uint count = cursor.ReadUInt32($"index buffer {i} index count");
             uint declaredElementSize = cursor.ReadUInt32($"index buffer {i} declared element-size field");
             ValidateCount(count, MaximumIndexCount, $"index buffer {i} index count");
-            // The inspected community reader consumes two bytes per index regardless
-            // of the declared field, whose semantics it does not establish.
-            long payloadLength = checked((long)count * 2);
+            // A second independent HSEM parser treats this field as the index
+            // element width (2 or 4), defaulting zero to 2. The TTGames Explorer
+            // reader ignores it and always consumes two bytes. Honor only the
+            // explicitly observed widths and reject other values rather than
+            // silently misaligning every field that follows the index payload.
+            uint effectiveElementSize = declaredElementSize == 0 ? 2u : declaredElementSize;
+            if (effectiveElementSize is not (2 or 4))
+                throw new InvalidDataException(
+                    $"Index buffer {i} declares unsupported element size {declaredElementSize}; only 2-byte and 4-byte elements are observed.");
+            long payloadLength = checked((long)count * effectiveElementSize);
             long payloadOffset = cursor.Position;
-            cursor.Skip(payloadLength, $"index buffer {i} raw payload (two bytes per index, provisional)");
+            cursor.Skip(payloadLength,
+                $"index buffer {i} raw payload ({effectiveElementSize} bytes per index, provisional)");
             indexBuffers.Add(new(i, declaredSize, flags, count, declaredElementSize,
                 payloadOffset, payloadLength));
         }
@@ -184,7 +192,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
         {
             "Layout is inferred from the MIT TTGames Explorer Rebirth NuRenderMesh reader; it has not been validated against a retail LEGO Batman 3 sample.",
             "Vertex and index payload bytes are preserved by offset/length only. Their byte order and index decoding remain unresolved.",
-            "The declared index-size field is preserved without interpretation. The inspected community reader consumes two bytes per index, but its index decoding is explicitly unfinished; this reader bounds raw payloads using that observed two-byte read width only as a provisional cursor model.",
+            "Index element width remains provisional: one community reader always consumes two bytes, while a second treats the declared field as 2 or 4 bytes (zero defaults to 2). This reader uses the declared 2/4-byte width for safe payload bounds, but neither width nor index byte order has been validated against a retail sample.",
             "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established.",
             "The preceding word is treated as the outer MESH block byte extent by this experimental reader; that boundary convention is not confirmed against a retail sample.",
             "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed.",
