@@ -130,6 +130,7 @@ The same decompiled tool repository contains a separate `ExtractNxgMESH` impleme
 | Float vertex components | Host `BitConverter.ToSingle` (little-endian on Windows/.NET) | `BigEndianBitConverter.ToSingle` |
 | Half vertex components | `Half.ToHalf` helper (byte order unresolved from public source) | `BigEndianBitConverter.ToHalf` |
 | 16-bit index values | Host `BitConverter.ToUInt16` (little-endian on Windows/.NET) | `BigEndianBitConverter.ToUInt16` |
+| New vertex-list record | No per-list offset word after the list body in the DX11 MESH2E path | Reads a per-list byte offset after the body |
 | Vertex-list references | Reference ID plus two 32-bit words | Reference ID plus an unknown word and a per-list offset |
 | Relative-position records | DX11-specific variable record layout | Different NXG-specific variable record layout |
 | Packed color4char channel assignment | File bytes map to B, G, R, A | File bytes map to R, G, B, A |
