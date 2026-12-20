@@ -94,43 +94,71 @@ public static class SceneConverter
             if (t.Layout != MemoryLayout.Linear)
                 rep.Warn(DiagnosticKind.Relocated, "TEX-LAYOUT", t.Id, $"Pixel data uses the {t.Layout} memory layout; the SceneModel view does not say so.");
         }
-        var matSide = a.Materials.Select(x => new MaterialSidecar(x.Id, x.Name, x.Provenance, x.Alpha, x.TwoSided, x.Parameters, x.SourceFeatures)).ToList();
+        var matSide = new List<MaterialSidecar>();
+        foreach (var material in a.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            matSide.Add(new MaterialSidecar(material.Id, material.Name, material.Provenance, material.Alpha, material.TwoSided, material.Parameters, material.SourceFeatures));
+        }
         foreach (var x in a.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (x.Parameters.Count > 0 || x.SourceFeatures.Count > 0 || x.Alpha != AlphaMode.None || x.TwoSided)
                 rep.Info(DiagnosticKind.Relocated, "MAT-PARAMS", x.Id, "Scalar/vector parameters, source features, alpha mode and two-sided state are preserved in the sidecar only.");
         }
-        var sklSide = a.Skeletons.Select(x => new SkeletonSidecar(x.Id, x.Name, x.Provenance, x.Coordinates, x.Joints)).ToList();
+        var sklSide = new List<SkeletonSidecar>();
+        foreach (var skeleton in a.Skeletons)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            sklSide.Add(new SkeletonSidecar(skeleton.Id, skeleton.Name, skeleton.Provenance, skeleton.Coordinates, skeleton.Joints));
+        }
         foreach (var x in a.Skeletons)
         {
             cancellationToken.ThrowIfCancellationRequested();
             rep.Info(DiagnosticKind.Transformed, "SKL-BONEIDS", x.Id, "Bone ids were generated deterministically as '<skeleton>/bone<N>'.");
             rep.Info(DiagnosticKind.Relocated, "SKL-TRANSFORMS", x.Id, "Local transforms and inverse-bind matrices are preserved in the sidecar only.");
         }
-        var clipSide = a.Clips.Select(x => new ClipSidecar(x.Id, x.Name, x.Provenance, x.DurationSeconds, x.Channels)).ToList();
+        var clipSide = new List<ClipSidecar>();
+        foreach (var clip in a.Clips)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            clipSide.Add(new ClipSidecar(clip.Id, clip.Name, clip.Provenance, clip.DurationSeconds, clip.Channels));
+        }
 
         byte[] blob = bb.Build();
         long len = blob.Length;
-        var meshes = pending.Select(p => new SceneMesh
+        var meshes = new List<SceneMesh>();
+        foreach (var p in pending)
         {
-            Id = p.SceneId, Name = p.SceneName,
-            VertexCount = p.S0.VertexCount - p.Sub.BaseVertex,
-            VertexStride = p.S0.Stride,
-            VertexOffset = p.S0.Offset + (long)p.Sub.BaseVertex * p.S0.Stride,
-            VertexBufferLength = len,
-            IndexCount = p.Sub.IndexCount,
-            IndexOffset = p.Idx.Offset + (long)p.Sub.FirstIndex * 4,
-            IndexBufferLength = len,
-            MaterialId = p.Sub.MaterialId,
-            SkeletonId = p.M.SkeletonId,
-        }).ToList();
+            cancellationToken.ThrowIfCancellationRequested();
+            meshes.Add(new SceneMesh
+            {
+                Id = p.SceneId, Name = p.SceneName,
+                VertexCount = p.S0.VertexCount - p.Sub.BaseVertex,
+                VertexStride = p.S0.Stride,
+                VertexOffset = p.S0.Offset + (long)p.Sub.BaseVertex * p.S0.Stride,
+                VertexBufferLength = len,
+                IndexCount = p.Sub.IndexCount,
+                IndexOffset = p.Idx.Offset + (long)p.Sub.FirstIndex * 4,
+                IndexBufferLength = len,
+                MaterialId = p.Sub.MaterialId,
+                SkeletonId = p.M.SkeletonId,
+            });
+        }
 
-        var skeletons = a.Skeletons.Select(s => new SceneSkeleton
+        var skeletons = new List<SceneSkeleton>();
+        foreach (var skeleton in a.Skeletons)
         {
-            Id = s.Id,
-            Bones = s.Joints.Select((j, i) => new SceneBone { Id = BoneId(s.Id, i), Name = j.Name, ParentIndex = j.ParentIndex }).ToList(),
-        }).ToList();
+            cancellationToken.ThrowIfCancellationRequested();
+            var bones = new List<SceneBone>();
+            for (int i = 0; i < skeleton.Joints.Count; i++)
+            {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                var joint = skeleton.Joints[i];
+                bones.Add(new SceneBone { Id = BoneId(skeleton.Id, i), Name = joint.Name, ParentIndex = joint.ParentIndex });
+            }
+            skeletons.Add(new SceneSkeleton { Id = skeleton.Id, Bones = bones });
+        }
         var animations = new List<SceneAnimation>();
         foreach (var c in a.Clips)
         {
