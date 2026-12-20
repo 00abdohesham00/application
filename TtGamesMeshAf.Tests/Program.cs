@@ -1557,6 +1557,32 @@ Check("NuRenderMesh index diagnostics decline multi-buffer layouts instead of gu
         throw new Exception("Index diagnostics guessed a multi-buffer association.");
 });
 
+Check("NuRenderMesh reader safely declines index diagnostics for multiple vertex buffers", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 2);
+    const int markerOffset = 4;
+    int vertexArrayStart = markerOffset + 20;
+    int endOfVertexArray = checked((int)indexPayloadOffset - 20);
+    int vertexRecordLength = endOfVertexArray - vertexArrayStart;
+    byte[] multiple = new byte[fixture.Length + vertexRecordLength];
+    Array.Copy(fixture, 0, multiple, 0, endOfVertexArray);
+    Array.Copy(fixture, vertexArrayStart, multiple, endOfVertexArray, vertexRecordLength);
+    Array.Copy(fixture, endOfVertexArray, multiple,
+        endOfVertexArray + vertexRecordLength, fixture.Length - endOfVertexArray);
+    BinaryPrimitives.WriteUInt32BigEndian(multiple.AsSpan(markerOffset + 16, 4), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(multiple.AsSpan(0, 4),
+        checked((uint)(multiple.Length - markerOffset)));
+
+    TtGamesNuRenderMeshBlockSummary summary =
+        new TtGamesNuRenderMeshBlockReader().Read(multiple, markerOffset);
+    if (summary.VertexBuffers.Count != 2 ||
+        summary.IndexInterpretations.Count != 0 ||
+        !summary.Warnings.Any(warning => warning.Contains(
+            "multiple non-empty vertex/index buffers", StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("Reader did not safely decline index diagnostics for a multi-vertex-buffer block.");
+});
+
 Check("NuRenderMesh index diagnostics cap large candidate scans without decoding", () =>
 {
     byte[] fixture = MakeNuRenderMeshFixture(out _, out _, out _, out _, declaredIndexElementSize: 2);
