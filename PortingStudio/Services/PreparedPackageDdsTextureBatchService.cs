@@ -187,7 +187,8 @@ public sealed class PreparedPackageDdsTextureBatchService
                     if (Directory.Exists(stagedPackage))
                     {
                         FileSystemPathSafety.RejectReparsePoints(stagedPackage, "Skipped DDS package cleanup");
-                        Directory.Delete(stagedPackage, true);
+                        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagedPackage, "Staged DDS package cleanup");
                     }
                 }
             }
@@ -240,7 +241,8 @@ public sealed class PreparedPackageDdsTextureBatchService
                 if (Directory.Exists(staging))
                 {
                     FileSystemPathSafety.RejectReparsePoints(staging, "DDS texture batch staging cleanup");
-                    Directory.Delete(staging, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "DDS texture batch staging cleanup");
                 }
             }
             catch { }
