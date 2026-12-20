@@ -45,6 +45,17 @@ try
             finding.Category == "AssetScene Xenos stage completeness" &&
             finding.Status == "FAIL") == 2 &&
         !missingAssetSceneXenosReadiness.IsInternallyConsistent);
+    string texturelessAssetSceneRoot = Path.Combine(temp, "textureless-assetscene-no-xenos-required");
+    string texturelessAssetSceneDirectory = Path.Combine(texturelessAssetSceneRoot,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(texturelessAssetSceneDirectory);
+    File.WriteAllText(Path.Combine(texturelessAssetSceneDirectory, "empty.assetscene.v1.json"),
+        AssetSceneJson.Serialize(new AssetScene { Name = "textureless-fixture" }));
+    Xbox360PreparedPackageReadinessReport texturelessAssetSceneReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(texturelessAssetSceneRoot);
+    Check("Readiness audit does not require Xenos texture stages for textureless AssetScenes",
+        !texturelessAssetSceneReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos stage completeness"));
 
     // Source-asset readiness report combines the signature inventory and duplicate audit.
     string readinessRoot = Path.Combine(temp, "SourceAssetReadinessFixture");
