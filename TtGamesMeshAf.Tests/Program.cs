@@ -852,6 +852,7 @@ Check("NuRenderMesh reader inventories extended opaque attribute widths while de
         buffer.Attributes[0].Type != 3 || buffer.Attributes[0].SizeBytes != 12 ||
         buffer.Attributes[1].Type != 10 || buffer.Attributes[1].SizeBytes != 4 ||
         buffer.Attributes[2].Type != 11 || buffer.Attributes[2].SizeBytes != 2 ||
+        !summary.Warnings.Any(warning => warning.Contains("types 10 and 11", StringComparison.Ordinal)) ||
         decoded.Positions.Count != 2 ||
         decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
         decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f))
