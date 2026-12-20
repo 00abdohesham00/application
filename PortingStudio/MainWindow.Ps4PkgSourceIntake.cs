@@ -70,11 +70,29 @@ public partial class MainWindow
             if (report.Entries.Count > 80)
                 lines.Add($"... {report.Entries.Count - 80:N0} additional entries omitted from this dialog.");
             lines.Add("");
-            lines.Add("WARNINGS");
+            if (savedReportPath is not null)\n            {\n                lines.Add("");\n                lines.Add("Saved complete inventory: " + savedReportPath);\n            }\n            lines.Add("");\n            lines.Add("WARNINGS");
             lines.AddRange(report.Warnings.Count == 0 ? new[] { "None reported by the bounded metadata inspection." } : report.Warnings);
             lines.Add("");
             lines.Add("LIMITATIONS");
             lines.AddRange(report.Limitations.Select(item => "• " + item));
+
+            string? savedReportPath = null;
+            var saveDialog = new SaveFileDialog
+            {
+                Title = "Save complete PS4 PKG source intake inventory",
+                Filter = "PKG source intake report (*.json)|*.json",
+                FileName = Path.GetFileNameWithoutExtension(dialog.FileName) + ".pkg-intake.json",
+                InitialDirectory = Path.GetDirectoryName(dialog.FileName),
+                AddExtension = true,
+                DefaultExt = ".json",
+                OverwritePrompt = false
+            };
+            if (saveDialog.ShowDialog(this) == true)
+            {
+                new Ps4PkgSourceIntakeReportFileService().WriteAtomic(
+                    saveDialog.FileName, report, cancellation.Token);
+                savedReportPath = saveDialog.FileName;
+            }
 
             StatusText.Text = $"PS4 PKG source intake complete: {report.Entries.Count:N0} entries";
             FooterText.Text = "Inventory is metadata evidence only; no game resources were decrypted or converted.";

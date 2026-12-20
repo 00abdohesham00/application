@@ -248,6 +248,25 @@ try
     if (!intakeCancellationObserved)
         throw new Exception("Pre-cancelled PS4 PKG source intake must stop immediately.");
 
+    string intakeReportPath = Path.Combine(root, "source-intake.json");
+    var intakeFiles = new Ps4PkgSourceIntakeReportFileService();
+    intakeFiles.WriteAtomic(intakeReportPath, intake);
+    Ps4PkgSourceIntakeDocument reopenedIntake = intakeFiles.Read(intakeReportPath);
+    if (reopenedIntake.Schema != Ps4PkgSourceIntakeReportFileService.Schema ||
+        reopenedIntake.Report.TitleMetadata?.TitleId != "CUSA00001" ||
+        reopenedIntake.Report.Entries.Count != intake.Entries.Count)
+        throw new Exception("PKG source intake report did not survive validated JSON round-trip.");
+    _ = intakeFiles.VerifyAgainstPackage(intakeReportPath, intakePkgPath);
+
+    string alteredIntakePath = Path.Combine(root, "altered-source-intake.json");
+    string intakeJson = File.ReadAllText(intakeReportPath);
+    File.WriteAllText(alteredIntakePath, intakeJson.Replace("Synthetic Test Game", "Tampered Test Game", StringComparison.Ordinal));
+    bool alteredIntakeRejected = false;
+    try { _ = intakeFiles.VerifyAgainstPackage(alteredIntakePath, intakePkgPath); }
+    catch (InvalidDataException) { alteredIntakeRejected = true; }
+    if (!alteredIntakeRejected)
+        throw new Exception("PKG source intake verification accepted a tampered title identity.");
+
     Console.WriteLine("PS4 PKG raw-entry fingerprint checks passed.");
 }
 finally
