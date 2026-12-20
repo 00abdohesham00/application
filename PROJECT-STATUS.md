@@ -1,3 +1,9 @@
+## 2026-12-20 — MESH 0xAF point-cloud exporter safety tests passed Windows CI
+
+- Expanded `TtGamesMeshAf.Tests` from 11 to 16 focused checks. The five new integration checks exercise the actual point-cloud exporter with a synthetic source inventory: verified DX11 position output and OBJ point elements (with no face records), changed-source SHA-256 rejection, source/output identity rejection, preservation of an existing destination when no supported parts are available, and pre-cancellation.
+- Windows CI run [#50637655275](https://github.com/00abdohesham00/application/actions/runs/50637655275) passed on commit `684e9ea543beee9a4312df1769308b1ab81c2491`. The WPF Release build and every enabled focused suite passed; MESH 0xAF checks reported **16 passed / 0 failed**. The branch's general regression execution remains skipped by workflow policy.
+- These are synthetic integration tests, not a retail GHG/GSC validation. The point cloud remains a position diagnostic only; topology, index base, coordinate system, material/UV/skin data and Xbox 360-native serialization are unresolved.
+
 ## 2026-12-20 — Legacy MESH 0xAF face-index assumption audited against pinned extractor source
 
 - Inspected the DX11 and NXG community OBJ exporter implementations at `AlubJ/TTGames-Extraction-Tools` commit `e878076477ac88c6b5efdd8aa4b34a587589e63c`.
