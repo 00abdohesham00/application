@@ -47,6 +47,7 @@ public sealed class ZipArchiveCandidateExportService
 
         string staging = Path.Combine(parent, ".PortingStudio-ZipCandidates-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "ZIP candidate export staging directory");
         var exported = new List<ZipArchiveCandidateExportFile>(inventory.AssetCandidates.Count);
         long exportedBytes = 0;
         try
@@ -73,6 +74,7 @@ public sealed class ZipArchiveCandidateExportService
                     throw new InvalidDataException($"Candidate path escapes the staging directory: {candidate.ArchivePath}");
                 string outputParent = Path.GetDirectoryName(outputPath) ?? staging;
                 Directory.CreateDirectory(outputParent);
+                FileSystemPathSafety.RejectReparsePoints(outputParent, "ZIP candidate export output directory");
                 using Stream input = entry.Open();
                 using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.WriteThrough);
                 using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
