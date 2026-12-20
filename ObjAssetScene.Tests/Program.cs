@@ -840,6 +840,18 @@ f 1 2 3
             File.Exists(Path.Combine(allBcFormatsPackageRoot,
                 item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar) + ".layout.json"))));
 
+    string originalAllBcScene = File.ReadAllText(Path.Combine(
+        allBcFormatsSceneRoot, "all-bc-formats.assetscene.v1.json"));
+    File.WriteAllText(Path.Combine(
+        allBcFormatsSceneRoot, "all-bc-formats.assetscene.v1.json"), originalAllBcScene + Environment.NewLine);
+    bool changedAllBcSceneRejected = false;
+    try { _ = allBcFormatsService.Verify(allBcFormatsPackageRoot, allBcFormatsReportPath); }
+    catch (InvalidDataException) { changedAllBcSceneRejected = true; }
+    File.WriteAllText(Path.Combine(
+        allBcFormatsSceneRoot, "all-bc-formats.assetscene.v1.json"), originalAllBcScene);
+    Check("AssetScene BC batch verifier rejects source-scene byte drift after conversion",
+        changedAllBcSceneRejected);
+
     string cancelledBlockBatchRoot = Path.Combine(temp, "asset-scene-xenos-block-cancelled");
     string cancelledBlockSceneRoot = Path.Combine(
         cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetScenes");
