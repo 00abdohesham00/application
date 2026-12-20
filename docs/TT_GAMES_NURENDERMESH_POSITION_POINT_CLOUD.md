@@ -27,6 +27,8 @@ A second public reference, [Superposition28/Lego — ConvertGhgGscToGlb.py](http
 
 That conflicts with the simpler `NuRenderMesh` array interpretation in TTGames Explorer Rebirth, whose own reader comments that the outer size is unexplained and that index/draw fields are wrong in some cases. There is also a specific index-span conflict: TTGames Explorer Rebirth consumes two bytes per index and ignores its declared element-size field, while the alternative parser treats that field as a 2- or 4-byte element width. If a retail buffer declares four-byte elements, the current two-byte cursor assumption could misalign the following draw metadata. The two interpretations may describe different revisions or layers of the HSEM container; synthetic fixtures built for one layout do not validate the other.
 
+Although the reference documentation includes Batman 3 among its HSEM-era builds, its game index identifies the Batman 1–3 work as PS3 and PC; it does not establish that the PS4 release uses the same GHG/GSC/HSEM layout. This application's PS4-specific format validation therefore remains zero.
+
 This is now the primary research lead for real triangle extraction. Do not merge the alternative parser's heuristics into the current decoder until the layout is reconciled against actual PS4 LEGO Batman 3 GHG/GSC files and independently checked against known vertex/index counts. In particular, do not treat its endianness detection, shared-buffer resolution, LOD filtering, material binding, or topology assumptions as validated by this application's tests.
 
 ## Safety and rejection rules
