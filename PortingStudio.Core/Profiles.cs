@@ -34,8 +34,8 @@ public static class Profiles
     {
         AssetFamilies = new[]
         {
-            new GameAssetFamilyProfile("model", "DX11 GHG/GSC", "little", ConfidenceLevel.Hypothesis,
-                "TTModding engine-family matrix and DX11 extraction research; exact PS4 sample not yet verified."),
+            new GameAssetFamilyProfile("model", "DX11 GHG/GSC", "unknown", ConfidenceLevel.Hypothesis,
+                "DX11 extractor source uses BigEndianBitConverter for structural and vertex/index reads, while community discussion only reports a change relative to NXG without establishing direction; exact PS4 sample verification is required."),
             new GameAssetFamilyProfile("animation", "NXG animation", "unknown", ConfidenceLevel.Hypothesis,
                 "TTGames Workshop reports Batman 3 mixes DX11 models with NXG animations; animation byte order is not established without a platform sample."),
             new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
