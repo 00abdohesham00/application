@@ -110,6 +110,12 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 CountAttempt();
+                if (part.IndexCount > MaximumIndexValues - analyzedValues)
+                {
+                    warnings.Add(
+                        $"DX11 MESHAF at 0x{summary.MarkerOffset:X}, part {part.Index}: skipped before decoding because the {MaximumIndexValues:N0}-value report budget would be exceeded.");
+                    continue;
+                }
                 try
                 {
                     TtGamesMeshAfPartIndexWindow window =
@@ -143,6 +149,12 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 CountAttempt();
+                if (part.IndexCount > MaximumIndexValues - analyzedValues)
+                {
+                    warnings.Add(
+                        $"NXG MESHAF at 0x{summary.MarkerOffset:X}, part {part.Index}: skipped before decoding because the {MaximumIndexValues:N0}-value report budget would be exceeded.");
+                    continue;
+                }
                 try
                 {
                     TtGamesMeshAfPartIndexWindow window =
