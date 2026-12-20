@@ -6,6 +6,11 @@ public sealed record TtGamesMeshAfDecodedIndexList(
     string Parser, string ByteOrder, int ListId, uint IndexCount,
     long SourceOffset, IReadOnlyList<ushort> Indices);
 
+public sealed record TtGamesMeshAfPartIndexWindow(
+    string Parser, string ByteOrder, int PartIndex, int IndexListId,
+    uint FirstIndex, uint IndexCount, uint VertexOffsetHint, uint VertexCount,
+    IReadOnlyList<ushort> RawIndices);
+
 /// <summary>
 /// Decodes raw 16-bit MESH 0xAF index values using the source-specific community
 /// extractor byte order. It does not infer triangle topology or base-vertex rules.
@@ -37,6 +42,46 @@ public static class TtGamesMeshAfIndexDecoder
             "NXGMESHAF", cancellationToken);
     }
 
+    public static TtGamesMeshAfPartIndexWindow DecodeDx11PartWindow(
+        ReadOnlySpan<byte> source,
+        TtGamesDx11MeshAfSummary summary,
+        TtGamesDx11MeshAfPart part,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        ArgumentNullException.ThrowIfNull(part);
+        TtGamesDx11MeshAfIndexList indexList = summary.IndexLists.SingleOrDefault(
+            item => item.Id == part.IndexListId)
+            ?? throw new InvalidDataException(
+                $"DX11 part {part.Index} references missing index list {part.IndexListId}.");
+        ushort[] values = DecodePartRange(
+            source, indexList.IndexCount, indexList.DataOffset, indexList.DataLength,
+            part.IndexOffset, part.IndexCount, bigEndian: false, cancellationToken);
+        return new TtGamesMeshAfPartIndexWindow(
+            "LegacyDX11MESHAF", "little", part.Index, part.IndexListId,
+            part.IndexOffset, part.IndexCount, part.VertexOffset, part.VertexCount, values);
+    }
+
+    public static TtGamesMeshAfPartIndexWindow DecodeNxgPartWindow(
+        ReadOnlySpan<byte> source,
+        TtGamesNxgMeshAfSummary summary,
+        TtGamesNxgMeshAfPart part,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        ArgumentNullException.ThrowIfNull(part);
+        TtGamesNxgMeshAfIndexList indexList = summary.IndexLists.SingleOrDefault(
+            item => item.Id == part.IndexListId)
+            ?? throw new InvalidDataException(
+                $"NXG part {part.Index} references missing index list {part.IndexListId}.");
+        ushort[] values = DecodePartRange(
+            source, indexList.IndexCount, indexList.DataOffset, indexList.DataLength,
+            part.IndexOffset, part.IndexCount, bigEndian: true, cancellationToken);
+        return new TtGamesMeshAfPartIndexWindow(
+            "NXGMESHAF", "big", part.Index, part.IndexListId,
+            part.IndexOffset, part.IndexCount, part.PartVertexOffset, part.VertexCount, values);
+    }
+
     private static TtGamesMeshAfDecodedIndexList Decode(
         ReadOnlySpan<byte> source,
         int listId,
@@ -47,27 +92,53 @@ public static class TtGamesMeshAfIndexDecoder
         string parser,
         CancellationToken cancellationToken)
     {
+        ushort[] decoded = DecodePartRange(
+            source, indexCount, dataOffset, dataLength, 0, indexCount,
+            bigEndian, cancellationToken);
+        return new TtGamesMeshAfDecodedIndexList(
+            parser, bigEndian ? "big" : "little", listId,
+            indexCount, dataOffset, decoded);
+    }
+
+    private static ushort[] DecodePartRange(
+        ReadOnlySpan<byte> source,
+        uint totalIndexCount,
+        long listDataOffset,
+        long listDataLength,
+        uint firstIndex,
+        uint windowIndexCount,
+        bool bigEndian,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         if (source.Length > MaximumSourceBytes)
             throw new InvalidDataException(
                 $"MESH source exceeds the {MaximumSourceBytes:N0}-byte index-decoding limit.");
-        if (indexCount > MaximumIndexCount)
+        if (totalIndexCount > MaximumIndexCount)
             throw new InvalidDataException(
-                $"Index count {indexCount:N0} exceeds the {MaximumIndexCount:N0} decode limit.");
-        long expectedLength = checked((long)indexCount * 2);
-        if (dataLength != expectedLength)
+                $"Index count {totalIndexCount:N0} exceeds the {MaximumIndexCount:N0} decode limit.");
+        long expectedListLength = checked((long)totalIndexCount * 2);
+        if (listDataLength != expectedListLength)
             throw new InvalidDataException(
-                $"Index payload length {dataLength:N0} does not equal indexCount * 2 ({expectedLength:N0}).");
-        if (dataOffset < 0 || dataOffset > source.Length ||
-            dataLength > source.Length - dataOffset)
-            throw new InvalidDataException("Index payload range is outside the supplied source bytes.");
+                $"Index-list payload length {listDataLength:N0} does not equal indexCount * 2 ({expectedListLength:N0}).");
+        if (listDataOffset < 0 || listDataOffset > source.Length ||
+            listDataLength > source.Length - listDataOffset)
+            throw new InvalidDataException("Index-list payload range is outside the supplied source bytes.");
+        if (firstIndex > totalIndexCount || windowIndexCount > totalIndexCount - firstIndex)
+            throw new InvalidDataException(
+                $"Part index window [{firstIndex}, {firstIndex + (ulong)windowIndexCount}) exceeds the {totalIndexCount}-index list.");
+        if (windowIndexCount > MaximumIndexCount)
+            throw new InvalidDataException(
+                $"Part index count {windowIndexCount:N0} exceeds the {MaximumIndexCount:N0} decode limit.");
 
-        var decoded = new ushort[checked((int)indexCount)];
+        long windowOffset = checked(listDataOffset + (long)firstIndex * 2);
+        long windowLength = checked((long)windowIndexCount * 2);
+        var decoded = new ushort[checked((int)windowIndexCount)];
         for (int index = 0; index < decoded.Length; index++)
         {
             if ((index & 0xFFF) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
-            int offset = checked((int)(dataOffset + (long)index * 2));
+            int offset = checked((int)(windowOffset + (long)index * 2));
             ReadOnlySpan<byte> value = source.Slice(offset, 2);
             decoded[index] = bigEndian
                 ? BinaryPrimitives.ReadUInt16BigEndian(value)
@@ -75,8 +146,6 @@ public static class TtGamesMeshAfIndexDecoder
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return new TtGamesMeshAfDecodedIndexList(
-            parser, bigEndian ? "big" : "little", listId,
-            indexCount, dataOffset, decoded);
+        return decoded;
     }
 }
