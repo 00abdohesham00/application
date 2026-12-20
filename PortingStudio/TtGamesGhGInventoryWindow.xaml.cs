@@ -40,6 +40,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
 
         _busy = true;
+        bool includeLegacyDx11MeshAf = LegacyMeshAfCheckBox.IsChecked == true;
         var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
         SetBusy(true);
@@ -50,7 +51,7 @@ public partial class TtGamesGhGInventoryWindow : Window
             TtGamesGhGChunkInventory result = await Task.Run(
                 () => new TtGamesGhGChunkInventoryReader().Read(
                 source, cancellation.Token,
-                includeLegacyDx11MeshAf: LegacyMeshAfCheckBox.IsChecked == true),
+                includeLegacyDx11MeshAf: includeLegacyDx11MeshAf),
                 cancellation.Token);
             ReportBox.Text = JsonSerializer.Serialize(
                 result, new JsonSerializerOptions { WriteIndented = true });
