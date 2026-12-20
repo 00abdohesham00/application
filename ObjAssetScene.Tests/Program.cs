@@ -1244,6 +1244,7 @@ f 1 2 3
             {
                 U32(0); // relative-position list header
                 U32(0); // list-table sentinel
+                U32(0); // second post-sentinel MESHAF word
                 U32(includeNonEmptyRelativePositionRecord ? 1u : 0u); // one list's record count
                 if (includeNonEmptyRelativePositionRecord)
                 {
@@ -1422,13 +1423,13 @@ f 1 2 3
     TtGamesDx11MeshAfSummary legacyRelativeAuxiliaryDataSummary =
         new TtGamesDx11MeshAfReader().Read(legacyRelativeAuxiliaryDataMesh, 0);
     Check("Legacy DX11 MESH 0xAF consumes relative-position tuple and trailing unknown-value arrays",
-        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 44 &&
+        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 48 &&
         legacyRelativeAuxiliaryDataSummary.FinalReferenceCounter == 12 &&
         legacyRelativeAuxiliaryDataSummary.ParsedEndOffset == legacyRelativeAuxiliaryDataMesh.Length);
 
     byte[] legacyOversizedRelativeUnknownArray = legacyRelativeAuxiliaryDataMesh.ToArray();
     int legacyUnknownCountOffset = checked((int)(
-        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionOffset + 28));
+        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionOffset + 32));
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
         legacyOversizedRelativeUnknownArray.AsSpan(legacyUnknownCountOffset, 4),
         TtGamesDx11MeshAfReader.MaximumRelativeRecordCount + 1u);
