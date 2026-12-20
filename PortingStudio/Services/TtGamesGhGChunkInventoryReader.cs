@@ -10,6 +10,9 @@ public sealed record TtGamesGhGChunkObservation(
 public sealed record TtGamesGhGInfoBlock(long MarkerOffset, uint Version, string Author, string Date, string? LegoPartId, byte? LegacyUnknown);
 public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, uint DataSize, string RawText);
 
+public sealed record TtGamesLegacyDx11MeshAfObservation(
+    long MarkerOffset, TtGamesDx11MeshAfSummary? Summary, string? Warning);
+
 public sealed record TtGamesGhGChunkInventory(
     string SourceFile, long SourceBytes, string SourceSha256,
     IReadOnlyList<long> ResourceHeaderMarkerOffsets,
@@ -23,6 +26,7 @@ public sealed record TtGamesGhGChunkInventory(
     public IReadOnlyList<TtGamesGhGInfoBlock> InfoBlocks { get; init; } = Array.Empty<TtGamesGhGInfoBlock>();
     public IReadOnlyList<TtGamesGhGNameTableBlock> NameTables { get; init; } = Array.Empty<TtGamesGhGNameTableBlock>();
     public IReadOnlyList<TtGamesNuRenderMeshBlockSummary> NuRenderMeshBlocks { get; init; } = Array.Empty<TtGamesNuRenderMeshBlockSummary>();
+    public IReadOnlyList<TtGamesLegacyDx11MeshAfObservation> LegacyDx11MeshAfBlocks { get; init; } = Array.Empty<TtGamesLegacyDx11MeshAfObservation>();
 }
 
 /// <summary>
@@ -56,7 +60,8 @@ public sealed class TtGamesGhGChunkInventoryReader
     ];
 
     public TtGamesGhGChunkInventory Read(
-        string filePath, CancellationToken cancellationToken = default)
+        string filePath, CancellationToken cancellationToken = default,
+        bool includeLegacyDx11MeshAf = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         cancellationToken.ThrowIfCancellationRequested();
@@ -159,6 +164,31 @@ public sealed class TtGamesGhGChunkInventoryReader
             }
         }
 
+        var legacyDx11MeshAfBlocks = new List<TtGamesLegacyDx11MeshAfObservation>();
+        if (includeLegacyDx11MeshAf)
+        {
+            var legacyReader = new TtGamesDx11MeshAfReader();
+            foreach (TtGamesGhGChunkObservation meshChunk in mesh.Where(item => item.Version == 0xAF))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    TtGamesDx11MeshAfSummary summary =
+                        legacyReader.Read(data, meshChunk.MarkerOffset,
+                            cancellationToken: cancellationToken);
+                    legacyDx11MeshAfBlocks.Add(
+                        new TtGamesLegacyDx11MeshAfObservation(meshChunk.MarkerOffset, summary, null));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException)
+                {
+                    string warning = $"Candidate MESH 0xAF at 0x{meshChunk.MarkerOffset:X} was not parsed as the experimental legacy part layout: {ex.Message}";
+                    metadataWarnings.Add(warning);
+                    legacyDx11MeshAfBlocks.Add(
+                        new TtGamesLegacyDx11MeshAfObservation(meshChunk.MarkerOffset, null, warning));
+                }
+            }
+        }
+
         var warnings = new List<string>
         {
             "This is a bounded marker and metadata inventory. It validates candidate INFO/NTBL strings and supported NuRenderMesh-style MESH extents, but does not parse every chunk, pointer, vertex/index value, skeleton or material.",
@@ -179,6 +209,9 @@ public sealed class TtGamesGhGChunkInventoryReader
         if (mesh.Any(item => item.Version == 0xAF))
             warnings.Add("MESH version 0xAF was reported by community DX11 extraction tooling; its presence alone does not prove a valid DX11 model.");
 
+        if (includeLegacyDx11MeshAf)
+            warnings.Add("The experimental legacy DX11 MESH 0xAF parser was explicitly enabled. Version 0xAF overlaps with the newer NuRenderMesh-style layout; a successful structural parse is not proof of the correct game/platform variant or decoded geometry.");
+
         return new(
             Path.GetFileName(fullPath), bytes.LongLength,
             Convert.ToHexString(SHA256.HashData(bytes)),
@@ -188,7 +221,8 @@ public sealed class TtGamesGhGChunkInventoryReader
         {
             InfoBlocks = infoBlocks.AsReadOnly(),
             NameTables = nameTables.AsReadOnly(),
-            NuRenderMeshBlocks = nuRenderMeshBlocks.AsReadOnly()
+            NuRenderMeshBlocks = nuRenderMeshBlocks.AsReadOnly(),
+            LegacyDx11MeshAfBlocks = legacyDx11MeshAfBlocks.AsReadOnly()
         };
     }
 
