@@ -152,6 +152,10 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                         package.ShaderFilesVerified != item.ShaderFiles ||
                         package.TexturesVerified != item.BundledTextures ||
                         package.TextureBytesVerified != item.BundledTextureBytes ||
+                        regeneratedShaders.MaterialsVerified != package.MaterialsVerified ||
+                        regeneratedShaders.ShaderFilesVerified != package.ShaderFilesVerified ||
+                        regeneratedShaders.TexturesVerified != package.TexturesVerified ||
+                        regeneratedShaders.TextureBytesVerified != package.TextureBytesVerified ||
                         item.MatchedSubmeshes > package.SubmeshesVerified)
                         throw new InvalidDataException(
                             "Verified material/shader/texture/submesh totals do not match the batch report.");
