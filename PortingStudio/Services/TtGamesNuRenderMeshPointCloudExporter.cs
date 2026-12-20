@@ -17,7 +17,7 @@ public sealed record TtGamesNuRenderMeshPositionBuffer(
 
 /// <summary>
 /// Experimental position-only decoder for the newer NuRenderMesh-style layout.
-/// It supports only the community-observed Position/Float3 combination and
+/// It supports only the community-observed Position/Float3 and Position/Float4 combinations and
 /// little-endian vertex scalars. No index, topology, transform or platform
 /// conversion semantics are inferred.
 /// </summary>
@@ -154,7 +154,7 @@ public static class TtGamesNuRenderMeshPositionDecoder
 }
 
 /// <summary>
-/// Exports only supported NuRenderMesh Position/Float3 buffers as OBJ point
+/// Exports only supported NuRenderMesh Position/Float3/Float4 buffers as OBJ point
 /// elements. It deliberately emits no faces, normals, UVs, materials or transforms.
 /// </summary>
 public static class TtGamesNuRenderMeshPointCloudObjExporter
@@ -220,7 +220,7 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
                 writer.WriteLine("# TT Games NuRenderMesh position-only point cloud");
                 writer.WriteLine($"# Source: {inventory.SourceFile}");
                 writer.WriteLine($"# Source SHA-256: {inventory.SourceSha256}");
-                writer.WriteLine("# Experimental community-derived Position/Float3 little-endian decode.");
+                writer.WriteLine("# Experimental community-derived Position/Float3/Float4 little-endian decode.");
                 writer.WriteLine("# Point elements only. No faces, index decoding, topology, transforms, or coordinate conversion.");
                 writer.WriteLine();
 
@@ -302,7 +302,7 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
 
                 if (exportedBuffers == 0 || exportedVertices == 0)
                     throw new InvalidOperationException(
-                        "No supported NuRenderMesh Position/Float3 vertex buffers could be exported. " +
+                        "No supported NuRenderMesh Position/Float3/Float4 vertex buffers could be exported. " +
                         (warnings.Count == 0 ? string.Empty : string.Join(" | ", warnings.Take(8))));
 
                 writer.WriteLine("# Skipped/unsupported buffer warnings:");
