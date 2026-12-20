@@ -106,6 +106,33 @@ f 1/1/1 2/2/1 3/3/1
         psmbResult.Losses.Any(x => x.Contains("Texture", StringComparison.OrdinalIgnoreCase) && x.Contains("payload", StringComparison.OrdinalIgnoreCase)) &&
         psmbResult.Losses.Any(x => x.Contains("MaterialLibraryProvenance", StringComparison.OrdinalIgnoreCase)));
 
+    bool interchangeRoundTrip = false;
+    try
+    {
+        AssetToSceneResult sceneView = SceneConverter.ToScene(scene);
+        string interchangeDirectory = Path.Combine(temp, "obj-scene-interchange");
+        SceneInterchangePackage.Write(interchangeDirectory, sceneView);
+        SceneInterchangeData package = SceneInterchangePackage.Read(interchangeDirectory);
+        SceneToAssetResult reconstructed = SceneConverter.FromScene(package.Scene, package.Sidecar, package.Buffers);
+        if (reconstructed.Complete)
+        {
+            string interchangePsmb = Path.Combine(temp, "obj-scene-interchange.psmb");
+            AssetScenePsmBExportResult interchangeExport = new AssetScenePsmBExporter()
+                .ExportWithReadBackValidation(reconstructed.Asset!, interchangePsmb);
+            interchangeRoundTrip = interchangeExport.VerifiedExport.IsValid &&
+                interchangeExport.VerifiedExport.ReadBack.TriangleCount == 1 &&
+                interchangeExport.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body" &&
+                reconstructed.Asset!.Textures.Count == scene.Textures.Count &&
+                reconstructed.Asset.Materials.Single().TextureSlots["diffuse"] == reconstructed.Asset.Textures.Single().Id;
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine("OBJ → SceneModel/package → AssetScene → PSMB round trip exception: " + ex.Message);
+    }
+    Check("OBJ/MTL → SceneModel + sidecar + buffers → AssetScene → PSMB end-to-end round trip",
+        interchangeRoundTrip);
+
     var positionStream = mesh.Streams.Single(stream =>
         stream.Elements.Any(element => element.Semantic == VertexSemantic.Position));
     var normalStream = mesh.Streams.Single(stream =>
