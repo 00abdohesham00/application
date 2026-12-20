@@ -122,27 +122,31 @@ public static class TtGamesMeshAfRawPayloadExporter
                         source.Position = range.Offset;
                         ZipArchiveEntry entry = archive.CreateEntry(
                             range.ArchiveEntry, CompressionLevel.NoCompression);
-                        using Stream destination = entry.Open();
-                        using IncrementalHash payloadHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
-                        long remaining = range.Length;
-                        while (remaining > 0)
+                        string payloadSha256;
+                        using (Stream destination = entry.Open())
+                        using (IncrementalHash payloadHash =
+                            IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                         {
-                            cancellationToken.ThrowIfCancellationRequested();
-                            int requested = (int)Math.Min(buffer.Length, remaining);
-                            int read = source.Read(buffer, 0, requested);
-                            if (read == 0)
-                                throw new EndOfStreamException(
-                                    $"Source ended while exporting '{range.ArchiveEntry}'.");
-                            destination.Write(buffer, 0, read);
-                            payloadHash.AppendData(buffer, 0, read);
-                            remaining -= read;
+                            long remaining = range.Length;
+                            while (remaining > 0)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                int requested = (int)Math.Min(buffer.Length, remaining);
+                                int read = source.Read(buffer, 0, requested);
+                                if (read == 0)
+                                    throw new EndOfStreamException(
+                                        $"Source ended while exporting '{range.ArchiveEntry}'.");
+                                destination.Write(buffer, 0, read);
+                                payloadHash.AppendData(buffer, 0, read);
+                                remaining -= read;
+                            }
+                            payloadSha256 = Convert.ToHexString(payloadHash.GetHashAndReset());
                         }
 
                         exported.Add(new TtGamesRawPayloadExportEntry(
                             range.Parser, range.Kind, range.Id, range.MarkerOffset,
                             range.Offset, range.Length, range.ElementCount, range.Stride,
-                            range.ArchiveEntry, Convert.ToHexString(payloadHash.GetHashAndReset())));
+                            range.ArchiveEntry, payloadSha256));
                     }
 
                     var manifest = new RawPayloadManifest(
@@ -155,8 +159,10 @@ public static class TtGamesMeshAfRawPayloadExporter
                         inventory.Warnings);
                     ZipArchiveEntry manifestEntry = archive.CreateEntry(
                         "manifest.json", CompressionLevel.Optimal);
-                    using Stream manifestStream = manifestEntry.Open();
-                    JsonSerializer.Serialize(manifestStream, manifest, ManifestJsonOptions);
+                    using (Stream manifestStream = manifestEntry.Open())
+                    {
+                        JsonSerializer.Serialize(manifestStream, manifest, ManifestJsonOptions);
+                    }
 
                     ZipArchiveEntry structureEntry = archive.CreateEntry(
                         "structure.json", CompressionLevel.Optimal);
