@@ -44,6 +44,13 @@ public sealed class DdsAssetSceneImporter
         string sourceHash = Convert.ToHexString(SHA256.HashData(sourceBytes)).ToLowerInvariant();
 
         DdsTextureInspectionReport inspection = new DdsTextureInspector().Inspect(fullPath, cancellationToken);
+        using (var sourceCheck = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                   64 * 1024, FileOptions.SequentialScan))
+        {
+            string hashAfterInspection = Convert.ToHexString(SHA256.HashData(sourceCheck)).ToLowerInvariant();
+            if (!string.Equals(sourceHash, hashAfterInspection, StringComparison.Ordinal))
+                throw new IOException("DDS source changed while its metadata and mip chain were being imported.");
+        }
         if (inspection.ResourceDimension != "Texture2D" || inspection.Depth != 1 ||
             inspection.ArraySize != 1 || inspection.IsCubeMap)
             throw new NotSupportedException("Only one non-cubemap, non-array 2D DDS texture can be imported into the current AssetScene texture contract.");
