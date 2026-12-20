@@ -350,6 +350,14 @@
                     Margin="0,0,10,0"
                     Background="#426B64"
                     ToolTip="Verify the source archive fingerprint, strict export manifest, every candidate file size and SHA-256, and reject unlisted files or reparse-point paths."/>
+            <Button DockPanel.Dock="Right"
+                    Content="Inspect ZIP Candidate Assets"
+                    Click="InspectZipCandidateAssets_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#526B82"
+                    ToolTip="Verify candidate export provenance and SHA-256 first, then classify bounded content signatures separately from extension-only candidates; no format decoder or Xbox 360 serializer is invoked."/>
             <Button x:Name="AnalyzePkgSourceButton"
                     DockPanel.Dock="Right"
                     Content="Analyze PS4 PKG"
