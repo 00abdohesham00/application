@@ -235,12 +235,8 @@ public sealed class TtGamesDatPreparationPipelineService
             // staging path that may have been replaced by a reparse point.
             try
             {
-                if (Directory.Exists(staging))
-                {
-                    FileSystemPathSafety.RejectReparsePoints(
-                        staging, "TT Games DAT preparation staging cleanup");
-                    Directory.Delete(staging, true);
-                }
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TT Games DAT preparation staging cleanup");
             }
             catch { /* Preserve the original preparation failure. */ }
             throw;
