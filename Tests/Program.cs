@@ -5,13 +5,46 @@ using System.Text;
 using System.Threading;
 using System.Windows.Media.Media3D;
 using PortingStudio.Models;
-using PortingStudio.Services;
+using PortingStudio.Services;\nusing PortingStudio.Core;
 
 int passed = 0, failed = 0;
 string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(temp);
 try
 {
+    // A source AssetScene with embedded textures obligates both Xenos texture
+    // batch stages. Removing both output folders and their reports must still fail.
+    string missingAssetSceneXenosRoot = Path.Combine(temp, "missing-assetscene-xenos-stages");
+    string missingAssetSceneXenosDirectory = Path.Combine(missingAssetSceneXenosRoot,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(missingAssetSceneXenosDirectory);
+    Provenance xenosAuditProvenance = Provenance.Synthetic("readiness-audit fixture");
+    var xenosAuditScene = new AssetScene
+    {
+        Name = "xenos-audit-fixture",
+        Textures = new[]
+        {
+            new TextureAsset("texture:rgba", "rgba", xenosAuditProvenance,
+                SurfaceKind.Texture2D, TextureFormat.Rgba8, ColorSpace.Srgb, AlphaMode.None,
+                MemoryLayout.Linear, 4, 4, 1, 1,
+                new[] { new MipLevel(0, 4, 4, 1, 0, 64) }, new byte[64]),
+            new TextureAsset("texture:bc1", "bc1", xenosAuditProvenance,
+                SurfaceKind.Texture2D, TextureFormat.Bc1, ColorSpace.Srgb, AlphaMode.None,
+                MemoryLayout.Linear, 4, 4, 1, 1,
+                new[] { new MipLevel(0, 4, 4, 1, 0, 8) }, new byte[8])
+        }
+    };
+    string xenosAuditScenePath = Path.Combine(missingAssetSceneXenosDirectory,
+        "xenos-audit-fixture.assetscene.v1.json");
+    File.WriteAllText(xenosAuditScenePath, AssetSceneJson.Serialize(xenosAuditScene));
+    Xbox360PreparedPackageReadinessReport missingAssetSceneXenosReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(missingAssetSceneXenosRoot);
+    Check("Readiness audit detects missing RGBA and BC Xenos stages from embedded AssetScene sources",
+        missingAssetSceneXenosReadiness.Findings.Count(finding =>
+            finding.Category == "AssetScene Xenos stage completeness" &&
+            finding.Status == "FAIL") == 2 &&
+        !missingAssetSceneXenosReadiness.IsInternallyConsistent);
+
     // Source-asset readiness report combines the signature inventory and duplicate audit.
     string readinessRoot = Path.Combine(temp, "SourceAssetReadinessFixture");
     Directory.CreateDirectory(readinessRoot);

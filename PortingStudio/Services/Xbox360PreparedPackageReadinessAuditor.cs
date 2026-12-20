@@ -276,6 +276,44 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 Path.Combine(root, "Xbox360-Preparation", "AssetSceneXenosBlockTextures"), "FAIL",
                 "AssetScene Xenos BC texture outputs were found without their batch reconciliation report.");
 
+        // The pipeline emits both AssetScene Xenos texture batch reports whenever
+        // an AssetScene contains embedded textures. Check this expectation from the
+        // source scenes as well as from discovered output directories: deleting both
+        // an output directory and its report must not make the package look complete.
+        string preparedAssetSceneRoot = Path.Combine(root, "Xbox360-Preparation", "AssetScenes");
+        if (Directory.Exists(preparedAssetSceneRoot))
+        {
+            bool embeddedTexturesDiscovered = false;
+            foreach (string scenePath in assetSceneDocuments.Where(path =>
+                         IsWithin(preparedAssetSceneRoot, path)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    AssetScene scene = AssetSceneJson.Read(scenePath);
+                    if (scene.Textures.Count > 0)
+                    {
+                        embeddedTexturesDiscovered = true;
+                        break;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                    InvalidDataException or ArgumentException or JsonException or
+                    AssetSceneFormatException or OverflowException or NotSupportedException)
+                {
+                    // The structural/dependency pass above already records this source
+                    // scene as failed. Do not hide that finding or abort the full audit.
+                }
+            }
+
+            if (embeddedTexturesDiscovered && assetSceneXenosTextureReports.Length == 0)
+                Add("AssetScene Xenos stage completeness", preparedAssetSceneRoot, "FAIL",
+                    "Embedded AssetScene textures were discovered, but the RGBA/BGRA Xenos texture batch report is missing.");
+            if (embeddedTexturesDiscovered && assetSceneXenosBlockTextureReports.Length == 0)
+                Add("AssetScene Xenos stage completeness", preparedAssetSceneRoot, "FAIL",
+                    "Embedded AssetScene textures were discovered, but the BC Xenos texture batch report is missing.");
+        }
+
         bool packageIntegrityVerified = false;
         string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
         if (File.Exists(packageManifest))
