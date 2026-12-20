@@ -98,6 +98,10 @@
                 <Button x:Name="ExportPointCloudButton" Content="Export point cloud OBJ..."
                         Click="ExportPointCloud_Click" IsEnabled="False"
                         Background="#4B5576" Margin="0,0,8,0"/>
+                <Button x:Name="ExportTriangleCandidatesButton" Content="Triangle candidates OBJ..."
+                        Click="ExportTriangleCandidates_Click" IsEnabled="False"
+                        Background="#4B5576" Margin="0,0,8,0"
+                        ToolTip="Exports provisional triangle-list previews under every viable index-base hypothesis. Not verified retail geometry or target-ready output."/>
                 <Button x:Name="ExportNuRenderMeshPointCloudButton" Content="NuRenderMesh positions..."
                         Click="ExportNuRenderMeshPointCloud_Click" IsEnabled="False"
                         Background="#4B5576" Margin="0,0,8,0"/>

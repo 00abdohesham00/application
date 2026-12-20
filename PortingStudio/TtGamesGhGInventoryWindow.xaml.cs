@@ -302,6 +302,59 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportTriangleCandidates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Provisional triangle candidate OBJ (*.obj)|*.obj",
+            DefaultExt = ".obj",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-triangle-candidates-preview.obj"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text =
+            "Verifying the source and generating provisional triangle-list previews for each viable index-base hypothesis...";
+        try
+        {
+            TtGamesMeshAfTriangleCandidateObjExportSummary result = await Task.Run(
+                () => TtGamesMeshAfTriangleCandidateObjExporter.Export(
+                    source, inventory, dialog.FileName, cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported {result.CandidatePartCount:N0} candidate part(s), {result.InterpretationCount:N0} index-base interpretation(s), " +
+                $"{result.TriangleCount:N0} provisional triangles and {result.VertexCount:N0} vertices to {result.OutputPath}. " +
+                $"Warnings: {result.Warnings.Count:N0}. Triangle-list topology and index-base rules remain unverified.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Triangle candidate export cancelled. No partial OBJ was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Triangle candidate export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
     private async void ExportNuRenderMeshPointCloud_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _lastInventory is not { } inventory)
@@ -412,6 +465,24 @@ public partial class TtGamesGhGInventoryWindow : Window
                     list => list.Id == reference.Id && list.Attributes.Any(attribute => attribute.Semantic == 0 && attribute.Type == 3))) &&
                 summary.IndexLists.Any(list => list.Id == part.IndexListId)));
 
+    private static bool HasTriangleCandidateParts(TtGamesGhGChunkInventory inventory) =>
+        inventory.LegacyDx11MeshAfBlocks.Any(observation =>
+            observation.Summary is { } summary &&
+            summary.Parts.Any(part =>
+                part.VertexCount > 0 && part.IndexCount >= 3 && part.IndexCount % 3 == 0 &&
+                part.VertexListIds.Any(id => summary.VertexLists.Any(
+                    list => list.Id == id && list.Attributes.Any(attribute =>
+                        attribute.Semantic == 0 && attribute.Type == 3 && attribute.SizeBytes == 12))) &&
+                summary.IndexLists.Any(list => list.Id == part.IndexListId))) ||
+        inventory.NxgMeshAfBlocks.Any(observation =>
+            observation.Summary is { } summary &&
+            summary.Parts.Any(part =>
+                part.VertexCount > 0 && part.IndexCount >= 3 && part.IndexCount % 3 == 0 &&
+                part.VertexLists.Any(reference => summary.VertexLists.Any(
+                    list => list.Id == reference.Id && list.Attributes.Any(attribute =>
+                        attribute.Semantic == 0 && attribute.Type == 3 && attribute.SizeBytes == 12))) &&
+                summary.IndexLists.Any(list => list.Id == part.IndexListId)));
+
     private static bool HasNuRenderMeshBlockSampleCandidates(TtGamesGhGChunkInventory inventory) =>
         inventory.NuRenderMeshBlocks.Any(block =>
             block.MarkerOffset >= 4 &&
@@ -463,6 +534,8 @@ public partial class TtGamesGhGInventoryWindow : Window
             !busy && _lastInventory is not null && HasPointCloudCandidates(_lastInventory);
         ExportNuRenderMeshPointCloudButton.IsEnabled =
             !busy && _lastInventory is not null && HasNuRenderMeshPointCloudCandidates(_lastInventory);
+        ExportTriangleCandidatesButton.IsEnabled =
+            !busy && _lastInventory is not null && HasTriangleCandidateParts(_lastInventory);
         CancelButton.IsEnabled = busy;
     }
 }

@@ -299,6 +299,101 @@ Check("MESH index stream decoder honors cancellation", () =>
             stream, little.Length, dx, dx.Parts[0], new CancellationToken(true)));
 });
 
+Check("triangle candidate OBJ exporter preserves both index-base hypotheses as separate objects", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "triangle-candidate.ghg");
+        string outputPath = Path.Combine(directory, "triangle-candidate.obj");
+        byte[] sourceBytes = new byte[128];
+        float[][] positions =
+        [
+            [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [2, 1, 0]
+        ];
+        for (int vertex = 0; vertex < positions.Length; vertex++)
+        {
+            for (int component = 0; component < 3; component++)
+                WriteFloat(sourceBytes.AsSpan(8 + vertex * 12 + component * 4, 4),
+                    positions[vertex][component], bigEndian: false);
+        }
+        BinaryPrimitives.WriteUInt16LittleEndian(sourceBytes.AsSpan(80, 2), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(sourceBytes.AsSpan(82, 2), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(sourceBytes.AsSpan(84, 2), 3);
+        File.WriteAllBytes(sourcePath, sourceBytes);
+
+        var attributes = new[] { new TtGamesMeshAfVertexAttribute(0, 3, 0, 12) };
+        var vertexList = new TtGamesDx11MeshAfVertexList(1, 5, 12, 8, 60, attributes);
+        var indexList = new TtGamesDx11MeshAfIndexList(2, 3, 80, 6);
+        var part = new TtGamesDx11MeshAfPart(
+            0, 0, new[] { 1 }, 2, 0, 3, 1, 4, 0, 0, 0, 0, 0);
+        var summary = new TtGamesDx11MeshAfSummary(
+            0, 0xAF, 1, new[] { vertexList }, new[] { indexList },
+            new[] { part }, 5, 5, sourceBytes.Length, Array.Empty<string>());
+        var inventory = MakeInventory(sourcePath, sourceBytes, summary);
+
+        var result = TtGamesMeshAfTriangleCandidateObjExporter.Export(
+            sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.CandidatePartCount != 1 || result.InterpretationCount != 2 ||
+            result.VertexCount != 8 || result.TriangleCount != 2 ||
+            !obj.Contains("IndexBaseHypothesis=part-local", StringComparison.Ordinal) ||
+            !obj.Contains("IndexBaseHypothesis=source-vertex-window", StringComparison.Ordinal) ||
+            !obj.Contains("f 2 3 4", StringComparison.Ordinal) ||
+            !obj.Contains("f 5 6 7", StringComparison.Ordinal) ||
+            !obj.Contains("TopologyAssumption=triangle-list-assumption", StringComparison.Ordinal))
+            throw new Exception("Triangle candidate OBJ did not preserve both explicit index-base alternatives.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("triangle candidate OBJ exporter withholds restart-containing faces without publishing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "restart-candidate.ghg");
+        string outputPath = Path.Combine(directory, "restart-candidate.obj");
+        byte[] sourceBytes = new byte[128];
+        BinaryPrimitives.WriteUInt16LittleEndian(sourceBytes.AsSpan(80, 2), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(sourceBytes.AsSpan(82, 2), 0xFFFF);
+        BinaryPrimitives.WriteUInt16LittleEndian(sourceBytes.AsSpan(84, 2), 3);
+        File.WriteAllBytes(sourcePath, sourceBytes);
+        var attributes = new[] { new TtGamesMeshAfVertexAttribute(0, 3, 0, 12) };
+        var vertexList = new TtGamesDx11MeshAfVertexList(1, 5, 12, 8, 60, attributes);
+        var indexList = new TtGamesDx11MeshAfIndexList(2, 3, 80, 6);
+        var part = new TtGamesDx11MeshAfPart(
+            0, 0, new[] { 1 }, 2, 0, 3, 1, 4, 0, 0, 0, 0, 0);
+        var summary = new TtGamesDx11MeshAfSummary(
+            0, 0xAF, 1, new[] { vertexList }, new[] { indexList },
+            new[] { part }, 5, 5, sourceBytes.Length, Array.Empty<string>());
+        var inventory = MakeInventory(sourcePath, sourceBytes, summary);
+        Expect<InvalidOperationException>(() =>
+            TtGamesMeshAfTriangleCandidateObjExporter.Export(
+                sourcePath, inventory, outputPath));
+        if (File.Exists(outputPath) || Directory.GetFiles(directory, "*.tmp").Length != 0)
+            throw new Exception("Restart-containing candidate published a partial OBJ or left a temporary file.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("triangle candidate OBJ exporter honors pre-cancellation", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "cancel-candidate.ghg");
+        byte[] sourceBytes = new byte[128];
+        File.WriteAllBytes(sourcePath, sourceBytes);
+        var inventory = MakeInventory(sourcePath, sourceBytes, dx);
+        Expect<OperationCanceledException>(() =>
+            TtGamesMeshAfTriangleCandidateObjExporter.Export(
+                sourcePath, inventory, Path.Combine(directory, "cancel.obj"),
+                new CancellationToken(true)));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Check("triangle candidate builder preserves competing part-local and source-window mappings", () =>
 {
     var candidate = new TtGamesMeshAfPartDataCandidate(
