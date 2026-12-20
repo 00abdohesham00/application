@@ -38,6 +38,7 @@ public sealed class TtGamesDx11MeshAfReader
     public const int DefaultInitialReferenceCounter = 5;
     public const int MaximumPartCount = 100_000;
     public const int MaximumListSlotsPerPart = 4096;
+    public const long MaximumTotalVertexListSlots = 1_000_000;
     public const int MaximumVertexListCount = 65_536;
     public const int MaximumIndexListCount = 65_536;
     public const int MaximumVertexCount = 10_000_000;
@@ -82,6 +83,7 @@ public sealed class TtGamesDx11MeshAfReader
         var vertexLists = new Dictionary<int, TtGamesDx11MeshAfVertexList>();
         var indexLists = new Dictionary<int, TtGamesDx11MeshAfIndexList>();
         var parts = new List<TtGamesDx11MeshAfPart>(checked((int)partCount));
+        long totalVertexListSlots = 0;
 
         for (int partIndex = 0; partIndex < partCount; partIndex++)
         {
@@ -91,6 +93,10 @@ public sealed class TtGamesDx11MeshAfReader
             uint vertexListSlotCount = cursor.ReadUInt32($"part {partIndex} vertex-list slot count");
             ValidateCount(vertexListSlotCount, MaximumListSlotsPerPart,
                 $"part {partIndex} vertex-list slot count");
+            totalVertexListSlots = checked(totalVertexListSlots + vertexListSlotCount);
+            if (totalVertexListSlots > MaximumTotalVertexListSlots)
+                throw new InvalidDataException(
+                    $"MESH 0xAF total vertex-list references exceed the {MaximumTotalVertexListSlots:N0} safety limit.");
 
             var partVertexListIds = new List<int>(checked((int)vertexListSlotCount));
             for (int slot = 0; slot < vertexListSlotCount; slot++)
