@@ -44,7 +44,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         _cancellation = cancellation;
         SetBusy(true);
         ReportBox.Clear();
-        StatusText.Text = "Reading bounded source bytes and inventorying known markers...";
+        StatusText.Text = "Reading bounded source bytes, inventorying markers and parsing safe metadata fields...";
         try
         {
             TtGamesGhGChunkInventory result = await Task.Run(
@@ -55,6 +55,7 @@ public partial class TtGamesGhGInventoryWindow : Window
             StatusText.Text =
                 $"Inspected {result.SourceBytes:N0} bytes. MESH: {result.MeshChunks.Count}; " +
                 $"TXGH: {result.TxghChunks.Count}; IVL5: {result.Ivl5Chunks.Count}; " +
+                $"parsed INFO: {result.InfoBlocks.Count}; parsed NTBL: {result.NameTables.Count}; " +
                 $"other candidate markers: {result.CandidateChunks.Count}. " +
                 $"SHA-256: {result.SourceSha256}.";
         }
