@@ -277,5 +277,59 @@ Check("point-cloud exporter honors cancellation before touching source/output", 
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+
+Check("point-cloud exporter handles the NXG big-endian position path", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nxg-fixture.gsc");
+        string outputPath = Path.Combine(directory, "nxg-fixture.obj");
+        File.WriteAllBytes(sourcePath, big);
+        var inventory = MakeInventory(sourcePath, big, nxSummary: nx);
+        var result = TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.PartCount != 1 || result.VertexCount != 2 ||
+            !obj.Contains("v 1.25 -2.5 3.75", StringComparison.Ordinal) ||
+            !obj.Contains("v 4.5 5.5 6.5", StringComparison.Ordinal) ||
+            !obj.Contains("p 1 2", StringComparison.Ordinal) ||
+            obj.Split('\n').Any(line => line.StartsWith("f ", StringComparison.Ordinal)))
+            throw new Exception("NXG point-cloud output did not preserve decoded big-endian positions or emitted faces.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects an inventory from a different source filename", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "actual.ghg");
+        string otherPath = Path.Combine(directory, "other.ghg");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(otherPath, little, dx);
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, Path.Combine(directory, "out.obj")));
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects a non-OBJ destination before publishing", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.txt");
+        File.WriteAllBytes(sourcePath, little);
+        var inventory = MakeInventory(sourcePath, little, dx);
+        Expect<NotSupportedException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.Exists(outputPath))
+            throw new Exception("Exporter created a destination with an unsupported extension.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
