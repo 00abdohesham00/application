@@ -229,10 +229,16 @@ public static class TtGamesMeshAfRawPayloadExporter
                     $"dx11-mesh-af-{marker}-index-list-{buffer.Id:D5}.bin",
                     buffer.IndexCount);
             foreach (TtGamesDx11MeshAfPart part in summary.Parts)
+            {
+                if (part.UnknownByteRegionLength > 0)
+                    Add("LegacyDX11MESHAF", "opaque-part-byte-region", part.Index.ToString(),
+                        summary.MarkerOffset, part.UnknownByteRegionOffset, part.UnknownByteRegionLength,
+                        $"dx11-mesh-af-{marker}-part-{part.Index:D5}-opaque-byte-region.bin");
                 if (part.RelativePositionLength > 0)
                     Add("LegacyDX11MESHAF", "relative-position-region", part.Index.ToString(),
                         summary.MarkerOffset, part.RelativePositionOffset, part.RelativePositionLength,
                         $"dx11-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin");
+            }
         }
 
         foreach (TtGamesNxgMeshAfObservation observation in inventory.NxgMeshAfBlocks)
@@ -251,10 +257,16 @@ public static class TtGamesMeshAfRawPayloadExporter
                     $"nxg-mesh-af-{marker}-index-list-{buffer.Id:D5}.bin",
                     buffer.IndexCount);
             foreach (TtGamesNxgMeshAfPart part in summary.Parts)
+            {
+                if (part.UnknownByteRegionLength > 0)
+                    Add("NXGMESHAF", "opaque-part-byte-region", part.Index.ToString(),
+                        summary.MarkerOffset, part.UnknownByteRegionOffset, part.UnknownByteRegionLength,
+                        $"nxg-mesh-af-{marker}-part-{part.Index:D5}-opaque-byte-region.bin");
                 if (part.RelativePositionLength > 0)
                     Add("NXGMESHAF", "relative-position-region", part.Index.ToString(),
                         summary.MarkerOffset, part.RelativePositionOffset, part.RelativePositionLength,
                         $"nxg-mesh-af-{marker}-part-{part.Index:D5}-relative-position.bin");
+            }
         }
 
         return ranges;
