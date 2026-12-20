@@ -2,7 +2,7 @@
 
 - Directly compared the decompiled DX11 and NXG MESH 0xAF readers. Both use big-endian structural fields. The inspected DX11 path reads float vectors and 16-bit indices through host-little-endian BitConverter methods; its half conversion is delegated to an unavailable helper DLL. The NXG path reads float/half vectors and 16-bit indices through BigEndianBitConverter.
 - The NXG path also carries per-vertex-list offsets and uses a different relative-position record layout. These differences require separate source and target readers/writers; the DX11 reader must not be reused as an NXG writer.
-- Corrected `Profiles.cs`: PS4 model byte order remains unknown at profile level because the newer NuRenderMesh path disagrees with the legacy DX11 path; the Xbox 360 NXG model profile now records big-endian multi-byte numeric fields as a community-tool hypothesis. Added a profile regression assertion.
+- Corrected `Profiles.cs`: PS4 model byte order remains unknown at profile level pending retail verification; the legacy DX11 tool reads float vectors and 16-bit indices as little-endian, while its half helper is unresolved, and the newer NuRenderMesh path reads float/half scalars as little-endian but leaves index decoding unfinished. The Xbox 360 NXG model profile records big-endian float/half vectors and 16-bit indices as a community-tool hypothesis. Added profile regression assertions.
 - Research sources and limitations are documented in `docs/TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md` and `docs/TT_GAMES_LB3_ASSET_FAMILY_RESEARCH.md`. No paired Batman 3 retail samples have verified these byte-order behaviors.
 
 ## 2026-12-20 — Bounded legacy DX11 MESH 0xAF structural reader and inspector integration
