@@ -333,6 +333,15 @@
                     Margin="0,0,10,0"
                     Background="#426B64"
                     ToolTip="Reopen a saved ZIP inventory report, validate its schema, compare the source SHA-256, and re-inventory the selected archive without extracting payloads."/>
+            <Button x:Name="ExportZipAssetCandidatesButton"
+                    DockPanel.Dock="Right"
+                    Content="Export ZIP Asset Candidates"
+                    Click="ExportZipAssetCandidates_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#28745B"
+                    ToolTip="Revalidate ZIP safety, export bounded extension-classified candidate entries into a new directory, and write per-file SHA-256 evidence. Payload formats are not verified and no game-native conversion is performed."/>
             <Button x:Name="AnalyzePkgSourceButton"
                     DockPanel.Dock="Right"
                     Content="Analyze PS4 PKG"
