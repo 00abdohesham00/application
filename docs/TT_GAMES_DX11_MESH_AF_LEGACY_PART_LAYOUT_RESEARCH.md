@@ -160,3 +160,27 @@ These differences are community extractor behavior, not a verified Batman 3 reso
 The DX11 and NXG community OBJ export routines both iterate the selected index-list slice from `OffsetIndices` through `OffsetIndices + NumberIndices`. However, their face-index expression subtracts `part.NumberVertices` from each stored index, while their optional color lookup indexes the vertex list using `part.OffsetVertices + indexValue`. Those are not the same base convention.
 
 This may be a bug or an undocumented assumption in the exporters; it is not safe evidence for a production index-base formula. Porting Studio's structural readers therefore validate the index-list slice and vertex draw ranges but do not decode index values or construct faces. A future geometry importer must verify the stored index values against known positions and paired retail samples before deciding whether indices are list-relative, part-relative or require a base-vertex adjustment.
+
+
+## Attribute semantic IDs and historical decoder coverage
+
+The public DX11 and NXG `VertexDefinition` enums use the following semantic IDs in the inspected tool revision:
+
+| ID | Semantic name | Historical DX11 `ReadVertex` behavior |
+|---:|---|---|
+| 0 | position | Decoded as Vector3 |
+| 1 | normal | Decoded as Vector3 |
+| 2 | colorSet0 | Decoded as Color4 |
+| 3 | tangent | Consumed, then discarded |
+| 4 | colorSet1 | Decoded as Color4 |
+| 5 | uvSet01 | Assigned to UVSet0 as Vector2 |
+| 6 | unknown6 | Consumed, then discarded |
+| 7 | uvSet2 | Consumed, then discarded |
+| 8 | unknown8 | Consumed, then discarded |
+| 9 | blendIndices0 | Consumed, then discarded |
+| 10 | blendWeight0 | Consumed, then discarded |
+| 11 | unknown11 | Consumed, then discarded |
+| 12 | lightDirSet | Consumed, then discarded |
+| 13 | lightColSet | Consumed, then discarded |
+
+This table describes the old extractor's semantic names and behavior, not a complete GPU input-layout specification. In particular, the historical reader does not preserve tangent, UV2, skinning, or lighting attributes in its OBJ output. A lossless AssetScene importer must retain the original semantic/type/offset descriptors and raw stream data until each mapping is validated.
