@@ -1096,18 +1096,18 @@ f 1 2 3
     nuMeshBlock[53] = 3;
     nuMeshBlock[54] = 0;
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(97, 4), 0x1234);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(117, 4), 0);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(117, 4), 1);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(117, 4), 0);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(117, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(101, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(105, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(109, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(113, 4), 3);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(117, 4), 2);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(143, 4), 0);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(143, 4), 3);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(143, 4), 0);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(143, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(127, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(131, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(135, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(139, 4), 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(nuMeshBlock.AsSpan(143, 2), 0);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(153, 4), 3);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(153, 4), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(145, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(149, 4), 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(153, 4), 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshBlock.AsSpan(197, 4), 0);
     TtGamesNuRenderMeshBlockSummary nuMeshSummary =
