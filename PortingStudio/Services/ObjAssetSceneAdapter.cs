@@ -46,10 +46,16 @@ public sealed class ObjAssetSceneAdapter
             if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("OBJ source is outside the allowed candidate export root.");
         }
+        if (normalizedSourceRoot is not null)
+            FileSystemPathSafety.RejectReparsePoints(normalizedSourceRoot, "OBJ candidate export root");
+        string relativeObjPath = normalizedSourceRoot is null
+            ? Path.GetFileName(fullPath)
+            : Path.GetRelativePath(normalizedSourceRoot, fullPath).Replace('\\', '/');
         string logicalPath = string.IsNullOrWhiteSpace(logicalSourcePath)
-            ? normalizedSourceRoot is null ? Path.GetFileName(fullPath)
-                : Path.GetRelativePath(normalizedSourceRoot, fullPath).Replace('\\', '/')
-            : logicalSourcePath.Replace('\\', '/');
+            ? relativeObjPath : logicalSourcePath.Replace('\\', '/');
+        if (normalizedSourceRoot is not null &&
+            !string.Equals(logicalPath, relativeObjPath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("OBJ logical archive path does not match its location inside the verified candidate export root.");
         if (Path.IsPathRooted(logicalPath) || logicalPath.Split('/').Any(segment =>
                 segment.Length == 0 || segment is "." or ".."))
             throw new InvalidDataException("OBJ logical source path must be a normalized archive-relative path.");
