@@ -33,10 +33,23 @@ public sealed class ZipArchiveInventoryReportFileService
         if (File.Exists(destination) || Directory.Exists(destination)) throw new IOException("ZIP inventory report destination already exists.");
         string archive = Path.GetFullPath(archivePath);
         FileSystemPathSafety.RejectReparsePoints(archive, "ZIP archive");
-        string hash = ComputeSha256(archive, cancellationToken);
         if (!string.Equals(Path.GetFullPath(report.ArchivePath), archive, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Inventory report belongs to a different archive path.");
-        var document = new ZipArchiveInventoryDocument(Schema, DateTimeOffset.UtcNow, hash, report);
+
+        // Hold a read-only sharing lock across inventory comparison and publication so another
+        // process cannot replace or modify the source between fingerprinting and report creation.
+        using var sourceLock = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read,
+            1024 * 1024, FileOptions.SequentialScan);
+        string hashBefore = ComputeSha256(sourceLock, cancellationToken);
+        ZipArchiveInventoryReport current = new ZipArchiveInventoryService().Inspect(archive, cancellationToken);
+        byte[] suppliedInventory = JsonSerializer.SerializeToUtf8Bytes(report, Options);
+        byte[] currentInventory = JsonSerializer.SerializeToUtf8Bytes(current, Options);
+        if (!suppliedInventory.AsSpan().SequenceEqual(currentInventory))
+            throw new InvalidDataException("The supplied ZIP inventory is stale or does not match the current source archive.");
+        string hashAfter = ComputeSha256(sourceLock, cancellationToken);
+        if (!string.Equals(hashBefore, hashAfter, StringComparison.Ordinal))
+            throw new IOException("Source archive changed while its inventory report was being prepared.");
+        var document = new ZipArchiveInventoryDocument(Schema, DateTimeOffset.UtcNow, hashAfter, report);
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document, Options);
         if (bytes.Length == 0 || bytes.Length > MaximumReportBytes) throw new InvalidDataException("ZIP inventory report exceeds its size limit.");
         string temporary = Path.Combine(parent, ".PortingStudio-ZipInventory-" + Guid.NewGuid().ToString("N") + ".tmp");
@@ -98,6 +111,12 @@ public sealed class ZipArchiveInventoryReportFileService
     private static string ComputeSha256(string path, CancellationToken cancellationToken)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
+        return ComputeSha256(stream, cancellationToken);
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[1024 * 1024];
         int read;
