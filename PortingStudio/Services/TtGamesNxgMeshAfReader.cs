@@ -18,7 +18,7 @@ public sealed record TtGamesNxgMeshAfPart(
     IReadOnlyList<TtGamesNxgMeshAfVertexListReference> VertexLists,
     int IndexListId, uint IndexOffset, uint IndexCount,
     uint PartVertexOffset, uint VertexCount,
-    uint UnknownByteRegionLength, long RelativePositionOffset,
+    long UnknownByteRegionOffset, uint UnknownByteRegionLength, long RelativePositionOffset,
     long RelativePositionLength, uint RelativePositionListCount);
 
 public sealed record TtGamesNxgMeshAfSummary(
@@ -171,6 +171,7 @@ public sealed class TtGamesNxgMeshAfReader
             if (byteRegionLength > MaximumPayloadBytes)
                 throw new InvalidDataException(
                     $"NXG part {partIndex} byte-region length {byteRegionLength:N0} exceeds the {MaximumPayloadBytes:N0}-byte limit.");
+            long byteRegionOffset = cursor.Position;
             cursor.Skip(byteRegionLength, $"NXG part {partIndex} byte region");
             if (byteRegionLength > 0)
                 referenceCounter = IncrementReferenceCounter(referenceCounter, 1);
@@ -197,7 +198,7 @@ public sealed class TtGamesNxgMeshAfReader
             parts.Add(new TtGamesNxgMeshAfPart(
                 partIndex, unknownLeadingWord, resolvedReferences.AsReadOnly(),
                 indexListId, indexOffset, drawIndexCount, partVertexOffset, drawVertexCount,
-                byteRegionLength, relativePositionOffset, relativePositionLength,
+                byteRegionOffset, byteRegionLength, relativePositionOffset, relativePositionLength,
                 relativePositionListCount));
         }
 
