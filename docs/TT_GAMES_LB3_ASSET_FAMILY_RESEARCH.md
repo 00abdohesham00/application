@@ -78,3 +78,8 @@ Reference: https://github.com/JaanDev/lego-tt-nxg-formats/blob/main/GHG%2C%20GSC
 
 
 The GHG/GSC inspector catalogs candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DISP, TANB, ALA3, PORT, PINS, BSCB, OCCB, IVOL, HGOL, META and WMSH markers. These are candidate signatures only, not validated chunk boundaries. All configured markers are now searched in one bounded pass through the input, with cancellation checks and a per-marker observation cap; candidate version words remain provisional until confirmed against retail files.
+
+
+## DX11 MESH 0xAF follow-up research
+
+See [TT_GAMES_DX11_MESH_AF_RESEARCH.md](TT_GAMES_DX11_MESH_AF_RESEARCH.md) for the community-decompiled DX11 reader's MESH 0xAF part/vertex-list layout, per-field mixed-endian observations, relative-position/animation caveats and safe parser requirements. This is reverse-engineering evidence only; it is not retail Batman 3 sample validation and no native model importer is implemented yet.
