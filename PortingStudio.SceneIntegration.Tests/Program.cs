@@ -194,6 +194,17 @@ try
     Directory.CreateDirectory(Path.Combine(nested, "unexpected-subdirectory"));
     Check("package read rejects nested directories instead of recursively traversing them",
         Throws<InvalidDataException>(() => SceneInterchangePackage.Read(nested)));
+    var oversized = Path.Combine(root, "oversized-package");
+    Directory.CreateDirectory(oversized);
+    foreach (var file in Directory.GetFiles(pkg)) File.Copy(file, Path.Combine(oversized, Path.GetFileName(file)));
+    string oversizedManifestPath = Path.Combine(oversized, SceneInterchangePackage.ManifestFile);
+    string oversizedManifest = File.ReadAllText(oversizedManifestPath);
+    long actualBufferLength = new FileInfo(Path.Combine(oversized, SceneInterchangePackage.BuffersFile)).Length;
+    string declaredLength = "\"length\": " + actualBufferLength.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    Check("package test fixture locates the declared buffer length", oversizedManifest.Contains(declaredLength, StringComparison.Ordinal));
+    File.WriteAllText(oversizedManifestPath, oversizedManifest.Replace(declaredLength, "\"length\": 536870913", StringComparison.Ordinal));
+    Check("package read rejects a declared buffer larger than the bounded read limit",
+        Throws<InvalidDataException>(() => SceneInterchangePackage.Read(oversized)));
     File.Delete(Path.Combine(dx, "extra.txt")); File.Delete(Path.Combine(dx, SceneInterchangePackage.BuffersFile));
     Check("package read rejects missing files", Throws<InvalidDataException>(() => SceneInterchangePackage.Read(dx)));
     var dd = Path.Combine(root, "dupman"); Directory.CreateDirectory(dd); foreach (var f in Directory.GetFiles(pkg)) File.Copy(f, Path.Combine(dd, Path.GetFileName(f)));
