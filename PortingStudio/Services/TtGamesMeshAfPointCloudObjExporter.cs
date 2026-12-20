@@ -192,7 +192,7 @@ public static class TtGamesMeshAfPointCloudObjExporter
             writer.WriteLine(
                 $"# IndexList={candidate.IndexListId} FirstIndex={candidate.FirstIndex} IndexCount={candidate.IndexCount}; raw indices are not emitted as faces.");
             writer.WriteLine("# PrimitiveTopology=unresolved IndexBaseConvention=unresolved CoordinateSystem=unknown");
-            TtGamesMeshAfIndexValueDiagnostics indexDiagnostics =
+            TtGamesMeshAfIndexValueDiagnosticSummary indexDiagnostics =
                 TtGamesMeshAfIndexValueDiagnostics.Analyze(candidate, cancellationToken);
             writer.WriteLine(
                 $"# IndexDiagnostics: min={indexDiagnostics.MinimumNonRestartValue?.ToString(CultureInfo.InvariantCulture) ?? "none"} " +
