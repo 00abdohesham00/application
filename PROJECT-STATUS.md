@@ -1306,3 +1306,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Hardened TSH extraction for recognized DDS formats: the payload after the 128-byte legacy or 148-byte DX10 header must exactly match the inspector's computed mip/array payload estimate. Truncated payloads and unexpected trailing bytes are rejected before publishing the extraction directory; unknown formats are not assigned guessed lengths.
 - Added synthetic TSH v4 tests for a valid BC1 atlas and an atlas with four unexpected trailing bytes. The valid case extracts and read-back verifies; the tampered case is rejected and leaves no output directory.
 - **Windows CI:** run [#50561266750](https://github.com/00abdohesham00/application/actions/runs/50561266750) passed the WPF Release build and all configured focused suites, including compilation of the TSH regression fixture and the ObjAssetScene adapter test executable. The broad regression step was skipped by workflow policy. The single-pass marker scanner then passed the full configured focused workflow in [#50561436647](https://github.com/00abdohesham00/application/actions/runs/50561436647), including WPF build, core asset-model, core scene bridge and ObjAssetScene adapter tests. The broad regression step was skipped there as well.
+
+
+## 2026-12-20 — DX11 MESH 0xAF research and inventory false-positive hardening
+
+- Added `docs/TT_GAMES_DX11_MESH_AF_RESEARCH.md` from public community reverse-engineering references. It records the specialized 0xAF part layout, vertex descriptor/type widths, mixed byte order, relative-position/animation caveats, historical extractor bounds weaknesses, and a safe parser plan. No third-party extractor source was copied into the application.
+- Hardened the GHG/GSC marker inventory so a candidate FourCC at end-of-file without a complete following version word is skipped and reported as a warning, rather than aborting an otherwise useful inventory. Primary structural markers retain strict truncation rejection.
+- Added a synthetic regression with a truncated trailing META candidate marker; Windows CI verification pending.
+- No DX11 geometry importer or NXG writer is claimed by this research note.
