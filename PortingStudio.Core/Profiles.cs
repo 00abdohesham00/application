@@ -82,6 +82,8 @@ public static class Profiles
         var w = new List<string>();
         if (source.Title == target.Title && source.EngineVariant != target.EngineVariant)
             w.Add($"Same title but different engine variants ({source.EngineVariant} -> {target.EngineVariant}); resources cannot be assumed identical.");
+        var sourceAssetFamilies = source.AssetFamilies.ToDictionary(
+            family => family.AssetKind, StringComparer.OrdinalIgnoreCase);
         var targetAssetFamilies = target.AssetFamilies.ToDictionary(
             family => family.AssetKind, StringComparer.OrdinalIgnoreCase);
         foreach (GameAssetFamilyProfile sourceFamily in source.AssetFamilies)
@@ -96,6 +98,11 @@ public static class Profiles
             if (sourceFamily.Endianness != targetFamily.Endianness &&
                 sourceFamily.Endianness != "unknown" && targetFamily.Endianness != "unknown")
                 w.Add($"{sourceFamily.AssetKind} byte order differs ({sourceFamily.Endianness} -> {targetFamily.Endianness}); convert its multi-byte fields explicitly.");
+        }
+        foreach (GameAssetFamilyProfile targetFamily in target.AssetFamilies)
+        {
+            if (!sourceAssetFamilies.ContainsKey(targetFamily.AssetKind))
+                w.Add($"No source asset-family profile exists for target {targetFamily.AssetKind}; source compatibility is unknown.");
         }
         if (source.AssetFamilies.Count == 0 && target.AssetFamilies.Count == 0 &&
             source.Endianness != target.Endianness && source.Endianness != "unknown" && target.Endianness != "unknown")
