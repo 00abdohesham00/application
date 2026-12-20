@@ -28,29 +28,7 @@ public partial class MainWindow
             FooterText.Text = "Reading ZIP central-directory metadata only. No entry is extracted or decompressed.";
             ZipArchiveInventoryReport report = await Task.Run(() => new ZipArchiveInventoryService().Inspect(dialog.FileName, token), token);
             token.ThrowIfCancellationRequested();
-            string[] issues = report.Entries.Where(item => !item.IsPathSafe || item.IsSymbolicLink || item.IsDuplicatePath ||
-                item.UncompressedBytes > ZipArchiveInventoryService.MaximumEntryUncompressedBytes)
-                .Take(20).Select(item => $"{item.OriginalPath}: {item.Assessment}").ToArray();
-            string[] candidates = report.AssetCandidates.Take(30).Select(item => $"{item.AssetFamily}: {item.ArchivePath} ({item.Extension}, {item.DeclaredBytes:N0} bytes; extension candidate only)").ToArray();
-            string details = string.Join(Environment.NewLine, new[]
-            {
-                $"Archive: {report.ArchivePath}",
-                $"Entries: {report.EntryCount:N0} ({report.FileCount:N0} files, {report.DirectoryCount:N0} directories)",
-                $"Declared uncompressed bytes: {report.DeclaredUncompressedBytes:N0}",
-                $"Unsafe paths: {report.UnsafePathCount:N0}; symlinks: {report.SymbolicLinkCount:N0}; duplicates: {report.DuplicatePathCount:N0}; file/directory conflicts: {report.PathConflictCount:N0}",
-                $"High expansion ratios: {report.HighExpansionRatioCount:N0}",
-                $"Potential asset files by extension: {report.AssetCandidates.Count:N0}",
-                "", "Asset candidates (not signature-verified):",
-                candidates.Length == 0 ? "No recognized asset filename extensions were found." : string.Join(Environment.NewLine, candidates), "",
-                report.IsSafeToExtractAsListed ? "Path/metadata checks passed. This does not guarantee every payload is valid or safe to decode." : "CAUTION: archive failed conservative inventory checks. Do not extract it using an unrestricted workflow.",
-                "", "Findings:", issues.Length == 0 ? "No path or link issues were found." : string.Join(Environment.NewLine, issues),
-                "", "No archive entry payload was read, verified, or extracted."
-            });
-            InspectionText.Text = details;
-            StatusText.Text = report.IsSafeToExtractAsListed ? "ZIP inventory complete — metadata checks passed" : "ZIP inventory complete — review safety findings";
-            FooterText.Text = $"Inspected {report.EntryCount:N0} central-directory entries without modifying the archive.";
-            MessageBox.Show(this, details, "ZIP archive inventory", MessageBoxButton.OK,
-                report.IsSafeToExtractAsListed ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            ShowZipInventoryReport(report, "ZIP archive inventory");
         }
         catch (OperationCanceledException) { StatusText.Text = "ZIP inventory cancelled"; FooterText.Text = "The archive was not modified; no entries were extracted."; }
         catch (Exception ex) { StatusText.Text = "ZIP inventory failed"; MessageBox.Show(this, ex.Message, "ZIP inventory error", MessageBoxButton.OK, MessageBoxImage.Error); }
@@ -60,6 +38,159 @@ public partial class MainWindow
             CancelZipInventoryButton.IsEnabled = false;
             if (sourceButton is not null) sourceButton.IsEnabled = true;
         }
+    }
+
+    private async void SaveZipInventoryReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select an authorized ZIP archive to inventory and save",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+
+        var saveDialog = new SaveFileDialog
+        {
+            Title = "Save ZIP inventory report",
+            Filter = "ZIP inventory JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            OverwritePrompt = false,
+            FileName = Path.GetFileNameWithoutExtension(archiveDialog.FileName) + ".zip-inventory.json"
+        };
+        if (saveDialog.ShowDialog(this) != true) return;
+        if (File.Exists(saveDialog.FileName) || Directory.Exists(saveDialog.FileName))
+        {
+            MessageBox.Show(this, "The report destination already exists. Choose a new filename; existing reports are never overwritten.",
+                "ZIP inventory report", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (string.Equals(Path.GetFullPath(saveDialog.FileName), Path.GetFullPath(archiveDialog.FileName), StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, "The report destination must not be the source archive.", "ZIP inventory report",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Creating ZIP inventory report...";
+            FooterText.Text = "Inspecting central-directory metadata, fingerprinting the source archive, and atomically saving JSON.";
+            ZipArchiveInventoryReport report = await Task.Run(() =>
+            {
+                var inventoryService = new ZipArchiveInventoryService();
+                ZipArchiveInventoryReport inspected = inventoryService.Inspect(archiveDialog.FileName, token);
+                token.ThrowIfCancellationRequested();
+                new ZipArchiveInventoryReportFileService().WriteAtomic(saveDialog.FileName, archiveDialog.FileName, inspected, token);
+                return inspected;
+            }, token);
+            token.ThrowIfCancellationRequested();
+            ShowZipInventoryReport(report, "ZIP inventory report saved");
+            FooterText.Text = $"Saved {saveDialog.FileName}. The source archive was not modified; no entries were extracted.";
+            MessageBox.Show(this,
+                $"Inventory report saved successfully.\n\nReport: {saveDialog.FileName}\nEntries: {report.EntryCount:N0}\nExtension-only asset candidates: {report.AssetCandidates.Count:N0}\n\nCandidate classification is based on filenames only; payload signatures were not checked.",
+                "ZIP inventory report saved", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) { StatusText.Text = "ZIP report creation cancelled"; FooterText.Text = "The source archive was not modified; an incomplete report was not published."; }
+        catch (Exception ex) { StatusText.Text = "ZIP report creation failed"; MessageBox.Show(this, ex.Message, "ZIP inventory report error", MessageBoxButton.OK, MessageBoxImage.Error); }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
+    private async void VerifySavedZipInventoryReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var reportDialog = new OpenFileDialog
+        {
+            Title = "Select a saved ZIP inventory JSON report",
+            Filter = "ZIP inventory reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (reportDialog.ShowDialog(this) != true) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select the original ZIP archive to verify against the saved report",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Verifying saved ZIP inventory report...";
+            FooterText.Text = "Checking report schema, source SHA-256, and a fresh central-directory inventory.";
+            ZipArchiveInventoryReport verified = await Task.Run(
+                () => new ZipArchiveInventoryReportFileService().VerifyAgainstArchive(reportDialog.FileName, archiveDialog.FileName, token), token);
+            token.ThrowIfCancellationRequested();
+            ShowZipInventoryReport(verified, "Saved ZIP inventory report verified");
+            StatusText.Text = "ZIP inventory report verified against source archive";
+            FooterText.Text = "The saved report matches the selected archive's SHA-256 fingerprint and freshly inspected central-directory metadata. No entries were extracted.";
+            MessageBox.Show(this,
+                $"Verification succeeded.\n\nReport: {reportDialog.FileName}\nArchive: {archiveDialog.FileName}\nEntries revalidated: {verified.EntryCount:N0}\nExtension-only asset candidates: {verified.AssetCandidates.Count:N0}\n\nThe archive was read-only; no payloads were extracted or signature-verified.",
+                "ZIP inventory verification", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) { StatusText.Text = "ZIP report verification cancelled"; FooterText.Text = "No archive entries were extracted."; }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP report verification failed";
+            FooterText.Text = "The saved report could not be confirmed against the selected source archive.";
+            MessageBox.Show(this, ex.Message, "ZIP inventory verification failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowZipInventoryReport(ZipArchiveInventoryReport report, string heading)
+    {
+        string[] issues = report.Entries.Where(item => !item.IsPathSafe || item.IsSymbolicLink || item.IsDuplicatePath ||
+            item.UncompressedBytes > ZipArchiveInventoryService.MaximumEntryUncompressedBytes)
+            .Take(20).Select(item => $"{item.OriginalPath}: {item.Assessment}").ToArray();
+        string[] candidates = report.AssetCandidates.Take(30).Select(item =>
+            $"{item.AssetFamily}: {item.ArchivePath} ({item.Extension}, {item.DeclaredBytes:N0} bytes; extension candidate only)").ToArray();
+        string details = string.Join(Environment.NewLine, new[]
+        {
+            $"Archive: {report.ArchivePath}",
+            $"Entries: {report.EntryCount:N0} ({report.FileCount:N0} files, {report.DirectoryCount:N0} directories)",
+            $"Declared uncompressed bytes: {report.DeclaredUncompressedBytes:N0}",
+            $"Unsafe paths: {report.UnsafePathCount:N0}; symlinks: {report.SymbolicLinkCount:N0}; duplicates: {report.DuplicatePathCount:N0}; file/directory conflicts: {report.PathConflictCount:N0}",
+            $"High expansion ratios: {report.HighExpansionRatioCount:N0}",
+            $"Potential asset files by extension: {report.AssetCandidates.Count:N0}",
+            "", "Asset candidates (not signature-verified):",
+            candidates.Length == 0 ? "No recognized asset filename extensions were found." : string.Join(Environment.NewLine, candidates), "",
+            report.IsSafeToExtractAsListed ? "Path/metadata checks passed. This does not guarantee every payload is valid or safe to decode." : "CAUTION: archive failed conservative inventory checks. Do not extract it using an unrestricted workflow.",
+            "", "Findings:", issues.Length == 0 ? "No path or link issues were found." : string.Join(Environment.NewLine, issues),
+            "", "No archive entry payload was read, verified, or extracted."
+        });
+        InspectionText.Text = details;
+        StatusText.Text = report.IsSafeToExtractAsListed ? $"{heading} — metadata checks passed" : $"{heading} — review safety findings";
+        FooterText.Text = $"Inspected {report.EntryCount:N0} central-directory entries without modifying the archive.";
+        MessageBox.Show(this, details, heading, MessageBoxButton.OK,
+            report.IsSafeToExtractAsListed ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
     private void CancelZipInventory_Click(object sender, RoutedEventArgs e)
