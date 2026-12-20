@@ -236,6 +236,7 @@ public static class TtGamesMeshAfTriangleCandidateObjExporter
                     writer.Write(position.X.ToString("R", CultureInfo.InvariantCulture));
                     writer.Write(' ');
                     writer.Write(position.Y.ToString("R", CultureInfo.InvariantCulture));
+                    writer.Write(' ');
                     writer.WriteLine(position.Z.ToString("R", CultureInfo.InvariantCulture));
                 }
 
