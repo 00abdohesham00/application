@@ -5,7 +5,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Media.Media3D;
 using PortingStudio.Models;
-using PortingStudio.Services;\nusing PortingStudio.Core;
+using PortingStudio.Services;
+using PortingStudio.Core;
 
 int passed = 0, failed = 0;
 string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid.NewGuid().ToString("N"));
