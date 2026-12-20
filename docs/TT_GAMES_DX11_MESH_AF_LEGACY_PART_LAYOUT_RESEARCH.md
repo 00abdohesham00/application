@@ -145,3 +145,10 @@ Source files inspected:
 - NXG MESH 0xAF part and relative-position overrides: https://github.com/AlubJ/TTGames-Extraction-Tools/blob/e878076477ac88c6b5efdd8aa4b34a587589e63c/ExtractNgxMESH/ExtractNxgMESH.MESHs/MESHAF.cs
 
 These differences are community extractor behavior, not a verified Batman 3 resource specification. They are a concrete conversion hypothesis to test against paired PS4 and Xbox 360 retail samples. Porting Studio's current `TtGamesDx11MeshAfReader` is source-side DX11 structural inventory only; it must not be used as an NXG target writer.
+
+
+### Caution from the community OBJ exporters
+
+The DX11 and NXG community OBJ export routines both iterate the selected index-list slice from `OffsetIndices` through `OffsetIndices + NumberIndices`. However, their face-index expression subtracts `part.NumberVertices` from each stored index, while their optional color lookup indexes the vertex list using `part.OffsetVertices + indexValue`. Those are not the same base convention.
+
+This may be a bug or an undocumented assumption in the exporters; it is not safe evidence for a production index-base formula. Porting Studio's structural readers therefore validate the index-list slice and vertex draw ranges but do not decode index values or construct faces. A future geometry importer must verify the stored index values against known positions and paired retail samples before deciding whether indices are list-relative, part-relative or require a base-vertex adjustment.
