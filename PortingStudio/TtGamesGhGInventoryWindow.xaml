@@ -87,6 +87,9 @@
                 <Button x:Name="ExportRawPayloadsButton" Content="Export raw buffers..."
                         Click="ExportRawPayloads_Click" IsEnabled="False"
                         Background="#28634F" Margin="0,0,8,0"/>
+                <Button x:Name="ExportPointCloudButton" Content="Export point cloud OBJ..."
+                        Click="ExportPointCloud_Click" IsEnabled="False"
+                        Background="#4B5576" Margin="0,0,8,0"/>
                 <Button x:Name="CancelButton" Content="Cancel"
                         Click="Cancel_Click" IsEnabled="False"
                         Background="#713C43" Margin="0,0,8,0"/>
