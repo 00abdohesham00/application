@@ -58,6 +58,7 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 manifestStream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             if (manifest is null)
                 throw new InvalidDataException("Vertex-stream package manifest could not be read.");
+            string manifestHash = HashSourceStream(manifestStream, cancellationToken);
 
             using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
                 128 * 1024, FileOptions.SequentialScan);
@@ -73,7 +74,24 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 throw new InvalidDataException("The source PSMB version differs from the vertex-stream manifest.");
             Xbox360VertexStreamPackageWriter.ValidatePayloadsAgainstSource(
                 integrity.PackageDirectory, sourceDocument, manifest.Submeshes, cancellationToken);
-            return integrity;
+
+            string confirmedSourceHash = HashSourceStream(sourceStream, cancellationToken);
+            if (!string.Equals(confirmedSourceHash, sourceHash, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Source PSMB changed during source-aware vertex-stream verification.");
+            string confirmedManifestHash = HashSourceStream(manifestStream, cancellationToken);
+            if (!string.Equals(confirmedManifestHash, manifestHash, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Vertex-stream manifest changed during source-aware verification.");
+
+            // Recheck all package files after the source comparison. The source and
+            // manifest streams remain open read-only, preventing them from being
+            // replaced while the final package inventory and payload hashes are read.
+            Xbox360VertexStreamPackageVerificationReport finalIntegrity =
+                Verify(integrity.PackageDirectory, cancellationToken);
+            if (!finalIntegrity.IsValid)
+                throw new InvalidDataException(
+                    "Vertex-stream package changed during source-aware verification: " +
+                    string.Join("; ", finalIntegrity.Issues.Take(16)));
+            return finalIntegrity;
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
