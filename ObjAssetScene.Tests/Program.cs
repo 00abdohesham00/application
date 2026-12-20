@@ -1040,7 +1040,7 @@ f 1 2 3
 
     byte[] authorBytes = Encoding.ASCII.GetBytes("TTGames Workshop");
     byte[] dateBytes = Encoding.ASCII.GetBytes("2014-06-22");
-    byte[] nameTableBytes = Encoding.ASCII.GetBytes("character_mesh_name_table\\0body_mesh_name_table\\0");
+    byte[] nameTableBytes = Encoding.ASCII.GetBytes("character_mesh_name_table\0body_mesh_name_table\0");
     int infoCursor = 20 + authorBytes.Length + 1 + 4 + dateBytes.Length + 1 + 1;
     byte[] metadataGhg = new byte[infoCursor + 12 + nameTableBytes.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(metadataGhg, 0);
@@ -1067,7 +1067,7 @@ f 1 2 3
         metadataInventory.InfoBlocks.Single().Author == "TTGames Workshop" &&
         metadataInventory.InfoBlocks.Single().Date == "2014-06-22" &&
         metadataInventory.InfoBlocks.Single().LegacyUnknown == 0x7F &&
-        metadataInventory.NameTables.Single().RawText == "character_mesh_name_table\\0body_mesh_name_table\\0");
+        metadataInventory.NameTables.Single().RawText == "character_mesh_name_table\0body_mesh_name_table\0");
 
     byte[] malformedMetadataGhg = new byte[32];
     Encoding.ASCII.GetBytes("02UN").CopyTo(malformedMetadataGhg, 0);
@@ -1089,11 +1089,11 @@ f 1 2 3
     Encoding.ASCII.GetBytes("OFNI").CopyTo(versionTwoInfoGhg, 8);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(versionTwoInfoGhg.AsSpan(12, 4), 2);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(versionTwoInfoGhg.AsSpan(16, 2), 2);
-    Encoding.ASCII.GetBytes("A\\0").CopyTo(versionTwoInfoGhg, 18);
+    Encoding.ASCII.GetBytes("A\0").CopyTo(versionTwoInfoGhg, 18);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(versionTwoInfoGhg.AsSpan(20, 2), 2);
-    Encoding.ASCII.GetBytes("B\\0").CopyTo(versionTwoInfoGhg, 22);
+    Encoding.ASCII.GetBytes("B\0").CopyTo(versionTwoInfoGhg, 22);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(versionTwoInfoGhg.AsSpan(24, 2), 3);
-    Encoding.ASCII.GetBytes("P1\\0").CopyTo(versionTwoInfoGhg, 26);
+    Encoding.ASCII.GetBytes("P1\0").CopyTo(versionTwoInfoGhg, 26);
     string versionTwoInfoPath = Path.Combine(temp, "version-two-info-ghg.GHG");
     File.WriteAllBytes(versionTwoInfoPath, versionTwoInfoGhg);
     TtGamesGhGChunkInventory versionTwoInfoInventory =
