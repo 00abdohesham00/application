@@ -152,7 +152,8 @@ public sealed class ZipArchiveCandidateExportService
         if (manifest is null || manifest.Schema != ManifestSchema || manifest.Files is null ||
             manifest.ExportedFileCount != manifest.Files.Count || manifest.Files.Count > ZipArchiveInventoryService.MaximumEntries ||
             manifest.ExportedBytes < 0 || manifest.ExportedBytes > MaximumExportBytes ||
-            manifest.SourceArchiveSha256.Length != 64 || !manifest.SourceArchiveSha256.All(Uri.IsHexDigit))
+            string.IsNullOrWhiteSpace(manifest.SourceArchiveSha256) || manifest.SourceArchiveSha256.Length != 64 ||
+            !manifest.SourceArchiveSha256.All(Uri.IsHexDigit))
             throw new InvalidDataException("Candidate export manifest failed schema or structural validation.");
 
         string sourceHash = ComputeSha256(source, cancellationToken);
@@ -164,6 +165,7 @@ public sealed class ZipArchiveCandidateExportService
         foreach (ZipArchiveCandidateExportFile item in manifest.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (item is null) throw new InvalidDataException("Candidate export manifest contains a null file record.");
             if (string.IsNullOrWhiteSpace(item.OutputPath) || item.OutputPath.Contains('\\') ||
                 Path.IsPathRooted(item.OutputPath) || item.OutputPath.Split('/').Any(part => part is "" or "." or ".." || part.Contains(':')))
                 throw new InvalidDataException("Candidate export manifest contains an unsafe output path.");
@@ -173,7 +175,8 @@ public sealed class ZipArchiveCandidateExportService
             if (!File.Exists(fullPath)) throw new FileNotFoundException("An exported candidate file is missing.", fullPath);
             FileSystemPathSafety.RejectReparsePoints(fullPath, "Exported ZIP candidate");
             using var file = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
-            if (file.Length != item.Bytes || item.Bytes < 0 || item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit))
+            if (file.Length != item.Bytes || item.Bytes < 0 || string.IsNullOrWhiteSpace(item.Sha256) ||
+                item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit))
                 throw new InvalidDataException($"Exported candidate size or manifest hash metadata is invalid: {item.OutputPath}");
             string actualHash = ComputeSha256(file, cancellationToken);
             if (!string.Equals(actualHash, item.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -184,13 +187,24 @@ public sealed class ZipArchiveCandidateExportService
             throw new InvalidDataException("Candidate export manifest aggregate byte count does not match its file records.");
 
         var actualPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string filePath in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(root);
+        while (pendingDirectories.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            FileSystemPathSafety.RejectReparsePoints(filePath, "Candidate export file");
-            string relative = Path.GetRelativePath(root, filePath).Replace(Path.DirectorySeparatorChar, '/');
-            if (!string.Equals(relative, "candidate-export-manifest.json", StringComparison.OrdinalIgnoreCase))
-                actualPaths.Add(relative);
+            string currentDirectory = pendingDirectories.Pop();
+            foreach (string directory in Directory.EnumerateDirectories(currentDirectory))
+            {
+                FileSystemPathSafety.RejectReparsePoints(directory, "Candidate export subdirectory");
+                pendingDirectories.Push(directory);
+            }
+            foreach (string filePath in Directory.EnumerateFiles(currentDirectory))
+            {
+                FileSystemPathSafety.RejectReparsePoints(filePath, "Candidate export file");
+                string relative = Path.GetRelativePath(root, filePath).Replace(Path.DirectorySeparatorChar, '/');
+                if (!string.Equals(relative, "candidate-export-manifest.json", StringComparison.OrdinalIgnoreCase))
+                    actualPaths.Add(relative);
+            }
         }
         if (!actualPaths.SetEquals(expectedPaths))
             throw new InvalidDataException("Candidate export directory contains missing or unlisted files.");
