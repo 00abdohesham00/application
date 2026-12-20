@@ -59,8 +59,8 @@ public sealed record AnimationClip(string Id, string Name, Provenance Provenance
 
 public enum SurfaceKind { Texture2D, Cube, Volume }
 public enum TextureFormat { Rgba8, Bgra8, R8, Rg8, Bc1, Bc2, Bc3, Bc4, Bc5, Bc6h, Bc7 }
-public enum ColorSpace { Linear, Srgb }
-public enum AlphaMode { None, Straight, Premultiplied, Cutout }
+public enum ColorSpace { Linear, Srgb, Unknown }
+public enum AlphaMode { None, Straight, Premultiplied, Cutout, Unknown }
 public enum MemoryLayout { Linear, Ps4Tiled, XenosTiled }
 
 public sealed record MipLevel(int Level, int Width, int Height, int Depth, long Offset, long Length);
