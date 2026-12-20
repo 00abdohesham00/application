@@ -720,6 +720,42 @@ f 1 2 3
         verifiedBlockBatch.UnsupportedTexturesSkipped == 1 &&
         blockBatchResult.Items.Single().OutputRelativePath.EndsWith(".bc.xenos", StringComparison.Ordinal) &&
         File.Exists(generatedBlockLayoutPath));
+    string blockPayloadPath = Path.Combine(
+        blockBatchPackageRoot,
+        blockBatchResult.Items.Single().OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    byte[] originalBlockPayload = File.ReadAllBytes(blockPayloadPath);
+    byte[] alteredBlockPayload = (byte[])originalBlockPayload.Clone();
+    alteredBlockPayload[^1] ^= 0x6D;
+    File.WriteAllBytes(blockPayloadPath, alteredBlockPayload);
+    bool alteredBlockPayloadRejected = false;
+    try { _ = blockBatchService.Verify(blockBatchPackageRoot, blockBatchReportPath); }
+    catch (InvalidDataException) { alteredBlockPayloadRejected = true; }
+    File.WriteAllBytes(blockPayloadPath, originalBlockPayload);
+    Check("AssetScene BC batch verifier rejects modified tiled block payload bytes",
+        alteredBlockPayloadRejected);
+
+    string originalBlockReport = File.ReadAllText(blockBatchReportPath);
+    string alteredBlockCounter = originalBlockReport.Replace(
+        "\"texturesDiscovered\": 2", "\"texturesDiscovered\": 3", StringComparison.Ordinal);
+    bool alteredBlockCounterRejected = false;
+    if (!string.Equals(alteredBlockCounter, originalBlockReport, StringComparison.Ordinal))
+    {
+        File.WriteAllText(blockBatchReportPath, alteredBlockCounter);
+        try { _ = blockBatchService.Verify(blockBatchPackageRoot, blockBatchReportPath); }
+        catch (InvalidDataException) { alteredBlockCounterRejected = true; }
+        File.WriteAllText(blockBatchReportPath, originalBlockReport);
+    }
+    Check("AssetScene BC batch verifier rejects tampered source inventory counters",
+        alteredBlockCounterRejected);
+
+    string unexpectedBlockFile = Path.Combine(blockBatchResult.OutputDirectory, "unexpected.bin");
+    File.WriteAllBytes(unexpectedBlockFile, new byte[] { 1, 2, 3 });
+    bool unexpectedBlockFileRejected = false;
+    try { _ = blockBatchService.Verify(blockBatchPackageRoot, blockBatchReportPath); }
+    catch (InvalidDataException) { unexpectedBlockFileRejected = true; }
+    File.Delete(unexpectedBlockFile);
+    Check("AssetScene BC batch verifier rejects unreported files in its published output directory",
+        unexpectedBlockFileRejected);
 
 }
 finally { Directory.Delete(temp, true); }
