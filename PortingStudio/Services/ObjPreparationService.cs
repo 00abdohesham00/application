@@ -519,7 +519,8 @@ public sealed class ObjPreparationService
             try
             {
                 if (Directory.Exists(stagingRoot))
-                    Directory.Delete(stagingRoot, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingRoot, "OBJ preparation staging cleanup");
             }
             catch
             {
