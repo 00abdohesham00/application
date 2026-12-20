@@ -355,6 +355,18 @@ try
             !Directory.Exists(cancelledPipelineOutput));
     }
 
+    byte[] unsupportedPipelineDat = File.ReadAllBytes(pipelineDatPath);
+    unsupportedPipelineDat[128] ^= 0x7f;
+    string unsupportedPipelineDatPath = Path.Combine(root, "unsupported-pipeline-source.dat");
+    File.WriteAllBytes(unsupportedPipelineDatPath, unsupportedPipelineDat);
+    string failedPipelineOutput = Path.Combine(root, "failed-pipeline-output");
+    ExpectFailure("Rolls back a CC4 pipeline failure after staging has been created", () =>
+        new TtGamesDatPreparationPipelineService().Prepare(
+            unsupportedPipelineDatPath, failedPipelineOutput, pipelineHdrPath), typeof(Exception));
+    Check("Failed CC4 pipeline publishes no destination and removes its partial staging directory",
+        !Directory.Exists(failedPipelineOutput) &&
+        !Directory.EnumerateDirectories(root, ".failed-pipeline-output.*.partial").Any());
+
     // TGA validation covers the entire image stream, not only plausible header fields.
     byte[] tgaRgb = new byte[18 + 2 * 2 * 3];
     tgaRgb[2] = 2;
