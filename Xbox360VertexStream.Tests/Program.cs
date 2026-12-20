@@ -104,6 +104,37 @@ try
     Check("Writer orthogonalizes non-perpendicular source tangents against packed normals",
         Math.Abs(packedNormalZ * packedTangentZ) < 0.005);
 
+    string sourceTamperOutput = Path.Combine(root, "source-tampered-vertex-stream");
+    DirectoryCopy(outputV2, sourceTamperOutput);
+    string sourceTamperManifestPath = Path.Combine(
+        sourceTamperOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    Xbox360VertexStreamManifest sourceTamperManifest = ReadManifest(sourceTamperManifestPath);
+    Xbox360VertexStreamSubmesh sourceTamperSubmesh = sourceTamperManifest.Submeshes[0];
+    string sourceTamperVertexPath = Path.Combine(
+        sourceTamperOutput, sourceTamperSubmesh.VertexPayload.RelativePath);
+    byte[] sourceTamperVertexBytes = File.ReadAllBytes(sourceTamperVertexPath);
+    BinaryPrimitives.WriteInt32LittleEndian(
+        sourceTamperVertexBytes.AsSpan(0, 4), BitConverter.SingleToInt32Bits(7.25f));
+    File.WriteAllBytes(sourceTamperVertexPath, sourceTamperVertexBytes);
+    string sourceTamperHash = Convert.ToHexString(SHA256.HashData(sourceTamperVertexBytes));
+    sourceTamperManifest = sourceTamperManifest with
+    {
+        Submeshes = [sourceTamperSubmesh with
+        {
+            VertexPayload = sourceTamperSubmesh.VertexPayload with { Sha256 = sourceTamperHash }
+        }]
+    };
+    WriteManifest(sourceTamperManifestPath, sourceTamperManifest);
+    var packageVerifier = new Xbox360VertexStreamPackageVerifier();
+    Xbox360VertexStreamPackageVerificationReport internallyValidTamper =
+        packageVerifier.Verify(sourceTamperOutput);
+    Xbox360VertexStreamPackageVerificationReport sourceMismatch =
+        packageVerifier.VerifyAgainstSource(sourceTamperOutput, psmbV2);
+    Check("Source-aware verification catches changed vertex values even when payload hashes are updated",
+        internallyValidTamper.IsValid && !sourceMismatch.IsValid &&
+        sourceMismatch.Issues.Any(issue =>
+            issue.Contains("position differs from its source PSMB", StringComparison.OrdinalIgnoreCase)));
+
     string parallelTangentPsmb = Path.Combine(root, "parallel-tangent.psmb");
     CreatePsmbFixture(parallelTangentPsmb, version: 2, tangentX: 0f, tangentZ: 1f);
     string parallelTangentOutput = Path.Combine(root, "parallel-tangent-output");
