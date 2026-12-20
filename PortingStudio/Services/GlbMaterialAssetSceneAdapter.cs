@@ -20,8 +20,8 @@ public sealed record GlbMaterialAssetSceneImportResult(
 /// </summary>
 public sealed class GlbMaterialAssetSceneAdapter
 {
-    private const long MaximumDecodedImageBytes = 512L * 1024 * 1024;
-    private const long MaximumSingleDecodedImageBytes = 256L * 1024 * 1024;
+    private const long MaximumDecodedImageBytes = 160L * 1024 * 1024;
+    private const long MaximumSingleDecodedImageBytes = 128L * 1024 * 1024;
     private const long MaximumManifestBytes = 64L * 1024 * 1024;
     private const long MaximumImagePixels = 64L * 1024 * 1024;
 
@@ -173,8 +173,13 @@ public sealed class GlbMaterialAssetSceneAdapter
 
         var enrichedMaterials = new List<MaterialAsset>(materialsElement.GetArrayLength());
         var usedExistingIds = new HashSet<string>(StringComparer.Ordinal);
-        var existingByStableName = geometryScene.Materials.ToDictionary(
-            item => item.Name, StringComparer.Ordinal);
+        var existingByStableName = geometryScene.Materials
+            .Where(item => item.Name.StartsWith("glb_material_", StringComparison.Ordinal))
+            .GroupBy(item => item.Name, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        long sourceGlbLength = new FileInfo(extraction.SourcePath).Length;
+        if (sourceGlbLength <= 0)
+            throw new InvalidDataException("GLB material source file is missing or empty.");
         for (int i = 0; i < materialsElement.GetArrayLength(); i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -246,7 +251,7 @@ public sealed class GlbMaterialAssetSceneAdapter
                 warnings.AddRange(materialWarnings);
             var materialSource = new SourceRef("glb:" + sourceGlbSha256[..Math.Min(16, sourceGlbSha256.Length)].ToLowerInvariant(),
                 logicalArchivePath + "#material:" + index.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                0, 0, sourceGlbSha256.ToLowerInvariant());
+                0, sourceGlbLength, sourceGlbSha256.ToLowerInvariant());
             var provenance = new Provenance
             {
                 Source = materialSource,
