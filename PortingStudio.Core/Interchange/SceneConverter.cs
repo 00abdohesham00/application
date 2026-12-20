@@ -164,15 +164,36 @@ public static class SceneConverter
         foreach (var c in a.Clips)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            double maxKey = c.Channels.Count == 0 ? 0 : c.Channels.Max(ch => (double)ch.Times[^1]);
+            double maxKey = 0;
+            foreach (var channel in c.Channels)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (channel.Times.Count > 0)
+                    maxKey = Math.Max(maxKey, channel.Times[^1]);
+            }
             double dur = Math.Max(c.DurationSeconds, maxKey);
             if (dur > c.DurationSeconds)
                 rep.Warn(DiagnosticKind.Transformed, "ANM-DURATION-EXTENDED", c.Id, $"Duration {c.DurationSeconds.ToString(CultureInfo.InvariantCulture)}s was extended to {dur.ToString(CultureInfo.InvariantCulture)}s because keys exceed it; the original is kept in the sidecar.");
             rep.Info(DiagnosticKind.Relocated, "ANM-VALUES", c.Id, "Channel paths (translation/rotation/scale), interpolation modes and key values are preserved in the sidecar only; SceneModel keeps key times per channel.");
+            var tracks = new List<SceneAnimationTrack>();
+            foreach (var channel in c.Channels)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var times = new List<double>(channel.Times.Count);
+                for (int i = 0; i < channel.Times.Count; i++)
+                {
+                    if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+                    times.Add(channel.Times[i]);
+                }
+                tracks.Add(new SceneAnimationTrack
+                {
+                    BoneId = BoneId(c.SkeletonId, channel.JointIndex),
+                    KeyTimesSeconds = times,
+                });
+            }
             animations.Add(new SceneAnimation
             {
-                Id = c.Id, SkeletonId = c.SkeletonId, DurationSeconds = dur,
-                Tracks = c.Channels.Select(ch => new SceneAnimationTrack { BoneId = BoneId(c.SkeletonId, ch.JointIndex), KeyTimesSeconds = ch.Times.Select(x => (double)x).ToList() }).ToList(),
+                Id = c.Id, SkeletonId = c.SkeletonId, DurationSeconds = dur, Tracks = tracks,
             });
         }
 
@@ -189,15 +210,35 @@ public static class SceneConverter
             prov.Add(MapProvenance(id, p, rep));
         }
 
+        var materials = new List<SceneMaterial>();
+        foreach (var material in a.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            materials.Add(new SceneMaterial
+            {
+                Id = material.Id,
+                Name = material.Name,
+                TextureSlots = new Dictionary<string, string>(material.TextureSlots, StringComparer.Ordinal),
+            });
+        }
+
+        var textures = new List<SceneTexture>();
+        foreach (var texture in a.Textures)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            textures.Add(new SceneTexture
+            {
+                Id = texture.Id, Name = texture.Name, Format = texture.Format.ToString(),
+                Width = texture.Width, Height = texture.Height,
+                SourcePath = texture.Provenance.Source?.LogicalPath,
+                ContentSha256 = HashBytes(texture.Data, cancellationToken),
+            });
+        }
+
         var scene = new SceneModel
         {
-            SourceGame = game, SourceAsset = asset, Meshes = meshes, Skeletons = skeletons, Animations = animations, Provenance = prov,
-            Materials = a.Materials.Select(x => new SceneMaterial { Id = x.Id, Name = x.Name, TextureSlots = new Dictionary<string, string>(x.TextureSlots, StringComparer.Ordinal) }).ToList(),
-            Textures = a.Textures.Select(t => new SceneTexture
-            {
-                Id = t.Id, Name = t.Name, Format = t.Format.ToString(), Width = t.Width, Height = t.Height,
-                SourcePath = t.Provenance.Source?.LogicalPath, ContentSha256 = HashBytes(t.Data, cancellationToken),
-            }).ToList(),
+            SourceGame = game, SourceAsset = asset, Meshes = meshes, Skeletons = skeletons,
+            Animations = animations, Provenance = prov, Materials = materials, Textures = textures,
         };
         var side = new SceneSidecar
         {
