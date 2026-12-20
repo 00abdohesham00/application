@@ -56,6 +56,7 @@ public static class TtGamesMeshAfRawPayloadExporter
         string? outputDirectory = Path.GetDirectoryName(outputFullPath);
         if (string.IsNullOrWhiteSpace(outputDirectory))
             throw new InvalidDataException("Output archive has no parent directory.");
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Raw-payload output directory");
         Directory.CreateDirectory(outputDirectory);
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Raw-payload output directory");
         FileSystemPathSafety.RejectReparsePoints(outputFullPath, "Raw-payload output archive");
