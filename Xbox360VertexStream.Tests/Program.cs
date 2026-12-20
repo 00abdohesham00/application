@@ -227,6 +227,37 @@ try
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
 
+    string sourceAwareBatchTamper = Path.Combine(root, "source-aware-batch-tamper");
+    DirectoryCopy(integratedPackage, sourceAwareBatchTamper);
+    string batchTamperedManifestPath = Directory.GetFiles(sourceAwareBatchTamper,
+        Xbox360VertexStreamPackageWriter.ManifestFileName, SearchOption.AllDirectories).First();
+    string batchTamperedDirectory = Path.GetDirectoryName(batchTamperedManifestPath)!;
+    Xbox360VertexStreamManifest batchTamperedManifest = ReadManifest(batchTamperedManifestPath);
+    Xbox360VertexStreamSubmesh batchTamperedSubmesh = batchTamperedManifest.Submeshes[0];
+    string batchTamperedVertexPath = Path.Combine(
+        batchTamperedDirectory, batchTamperedSubmesh.VertexPayload.RelativePath);
+    byte[] batchTamperedVertexBytes = File.ReadAllBytes(batchTamperedVertexPath);
+    BinaryPrimitives.WriteInt32LittleEndian(
+        batchTamperedVertexBytes.AsSpan(0, 4), BitConverter.SingleToInt32Bits(-13.5f));
+    File.WriteAllBytes(batchTamperedVertexPath, batchTamperedVertexBytes);
+    batchTamperedManifest = batchTamperedManifest with
+    {
+        Submeshes = [batchTamperedSubmesh with
+        {
+            VertexPayload = batchTamperedSubmesh.VertexPayload with
+            {
+                Sha256 = Convert.ToHexString(SHA256.HashData(batchTamperedVertexBytes))
+            }
+        }]
+    };
+    WriteManifest(batchTamperedManifestPath, batchTamperedManifest);
+    PreparedPackageVertexStreamBatchVerificationResult sourceAwareBatchVerification =
+        new PreparedPackageVertexStreamBatchReportVerifier().Verify(sourceAwareBatchTamper);
+    Check("Prepared-package batch reconciliation detects source geometry tampering despite updated payload hashes",
+        !sourceAwareBatchVerification.IsValid &&
+        sourceAwareBatchVerification.Issues.Any(issue =>
+            issue.Contains("source PSMB", StringComparison.OrdinalIgnoreCase)));
+
     string existingBatchPackage = Path.Combine(root, "existing-vertex-batch-output");
     string existingBatchSourceDirectory = Path.Combine(existingBatchPackage,
         "Xbox360-Preparation", "IntermediateMeshes");
