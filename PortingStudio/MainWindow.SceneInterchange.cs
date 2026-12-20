@@ -108,7 +108,7 @@ public partial class MainWindow
             var asset = await Task.Run(() => SceneAssetBridge.FromPsmbFile(sourceDialog.FileName, ct), ct);
             ct.ThrowIfCancellationRequested();
 
-            var converted = SceneConverter.ToScene(asset);
+            var converted = await Task.Run(() => SceneConverter.ToScene(asset), ct);
             if (!converted.Success)
                 throw new InvalidDataException(FormatDiagnostics(converted.Report));
 
@@ -116,7 +116,7 @@ public partial class MainWindow
 
             // Independently reopen the published package and reconstruct the rich model.
             var readBack = await Task.Run(() => SceneInterchangePackage.Read(packagePath, ct), ct);
-            var reconstructed = SceneConverter.FromScene(readBack.Scene, readBack.Sidecar, readBack.Buffers);
+            var reconstructed = await Task.Run(() => SceneConverter.FromScene(readBack.Scene, readBack.Sidecar, readBack.Buffers), ct);
             if (!reconstructed.Complete)
                 throw new InvalidDataException("Package read-back succeeded, but AssetScene reconstruction reported errors: " +
                     FormatDiagnostics(reconstructed.Report));
@@ -175,7 +175,7 @@ public partial class MainWindow
                     sourceDialog.FileName, CoordinateSystem.Unknown, cancellationToken: ct), ct);
             ct.ThrowIfCancellationRequested();
 
-            var converted = SceneConverter.ToScene(imported.Scene);
+            var converted = await Task.Run(() => SceneConverter.ToScene(imported.Scene), ct);
             if (!converted.Success)
                 throw new InvalidDataException(FormatDiagnostics(converted.Report));
 
@@ -236,7 +236,7 @@ public partial class MainWindow
             var package = await Task.Run(() => SceneInterchangePackage.Read(packageDialog.FolderName, ct), ct);
             ct.ThrowIfCancellationRequested();
 
-            var reconstructed = SceneConverter.FromScene(package.Scene, package.Sidecar, package.Buffers);
+            var reconstructed = await Task.Run(() => SceneConverter.FromScene(package.Scene, package.Sidecar, package.Buffers), ct);
             if (!reconstructed.Complete)
                 throw new InvalidDataException("Scene package cannot be reconstructed without loss of required data: " +
                     FormatDiagnostics(reconstructed.Report));
