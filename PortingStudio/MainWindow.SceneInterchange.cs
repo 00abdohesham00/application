@@ -205,7 +205,8 @@ public partial class MainWindow
 
             await Task.Run(() => SceneInterchangePackage.Write(packagePath, converted, ct), ct);
             var readBack = await Task.Run(() => SceneInterchangePackage.Read(packagePath, ct), ct);
-            var reconstructed = SceneConverter.FromScene(readBack.Scene, readBack.Sidecar, readBack.Buffers);
+            var reconstructed = await Task.Run(() =>
+                SceneConverter.FromScene(readBack.Scene, readBack.Sidecar, readBack.Buffers, cancellationToken: ct), ct);
             if (!reconstructed.Complete)
                 throw new InvalidDataException("Package read-back succeeded, but AssetScene reconstruction reported errors: " +
                     FormatDiagnostics(reconstructed.Report));
