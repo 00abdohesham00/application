@@ -36,6 +36,7 @@ This is now the primary research lead for real triangle extraction. Do not merge
 ## Safety and rejection rules
 
 - The source file must match the filename, byte length and SHA-256 captured by the inventory.
+- GHG/GSC inventory scans a read-only memory-mapped view (still capped at 512 MiB) instead of allocating a full-size managed byte array; mapped pointers are released before the inventory returns.
 - The source and destination are checked for unsafe reparse-point paths; output is written to a temporary file and atomically published only after successful completion.
 - Descriptor types 10 and 11 are accounted for as 4-byte and 2-byte opaque fields solely for stride calculation; their values are never decoded. 
 - Only a single Position/Float3 or Position/Float4 descriptor is accepted. Missing, duplicate or other position types are skipped with a warning; the exporter does not guess among alternatives. For Float4, W must be finite but is omitted from the XYZ point-cloud output.

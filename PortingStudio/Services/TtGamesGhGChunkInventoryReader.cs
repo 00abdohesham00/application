@@ -98,7 +98,7 @@ public sealed class TtGamesGhGChunkInventoryReader
         {
             mappedPointer += checked((int)view.PointerOffset);
             cancellationToken.ThrowIfCancellationRequested();
-            // The mapped span avoids a second, 512-MiB-capable managed byte[] copy.
+            // The mapped span avoids allocating a managed byte[] up to 512 MiB.
             // No span or pointer escapes this method; the returned inventory owns
             // only validated metadata, offsets, hashes and decoded summaries.
             ReadOnlySpan<byte> data = new(mappedPointer, checked((int)declaredLength));
