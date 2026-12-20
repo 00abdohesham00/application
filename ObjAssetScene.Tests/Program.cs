@@ -1573,6 +1573,25 @@ f 1 2 3
         optInLegacyInventory.LegacyDx11MeshAfBlocks.Single().Summary?.Parts.Count == 2 &&
         optInLegacyInventory.LegacyDx11MeshAfBlocks.Single().Warning is null);
 
+    byte[] nxgMeshInventoryBytes = new byte[8 + nxgMeshAf.Length];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(nxgMeshInventoryBytes, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        nxgMeshInventoryBytes.AsSpan(4, 4), 1);
+    nxgMeshAf.CopyTo(nxgMeshInventoryBytes, 8);
+    string nxgMeshInventoryPath = Path.Combine(temp, "nxg-mesh-af.GHG");
+    File.WriteAllBytes(nxgMeshInventoryPath, nxgMeshInventoryBytes);
+    TtGamesGhGChunkInventory defaultNxgInventory =
+        new TtGamesGhGChunkInventoryReader().Read(nxgMeshInventoryPath);
+    Check("GHG inventory leaves the NXG MESH 0xAF parser disabled by default",
+        defaultNxgInventory.NxgMeshAfBlocks.Count == 0);
+    TtGamesGhGChunkInventory optInNxgInventory =
+        new TtGamesGhGChunkInventoryReader().Read(
+            nxgMeshInventoryPath, includeNxgMeshAf: true);
+    Check("GHG inventory invokes the NXG MESH 0xAF reader only when explicitly requested",
+        optInNxgInventory.NxgMeshAfBlocks.Count == 1 &&
+        optInNxgInventory.NxgMeshAfBlocks.Single().Summary?.Parts.Count == 2 &&
+        optInNxgInventory.NxgMeshAfBlocks.Single().Warning is null);
+
 }
 finally { Directory.Delete(temp, true); }
 
