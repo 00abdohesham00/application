@@ -150,7 +150,18 @@ public sealed class PreparedPackageVertexStreamBatchService
         }
         finally
         {
-            try { if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true); } catch { }
+            // Never recursively clean a staging path until its full path has
+            // been checked for symbolic links or other reparse points.
+            try
+            {
+                if (Directory.Exists(stagingRoot))
+                {
+                    FileSystemPathSafety.RejectReparsePoints(
+                        stagingRoot, "Vertex-stream batch staging cleanup");
+                    Directory.Delete(stagingRoot, true);
+                }
+            }
+            catch { }
         }
     }
 
