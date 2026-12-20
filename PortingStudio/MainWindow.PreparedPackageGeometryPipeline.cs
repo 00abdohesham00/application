@@ -99,6 +99,7 @@ public partial class MainWindow
                 $"AssetScene imports / meshes / materials / textures: {result.AssetScenes.ScenesWritten:N0} / {result.AssetScenes.MeshesWritten:N0} / {result.AssetScenes.MaterialsWritten:N0} / {result.AssetScenes.TexturesWritten:N0}\n" +
                 $"AssetScene Xenos surfaces: {result.AssetSceneXenosTextures.TexturesConverted:N0} converted / {result.AssetSceneXenosTextures.UnsupportedTexturesSkipped:N0} skipped ({result.AssetSceneXenosTextures.OutputBytes:N0} bytes)\\n" +
                 $"AssetScene Xenos endian mode: {(result.AssetSceneXenosTextures.TexturesConverted > 0 ? result.AssetSceneXenosTextures.Items[0].EndianMode.ToString() : "not applicable")}\\n" +
+                $"AssetScene BC Xenos block textures: {result.AssetSceneXenosBlockTextures.TexturesConverted:N0} converted / {result.AssetSceneXenosBlockTextures.UnsupportedTexturesSkipped:N0} skipped ({result.AssetSceneXenosBlockTextures.OutputBytes:N0} bytes)\\n" +
                 $"PSMB submeshes / vertices / triangles: {result.MeshConversion.TotalSubmeshes:N0} / {result.MeshConversion.TotalVertices:N0} / {result.MeshConversion.TotalTriangles:N0}\n" +
                 $"Material shader packages: {result.MaterialShaders.PackagesGenerated:N0}\n" +
                 $"Matched material submeshes: {result.MaterialShaders.Items.Sum(item => item.MatchedSubmeshes):N0}\n" +
@@ -118,10 +119,10 @@ public partial class MainWindow
                     $"Skeletal supplemental manifest: {skeletal.PackageManifestPath}\n") +
                 $"Readiness checks: {result.Readiness.ChecksPassed:N0} passed, {result.Readiness.ChecksFailed:N0} failed, {result.Readiness.ChecksInformational:N0} informational\n" +
                 $"Internally consistent: {(result.Readiness.IsInternallyConsistent ? "Yes" : "No")}\n\n" +
-                "Stages: OBJ -> AssetScene + typed dependency manifests -> embedded AssetScene RGBA8/BGRA8 Xenos surfaces -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> static vertex/index streams" +
+                "Stages: OBJ -> AssetScene + typed dependency manifests -> embedded AssetScene RGBA8/BGRA8 and BC1/BC2/BC3/BC5 Xenos texture intermediates -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> static vertex/index streams" +
                 (skeletal is null ? " -> independent package audit.\n" :
                     " -> skeletal interchange -> palette partitions -> skinned vertex/index streams -> optional animation streams -> supplemental package manifest -> independent package audit.\n") +
-                "HLSL is source only, not XDK-compiled microcode. AssetScene, DDS and TGA texture outputs are Xenos-tiled intermediates, not native XPR/XG resources. AssetScene/TGA pitch is padded to 32 pixels and endian mode is selected explicitly. Skeletal and static stream formats are application-defined intermediates; native XPR/XG serialization, native shader microcode and runtime compatibility are not claimed. Proprietary TT Games decoding remains separate work.";
+                "HLSL is source only, not XDK-compiled microcode. AssetScene, DDS and TGA texture outputs are Xenos-tiled intermediates, not native XPR/XG resources. RGBA8 pitch is padded to 32 pixels, BC pitch to 32 blocks, and endian mode is selected explicitly. Skeletal and static stream formats are application-defined intermediates; native XPR/XG serialization, native shader microcode and runtime compatibility are not claimed. Proprietary TT Games decoding remains separate work.";
 
             InspectionText.Text = summary;
             StatusText.Text = "Prepared-package geometry pipeline complete";
