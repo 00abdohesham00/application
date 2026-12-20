@@ -30,6 +30,58 @@ public sealed class Xbox360VertexStreamPackageVerifier
         PropertyNameCaseInsensitive = true
     };
 
+    /// <summary>
+    /// Verifies package integrity and independently compares every packed
+    /// vertex attribute and index against the supplied source PSMB.
+    /// </summary>
+    public Xbox360VertexStreamPackageVerificationReport VerifyAgainstSource(
+        string packageDirectory,
+        string sourcePsmbPath,
+        CancellationToken cancellationToken = default)
+    {
+        Xbox360VertexStreamPackageVerificationReport integrity = Verify(packageDirectory, cancellationToken);
+        if (!integrity.IsValid)
+            return integrity;
+
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(sourcePsmbPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            string source = Path.GetFullPath(sourcePsmbPath);
+            if (!File.Exists(source))
+                throw new FileNotFoundException("The source PSMB file was not found.", source);
+            FileSystemPathSafety.RejectReparsePoints(source, "Source PSMB");
+
+            string manifestPath = Path.Combine(integrity.PackageDirectory, Xbox360VertexStreamPackageWriter.ManifestFileName);
+            using var manifestStream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Xbox360VertexStreamManifest? manifest = JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(
+                manifestStream, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (manifest is null)
+                throw new InvalidDataException("Vertex-stream package manifest could not be read.");
+
+            string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)));
+            if (!string.Equals(sourceHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetFileName(source), manifest.SourceFileName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The supplied PSMB does not match the source identity and SHA-256 recorded in the vertex-stream manifest.");
+
+            IndexedMeshBufferDocument sourceDocument = new IndexedMeshBufferReader().Read(source, cancellationToken);
+            Xbox360VertexStreamPackageWriter.ValidatePayloadsAgainstSource(
+                integrity.PackageDirectory, sourceDocument, manifest.Submeshes, cancellationToken);
+            return integrity;
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                   InvalidDataException or JsonException or OverflowException or
+                                   ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            return integrity with
+            {
+                IsValid = false,
+                Issues = integrity.Issues.Concat([$"Source PSMB comparison failed: {ex.Message}"]).ToArray()
+            };
+        }
+    }
+
     public Xbox360VertexStreamPackageVerificationReport Verify(
         string packageDirectory,
         CancellationToken cancellationToken = default)
