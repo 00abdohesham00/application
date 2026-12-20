@@ -807,16 +807,17 @@ Check("NuRenderMesh MESH >=0xAD reader inventories bounded raw vertex/index payl
         throw new Exception("NuRenderMesh structural summary did not preserve the fixture's raw extents and caveat.");
 });
 
-Check("NuRenderMesh reader honors a declared four-byte index element width", () =>
+Check("NuRenderMesh reader preserves a four-byte declaration without guessing the cursor width", () =>
 {
     byte[] fixture = MakeNuRenderMeshFixture(
         out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 4);
     var summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
     if (summary.IndexBuffers[0].DeclaredElementSize != 4 ||
         summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
-        summary.IndexBuffers[0].DataLength != 12 ||
-        summary.ParsedEndOffset != fixture.Length)
-        throw new Exception("Four-byte index payload extent or following draw record was misaligned.");
+        summary.IndexBuffers[0].DataLength != 6 ||
+        summary.TrailingBytes != 6 ||
+        !summary.Warnings.Any(warning => warning.Contains("two-byte cursor extent", StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("Four-byte declaration was not preserved separately from the provisional two-byte cursor extent.");
 });
 
 Check("NuRenderMesh reader defaults a zero index element-size field to two bytes", () =>
