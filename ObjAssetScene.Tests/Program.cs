@@ -1209,6 +1209,140 @@ f 1 2 3
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().VertexBuffers.Single().VertexCount == 3 &&
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().IndexBuffers.Single().IndexCount == 3);
 
+ 
+    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset)
+    {
+        var bytes = new List<byte>();
+        void U32(uint value)
+        {
+            Span<byte> encoded = stackalloc byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(encoded, value);
+            bytes.AddRange(encoded.ToArray());
+        }
+        void U16(ushort value)
+        {
+            Span<byte> encoded = stackalloc byte[2];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(encoded, value);
+            bytes.AddRange(encoded.ToArray());
+        }
+        void Zeroes(int count)
+        {
+            for (int i = 0; i < count; i++) bytes.Add(0);
+        }
+        void DrawTail()
+        {
+            U32(0); // index offset
+            U32(3); // index count
+            U32(0); // vertex offset
+            U16(0); // required zero
+            U32(3); // vertex count
+            U32(0); // unknown word
+            U32(0); // unknown byte-region length
+            U32(0); // no relative-position lists
+            U32(0); // absent relative-position trailer
+            Zeroes(36);
+        }
+        void NewVertexList()
+        {
+            U32(0); U32(0); // new-list preamble
+            U32(3);          // vertex count
+            U32(0);          // new-list body preamble
+            U32(0); U32(0);  // A9 vertex-list header
+            U32(1);          // descriptor count
+            bytes.Add(0);    // position semantic
+            bytes.Add(3);    // vec3float (12 bytes)
+            bytes.Add(0);    // packed offset
+            Zeroes(6);       // descriptor trailer
+            Zeroes(36);      // raw vertex payload
+            U32(0);          // new-list trailer
+        }
+        void NewIndexList()
+        {
+            U32(0);          // new-list preamble
+            U32(0); U32(0);  // unknown words
+            U32(3);          // index count
+            U32(0);          // payload preamble
+            Zeroes(6);       // raw 16-bit index payload
+        }
+        void Reference(ushort id, int trailerBytes)
+        {
+            bytes.Add(0xC0);
+            bytes.Add(0);
+            U16(id);
+            Zeroes(trailerBytes);
+        }
+
+        bytes.AddRange(Encoding.ASCII.GetBytes("HSEM"));
+        U32(0xAF);
+        U32(includeReferencePart ? 2u : 1u);
+
+        U32(0); // part 0 leading unknown
+        U32(1); // one vertex-list slot
+        NewVertexList(); // generated ID 5
+        U32(0); // unknown before index list
+        NewIndexList(); // generated ID 6
+        DrawTail();
+
+        secondVertexReferenceIdOffset = -1;
+        if (includeReferencePart)
+        {
+            U32(0); // part 1 leading unknown
+            U32(1); // one vertex-list slot
+            secondVertexReferenceIdOffset = bytes.Count + 2;
+            Reference(5, 8); // 12-byte vertex-list reference
+            U32(0); // unknown before index list
+            Reference(6, 4); // 8-byte index-list reference
+            DrawTail();
+        }
+        return bytes.ToArray();
+    }
+
+    byte[] legacyDx11MeshAf = BuildLegacyDx11MeshAf(
+        includeReferencePart: true, out int legacyVertexReferenceIdOffset);
+    TtGamesDx11MeshAfSummary legacyDx11Summary =
+        new TtGamesDx11MeshAfReader().Read(legacyDx11MeshAf, 0);
+    Check("Legacy DX11 MESH 0xAF reader inventories a new vertex stream and raw index list",
+        legacyDx11Summary.Version == 0xAF &&
+        legacyDx11Summary.PartCount == 2 &&
+        legacyDx11Summary.VertexLists.Count == 1 &&
+        legacyDx11Summary.VertexLists.Single().Id == 5 &&
+        legacyDx11Summary.VertexLists.Single().VertexCount == 3 &&
+        legacyDx11Summary.VertexLists.Single().Stride == 12 &&
+        legacyDx11Summary.VertexLists.Single().DataLength == 36 &&
+        legacyDx11Summary.IndexLists.Count == 1 &&
+        legacyDx11Summary.IndexLists.Single().Id == 6 &&
+        legacyDx11Summary.IndexLists.Single().IndexCount == 3 &&
+        legacyDx11Summary.IndexLists.Single().DataLength == 6);
+    Check("Legacy DX11 MESH 0xAF reader resolves backward shared-list references across parts",
+        legacyDx11Summary.Parts[0].VertexListIds.SequenceEqual(new[] { 5 }) &&
+        legacyDx11Summary.Parts[0].IndexListId == 6 &&
+        legacyDx11Summary.Parts[1].VertexListIds.SequenceEqual(new[] { 5 }) &&
+        legacyDx11Summary.Parts[1].IndexListId == 6 &&
+        legacyDx11Summary.FinalReferenceCounter == 11 &&
+        legacyDx11Summary.ParsedEndOffset == legacyDx11MeshAf.Length);
+
+    byte[] missingLegacyReference = legacyDx11MeshAf.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
+        missingLegacyReference.AsSpan(legacyVertexReferenceIdOffset, 2), 99);
+    bool missingLegacyReferenceRejected = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(missingLegacyReference, 0); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("unknown or forward ID", StringComparison.OrdinalIgnoreCase))
+    { missingLegacyReferenceRejected = true; }
+    Check("Legacy DX11 MESH 0xAF reader rejects missing and forward vertex-list references",
+        missingLegacyReferenceRejected);
+
+    bool truncatedLegacyMeshRejected = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(legacyDx11MeshAf.AsSpan(0, legacyDx11MeshAf.Length - 1), 0); }
+    catch (InvalidDataException) { truncatedLegacyMeshRejected = true; }
+    Check("Legacy DX11 MESH 0xAF reader rejects truncated per-part trailing data",
+        truncatedLegacyMeshRejected);
+
+    bool legacyMeshCancelled = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(legacyDx11MeshAf, 0,
+        cancellationToken: new CancellationToken(true)); }
+    catch (OperationCanceledException) { legacyMeshCancelled = true; }
+    Check("Legacy DX11 MESH 0xAF reader honors pre-cancellation", legacyMeshCancelled);
+
 }
 finally { Directory.Delete(temp, true); }
 
