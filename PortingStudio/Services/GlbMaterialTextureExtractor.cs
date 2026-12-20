@@ -218,7 +218,7 @@ public sealed class GlbMaterialTextureExtractor
                 warnings = warnings.Distinct(StringComparer.Ordinal).ToArray()
             };
             string manifestPath = Path.Combine(staging, "materials.json");
-            File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }), new UTF8Encoding(false));
             cancellationToken.ThrowIfCancellationRequested();
             GlbMaterialMtlExportResult mtlExport = new GlbMaterialMtlExporter().Export(
                 manifestPath, Path.Combine(staging, "materials.mtl"), cancellationToken);
