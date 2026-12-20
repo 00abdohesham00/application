@@ -168,7 +168,8 @@ public sealed class TtGamesDatOpaqueRecordExtractor
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TT Games opaque-record staging cleanup"); }
             catch { /* Preserve the original extraction/cancellation exception. */ }
             throw;
         }
