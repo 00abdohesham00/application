@@ -115,7 +115,7 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
 
                 string packagePath = Path.GetFullPath(Path.Combine(
                     staging, packageRelative.Replace('/', Path.DirectorySeparatorChar)));
-                string sceneStagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
+                string stagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
                 if (!packagePath.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"Candidate package path escapes staging: {candidate.RelativePath}");
                 string packageParent = Path.GetDirectoryName(packagePath)
