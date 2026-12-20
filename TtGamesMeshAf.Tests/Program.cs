@@ -1557,6 +1557,34 @@ Check("NuRenderMesh index diagnostics decline multi-buffer layouts instead of gu
         throw new Exception("Index diagnostics guessed a multi-buffer association.");
 });
 
+Check("NuRenderMesh index diagnostics cap large candidate scans without decoding", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(out _, out _, out _, out _, declaredIndexElementSize: 2);
+    TtGamesNuRenderMeshBlockSummary original = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    uint largeCount = checked((uint)TtGamesNuRenderMeshIndexDiagnostics.MaximumDiagnosticIndices + 1);
+    long candidateLength = checked((long)largeCount * 2);
+    TtGamesNuIndexBufferSummary index = original.IndexBuffers[0] with
+    {
+        IndexCount = largeCount,
+        DataLength = candidateLength
+    };
+    int sourceLength = checked((int)(index.DataOffset + candidateLength));
+    byte[] source = new byte[sourceLength];
+    TtGamesNuRenderMeshBlockSummary block = original with
+    {
+        OuterBlockSize = checked((uint)(source.Length - original.MarkerOffset)),
+        IndexBuffers = new[] { index }
+    };
+    TtGamesNuIndexInterpretation[] candidates =
+        TtGamesNuRenderMeshIndexDiagnostics.Analyze(source, block).ToArray();
+    if (candidates.Length != 4 ||
+        candidates.Where(candidate => candidate.ElementSize == 2).Any(candidate =>
+            !candidate.FitsDeclaredOuterBlock ||
+            candidate.DecodedCount != 0 ||
+            !candidate.Caveat.Contains("diagnostic limit", StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("Large index hypotheses were not bounded by the diagnostic element limit.");
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
 
