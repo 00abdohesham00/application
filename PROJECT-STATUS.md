@@ -1,3 +1,10 @@
+## 2026-12-20 — Verified raw TT Games MESH payload archive
+
+- Added a ZIP exporter for raw NuRenderMesh vertex/index buffers, legacy DX11 vertex/index lists, NXG vertex/index lists, and parsed relative-position regions. The exporter copies exact source byte ranges and records each payload's source offset, length and SHA-256 in `manifest.json`.
+- The source is reopened read-only and its size/SHA-256 are checked against the inventory before export and again after copying. Every range is checked against the hashed source, output paths reject reparse points, total output is capped at 512 MiB / 100,000 entries, and the ZIP is published atomically only after successful completion.
+- Added an inspector action to export the archive, plus tests for exact DX11/NXG/relative-region bytes, source-hash mismatch, out-of-range payload rejection and cancellation.
+- This is a raw forensic export only. It does not decode geometry, infer topology, convert endian-specific fields, or produce Xbox 360 resources. Windows CI verification is pending.
+
 ## 2026-12-20 — Correct platform-specific MESH 0xAF vertex-list cursors
 
 - Compared the exact inherited `GetVertexListReference` and `ReadVertexList` implementations in both community extractors. DX11 consumes an additional 4-byte word after the vertex count, then an 8-byte body prefix and a 6-byte descriptor trailer. NXG reads the descriptor count immediately after the vertex count and has no six-byte descriptor trailer; its next word is the per-list byte offset.
