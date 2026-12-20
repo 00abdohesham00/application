@@ -20,7 +20,9 @@ public sealed class ObjAssetSceneAdapter
         string objPath,
         CoordinateSystem coordinates,
         string? gameProfileId = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? logicalSourcePath = null,
+        string? logicalSourceRoot = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(objPath);
         ArgumentNullException.ThrowIfNull(coordinates);
@@ -36,7 +38,21 @@ public sealed class ObjAssetSceneAdapter
         if (sourceLength != new FileInfo(fullPath).Length || !string.Equals(hashBefore, hashAfter, StringComparison.Ordinal))
             throw new IOException("OBJ source changed during import; no AssetScene was produced.");
 
-        string logicalPath = Path.GetFileName(fullPath);
+        string? normalizedSourceRoot = string.IsNullOrWhiteSpace(logicalSourceRoot)
+            ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(logicalSourceRoot));
+        if (normalizedSourceRoot is not null)
+        {
+            string rootPrefix = normalizedSourceRoot + Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("OBJ source is outside the allowed candidate export root.");
+        }
+        string logicalPath = string.IsNullOrWhiteSpace(logicalSourcePath)
+            ? normalizedSourceRoot is null ? Path.GetFileName(fullPath)
+                : Path.GetRelativePath(normalizedSourceRoot, fullPath).Replace('\\\\', '/')
+            : logicalSourcePath.Replace('\\\\', '/');
+        if (Path.IsPathRooted(logicalPath) || logicalPath.Split('/').Any(segment =>
+                segment.Length == 0 || segment is "." or ".."))
+            throw new InvalidDataException("OBJ logical source path must be a normalized archive-relative path.");
         var source = new SourceRef("obj:" + hashBefore[..16], logicalPath, 0, sourceLength, hashBefore);
         var loaderWarnings = imported.Warnings.Select(x => new AssetWarning("OBJ-IMPORT", x)).ToList();
         var step = new ConversionStep("obj-mesh-to-assetscene",
@@ -109,7 +125,22 @@ public sealed class ObjAssetSceneAdapter
                         $"Diffuse texture for material '{definition.Name}' was skipped because the OBJ AssetScene import reached its {MaximumEmbeddedTextureCount}-texture limit.");
                     continue;
                 }
-                TextureAsset decoded = DecodeDiffuseTexture(texturePath, gameProfileId, cancellationToken);
+                string textureLogicalPath;
+                if (normalizedSourceRoot is not null)
+                {
+                    string relativeTexturePath = Path.GetRelativePath(normalizedSourceRoot, texturePath);
+                    if (Path.IsPathRooted(relativeTexturePath) ||
+                        relativeTexturePath.Equals("..", StringComparison.Ordinal) ||
+                        relativeTexturePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                        relativeTexturePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+                        throw new InvalidDataException($"OBJ diffuse texture '{Path.GetFileName(texturePath)}' resolves outside the candidate export root.");
+                    textureLogicalPath = relativeTexturePath.Replace('\\\\', '/');
+                }
+                else
+                {
+                    textureLogicalPath = Path.GetFileName(texturePath);
+                }
+                TextureAsset decoded = DecodeDiffuseTexture(texturePath, gameProfileId, cancellationToken, textureLogicalPath);
                 if (decoded.Data.LongLength > MaximumAggregateDecodedTextureBytes - aggregateDecodedTextureBytes)
                 {
                     rejectedTexturePaths.Add(texturePath);
@@ -244,7 +275,7 @@ public sealed class ObjAssetSceneAdapter
     }
 
     private static TextureAsset DecodeDiffuseTexture(
-        string path, string? gameProfileId, CancellationToken cancellationToken)
+        string path, string? gameProfileId, CancellationToken cancellationToken, string logicalSourcePath)
     {
         cancellationToken.ThrowIfCancellationRequested();
         const long maximumSourceBytes = 256L * 1024 * 1024;
@@ -280,7 +311,7 @@ public sealed class ObjAssetSceneAdapter
             converted.CopyPixels(new Int32Rect(0, row, converted.PixelWidth, 1),
                 pixels, stride, 0);
         }
-        var source = new SourceRef("image:" + hash[..16], Path.GetFileName(path), 0, sourceBytes.LongLength, hash);
+        var source = new SourceRef("image:" + hash[..16], logicalSourcePath, 0, sourceBytes.LongLength, hash);
         var provenance = new Provenance
         {
             Source = source,
@@ -299,7 +330,7 @@ public sealed class ObjAssetSceneAdapter
             }
         };
         return new TextureAsset(
-            AssetIds.Create("texture", Path.GetFileName(path), hash),
+            AssetIds.Create("texture", logicalSourcePath, hash),
             Path.GetFileName(path), provenance, SurfaceKind.Texture2D, TextureFormat.Bgra8,
             ColorSpace.Srgb, AlphaMode.Straight, MemoryLayout.Linear,
             converted.PixelWidth, converted.PixelHeight, 1, 1,
