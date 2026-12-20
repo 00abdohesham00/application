@@ -44,6 +44,8 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         uint OuterBlockSize,
         int NonEmptyVertexBufferCount,
         int NonEmptyIndexBufferCount,
+        IReadOnlyList<TtGamesNuVertexBufferSummary> VertexBuffers,
+        IReadOnlyList<TtGamesNuIndexBufferSummary> IndexBuffers,
         IReadOnlyList<TtGamesNuIndexInterpretation> IndexInterpretations,
         IReadOnlyList<string> Warnings);
 
@@ -200,6 +202,8 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 block.OuterBlockSize,
                 block.VertexBuffers.Count(buffer => buffer.DeclaredSize != 0 && buffer.VertexCount != 0),
                 block.IndexBuffers.Count(buffer => buffer.DeclaredSize != 0 && buffer.IndexCount != 0),
+                block.VertexBuffers,
+                block.IndexBuffers,
                 block.IndexInterpretations,
                 block.Warnings));
         }
@@ -212,7 +216,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 (warnings.Count == 0 ? string.Empty : string.Join(" | ", warnings.Take(8))));
 
         var document = new ReportDocument(
-            "ttgames-mesh-index-diagnostics.v2",
+            "ttgames-mesh-index-diagnostics.v3",
             inventory.SourceFile,
             inventory.SourceBytes,
             inventory.SourceSha256,
