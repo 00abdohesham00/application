@@ -347,6 +347,54 @@ Check("triangle candidate OBJ exporter preserves both index-base hypotheses as s
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+Check("triangle candidate OBJ exporter preserves NXG big-endian indices and per-stream vertex offset", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nxg-triangle-candidate.gsc");
+        string outputPath = Path.Combine(directory, "nxg-triangle-candidate.obj");
+        byte[] sourceBytes = new byte[128];
+        float[][] positions =
+        [
+            [0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [2, 1, 0]
+        ];
+        for (int vertex = 0; vertex < positions.Length; vertex++)
+        {
+            for (int component = 0; component < 3; component++)
+                WriteFloat(sourceBytes.AsSpan(8 + vertex * 12 + component * 4, 4),
+                    positions[vertex][component], bigEndian: true);
+        }
+        BinaryPrimitives.WriteUInt16BigEndian(sourceBytes.AsSpan(80, 2), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(sourceBytes.AsSpan(82, 2), 2);
+        BinaryPrimitives.WriteUInt16BigEndian(sourceBytes.AsSpan(84, 2), 3);
+        File.WriteAllBytes(sourcePath, sourceBytes);
+
+        var attributes = new[] { new TtGamesMeshAfVertexAttribute(0, 3, 0, 12) };
+        var vertexList = new TtGamesNxgMeshAfVertexList(1, 5, 12, 8, 60, attributes);
+        var vertexReference = new TtGamesNxgMeshAfVertexListReference(1, 12, 1);
+        var indexList = new TtGamesNxgMeshAfIndexList(2, 3, 80, 6);
+        var part = new TtGamesNxgMeshAfPart(
+            0, 0, new[] { vertexReference }, 2, 0, 3, 1, 4, 0, 0, 0, 0, 0);
+        var summary = new TtGamesNxgMeshAfSummary(
+            0, 0xAF, 1, new[] { vertexList }, new[] { indexList },
+            new[] { part }, 5, 5, sourceBytes.Length, Array.Empty<string>());
+        var inventory = MakeInventory(sourcePath, sourceBytes, nxSummary: summary);
+
+        var result = TtGamesMeshAfTriangleCandidateObjExporter.Export(
+            sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.CandidatePartCount != 1 || result.InterpretationCount != 2 ||
+            result.VertexCount != 8 || result.TriangleCount != 2 ||
+            !obj.Contains("o NXGMESHAF_0_part_00000_part-local", StringComparison.Ordinal) ||
+            !obj.Contains("IndexBaseHypothesis=source-vertex-window", StringComparison.Ordinal) ||
+            !obj.Contains("f 2 3 4", StringComparison.Ordinal) ||
+            !obj.Contains("f 5 6 7", StringComparison.Ordinal))
+            throw new Exception("NXG triangle candidate export did not preserve big-endian indices and its per-stream vertex window.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Check("triangle candidate OBJ exporter withholds restart-containing faces without publishing output", () =>
 {
     string directory = MakeTempDirectory();
