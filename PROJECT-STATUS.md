@@ -1,3 +1,12 @@
+## 2026-12-20 — AssetScene BC texture batch and WPF integration
+
+- Added a separate prepared-package batch workflow for linear 2D BC1, BC2, BC3 and BC5 AssetScene textures. Each explicit mip level is endian-adjusted, tiled with block-aware pitch and page alignment, independently untile/read-back verified, and recorded with its own offset, length and SHA-256.
+- The batch emits .bc.xenos intermediates plus schema-v1 .layout.json sidecars. Its verifier revalidates source scenes and texture inventory, strictly parses the report, checks package and per-mip hashes, re-encodes deterministically, and reconciles the exact output files.
+- Integrated BC conversion into the prepared-package geometry pipeline and added a standalone WPF entry point with explicit endian selection, converted/skipped counts, output size and skip reasons. Pipeline rollback removes both RGBA8 and BC output directories if a later stage fails.
+- Extended readiness auditing to discover BC descriptors, reject orphaned BC payloads and include their address/guest-storage findings. Existing RGBA8/BGRA8 AssetScene texture conversion remains a separate batch.
+- **Scope limit:** only linear non-array 2D BC1/2/3/5 and RGBA8/BGRA8 intermediates are supported. BC6H/BC7, arrays, cubemaps, volumes, packed mip-tail serialization, native XPR/XG containers and game-runtime compatibility are not implemented.
+- **Windows CI:** [run #50557307989](https://github.com/00abdohesham00/application/actions/runs/50557307989) passed the WPF Release build (0 warnings, 0 errors) and all configured focused suites, including ObjAssetScene.Tests (54 passed), core asset-model (134 passed), core bridge (17 passed), Xenos DDS tiler (121 passed), semantic validation (28 passed), shader generation (33 passed), vertex-stream (41 passed), and source-asset cancellation (11 passed). The workflow's full regression step was skipped by its current trigger policy.
+
 ## 2026-12-20 — BC Xenos orphan-payload regression coverage
 
 - Added a readiness-audit regression proving a `.bc.xenos` payload without its required layout descriptor is reported as a failure, while a valid BC1 multi-mip package and descriptor are accepted.
