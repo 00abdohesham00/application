@@ -86,3 +86,20 @@ These sources disagree. Porting Studio must keep structural fields, vertex scala
 Porting Studio has a bounded structural reader for the newer NuRenderMesh-style >= 0xAD layout. It does not yet parse this legacy part-oriented 0xAF layout, resolve reusable list IDs, decode index values, preserve relative-position records in a typed asset model, or create geometry from either MESH layout.
 
 No retail Batman 3 sample has been validated. No PS4 DX11-to-Xbox 360 NXG geometry conversion, native NXG writer, animation conversion, or playable package is claimed.
+
+
+## Decompiled 0xAF cursor reconstruction (2026-12-20)
+
+The public decompiled inheritance chain was inspected directly: `MESHAF : MESHAA : MESHA9 : MESH30 : MESH2F : MESH2E : MESH05`. The 0xAF override reads a part count and then, per part, skips an unknown word, reads a vertex-list slot count, consumes each slot as either a new list or a reference, skips an unknown word, consumes an index-list definition/reference, and reads the draw-range fields. It then reads a byte-region length, an optional relative-position structure, a fixed 36-byte tail, and advances the shared reference counter twice.
+
+The inherited DX11 list readers reveal additional cursor details:
+
+- A new vertex-list record skips two 32-bit words, reads a vertex count, skips one word, then reads a vertex-list body. The A9 body skips two words, reads a descriptor count, consumes 3-byte semantic/type/offset descriptors, skips 6 bytes, and consumes the declared number of vertices using the descriptor type widths.
+- A vertex-list reference is recognized by a leading `0xC0`; its 16-bit big-endian ID is stored at byte offset +2, followed by two additional 32-bit words. The complete reference record is 12 bytes.
+- A new index-list record contains two unknown 32-bit words, an index count, one additional 32-bit word, then `count * 2` raw index bytes. The DX11 override uses host-little-endian `BitConverter.ToUInt16` when decoding those values. An index-list reference is also recognized by `0xC0`; it reads a 16-bit big-endian ID at +2 and consumes 8 bytes total.
+- The decompiled extractor initializes its shared reference counter to 5. New lists consume IDs from that counter, but per-part and relative-position records also advance it. Reproducing only the list count will therefore mis-resolve IDs.
+- Relative-position parsing uses a sentinel scan and variable-length subrecords. The original loop has no explicit end bound. The new parser must use a bounded cursor, cap every count and byte extent, and preserve the complete region even when it cannot decode its semantics.
+
+The descriptor type IDs in the legacy reader are 2=vec2float (8 bytes), 3=vec3float (12), 4=vec4float (16), 5=vec2half (4), 6=vec4half (8), and 7/8/9=4-byte packed values. These IDs and widths are specific to this legacy reader; they must not be confused with the newer NuRenderMesh DXTV type table, which also includes type 0/1 entries.
+
+This is a cursor reconstruction from a decompiled extractor, not a verified file specification. The old tool's assumptions about unknown words, fixed tails, reference-counter bookkeeping and relative-position subrecords must be validated before a production parser or geometry importer is enabled.
