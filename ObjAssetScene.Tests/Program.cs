@@ -1211,7 +1211,7 @@ f 1 2 3
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().IndexBuffers.Single().IndexCount == 3);
 
  
-    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
+    byte[] BuildLegacyDx11MeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false, uint relativeTupleCount = 0, uint relativeUnknownValueCount = 0)
     {
         var bytes = new List<byte>();
         void U32(uint value)
@@ -1244,17 +1244,22 @@ f 1 2 3
             {
                 U32(0); // relative-position list header
                 U32(0); // list-table sentinel
+                U32(0); // list-array preamble
                 U32(includeNonEmptyRelativePositionRecord ? 1u : 0u); // one list's record count
                 if (includeNonEmptyRelativePositionRecord)
                 {
                     Zeroes(12); // one relative-position vector record
-                    Zeroes(21); // DX11 relative-position record trailer
+                    Zeroes(21); // DX11 relative-position vector trailer
                 }
                 else
                 {
-                    Zeroes(13); // DX11 five-byte plus two four-byte empty-record preambles
+                    U32(0); // empty-record size preamble
                     U32(0); // raw position byte length
-                    U32(0); // tuple count
+                    U32(relativeTupleCount); // tuple count
+                    Zeroes(checked((int)relativeTupleCount * 4));
+                    U32(relativeUnknownValueCount); // trailing unknown-value count
+                    Zeroes(checked((int)relativeUnknownValueCount * 4));
+                    U32(0); // empty-record trailer
                 }
             }
             else
@@ -1405,9 +1410,19 @@ f 1 2 3
         new TtGamesDx11MeshAfReader().Read(legacyNonEmptyRelativeMesh, 0);
     Check("Legacy DX11 MESH 0xAF reader traverses non-empty relative-position vector records",
         legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
-        legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionLength == 45 &&
+        legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionLength == 49 &&
         legacyNonEmptyRelativeSummary.FinalReferenceCounter == 11 &&
         legacyNonEmptyRelativeSummary.ParsedEndOffset == legacyNonEmptyRelativeMesh.Length);
+
+    byte[] legacyRelativeAuxiliaryDataMesh = BuildLegacyDx11MeshAf(
+        includeReferencePart: false, out _, includeRelativePositionList: true,
+        relativeTupleCount: 1, relativeUnknownValueCount: 2);
+    TtGamesDx11MeshAfSummary legacyRelativeAuxiliaryDataSummary =
+        new TtGamesDx11MeshAfReader().Read(legacyRelativeAuxiliaryDataMesh, 0);
+    Check("Legacy DX11 MESH 0xAF consumes relative-position tuple and trailing unknown-value arrays",
+        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 52 &&
+        legacyRelativeAuxiliaryDataSummary.FinalReferenceCounter == 13 &&
+        legacyRelativeAuxiliaryDataSummary.ParsedEndOffset == legacyRelativeAuxiliaryDataMesh.Length);
 
     byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
     {
