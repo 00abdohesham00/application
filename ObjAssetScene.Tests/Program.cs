@@ -1578,6 +1578,22 @@ f 1 2 3
         optInNuMeshInventory.NuRenderMeshBlocks.Count == 1 &&
         optInNuMeshInventory.NuRenderMeshBlocks.Single().Version == 0xAF);
 
+    byte[] nuMeshAdBlock = nuMeshBlock.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        nuMeshAdBlock.AsSpan(nuMeshMarkerOffset + 4, 4), 0xAD);
+    byte[] nuMeshAdInventoryBytes = new byte[8 + nuMeshAdBlock.Length];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(nuMeshAdInventoryBytes, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        nuMeshAdInventoryBytes.AsSpan(4, 4), 1);
+    nuMeshAdBlock.CopyTo(nuMeshAdInventoryBytes, 8);
+    string nuMeshAdInventoryPath = Path.Combine(temp, "nu-render-mesh-ad.GHG");
+    File.WriteAllBytes(nuMeshAdInventoryPath, nuMeshAdInventoryBytes);
+    TtGamesGhGChunkInventory automaticNuMeshAdInventory =
+        new TtGamesGhGChunkInventoryReader().Read(nuMeshAdInventoryPath);
+    Check("GHG inventory retains automatic NuRenderMesh parsing for unambiguous MESH versions >= 0xAD other than 0xAF",
+        automaticNuMeshAdInventory.NuRenderMeshBlocks.Count == 1 &&
+        automaticNuMeshAdInventory.NuRenderMeshBlocks.Single().Version == 0xAD);
+
 
     byte[] legacyMeshInventoryBytes = new byte[8 + legacyDx11MeshAf.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(legacyMeshInventoryBytes, 0);
