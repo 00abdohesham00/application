@@ -299,6 +299,144 @@ Check("MESH index stream decoder honors cancellation", () =>
             stream, little.Length, dx, dx.Parts[0], new CancellationToken(true)));
 });
 
+Check("triangle candidate builder preserves competing part-local and source-window mappings", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "fixture", 7, 10, 20, 1, 4,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0),
+            new System.Numerics.Vector3(1, 1, 0)
+        },
+        0, 3, new ushort[] { 1, 2, 3 }, "little",
+        "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    var result = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(candidate);
+    if (result.TopologyAssumption != "triangle-list-assumption" ||
+        result.TriangleCount != 1 || result.Interpretations.Count != 2 ||
+        result.Interpretations[0].IndexBaseConvention != "part-local" ||
+        !result.Interpretations[0].LocalVertexIndices.SequenceEqual(new[] { 1, 2, 3 }) ||
+        result.Interpretations[1].IndexBaseConvention != "source-vertex-window" ||
+        !result.Interpretations[1].LocalVertexIndices.SequenceEqual(new[] { 0, 1, 2 }))
+        throw new Exception("Competing triangle index-base mappings were not kept separate.");
+});
+
+Check("triangle candidate builder reports part-local-only mapping", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "fixture", 0, 1, 2, 10, 3,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0)
+        },
+        0, 3, new ushort[] { 0, 1, 2 }, "little",
+        "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    var result = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(candidate);
+    if (result.Interpretations.Count != 1 ||
+        result.Interpretations[0].IndexBaseConvention != "part-local" ||
+        !result.Interpretations[0].LocalVertexIndices.SequenceEqual(new[] { 0, 1, 2 }))
+        throw new Exception("Part-local-only triangle mapping was not retained.");
+});
+
+Check("triangle candidate builder reports source-window-only mapping", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "fixture", 0, 1, 2, 10, 3,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0)
+        },
+        0, 3, new ushort[] { 10, 11, 12 }, "little",
+        "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    var result = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(candidate);
+    if (result.Interpretations.Count != 1 ||
+        result.Interpretations[0].IndexBaseConvention != "source-vertex-window" ||
+        !result.Interpretations[0].LocalVertexIndices.SequenceEqual(new[] { 0, 1, 2 }))
+        throw new Exception("Source-window-only triangle mapping was not retained.");
+});
+
+Check("triangle candidate builder withholds restart and non-triangle index windows", () =>
+{
+    var positions = new[]
+    {
+        new System.Numerics.Vector3(0, 0, 0),
+        new System.Numerics.Vector3(1, 0, 0),
+        new System.Numerics.Vector3(0, 1, 0)
+    };
+    TtGamesMeshAfPartDataCandidate MakeCandidate(ushort[] indices) =>
+        new("fixture", 0, 1, 2, 0, 3, positions, 0,
+            checked((uint)indices.Length), indices, "little",
+            "unresolved", "unresolved", "unknown", Array.Empty<string>());
+
+    var restart = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(
+        MakeCandidate(new ushort[] { 0, 1, 0xFFFF }));
+    var nonTriangle = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(
+        MakeCandidate(new ushort[] { 0, 1, 2, 0 }));
+    if (restart.Interpretations.Count != 0 ||
+        !restart.Warnings.Any(warning => warning.Contains("0xFFFF", StringComparison.Ordinal)) ||
+        nonTriangle.Interpretations.Count != 0 ||
+        !nonTriangle.Warnings.Any(warning => warning.Contains("divisible by three", StringComparison.Ordinal)))
+        throw new Exception("Unsafe restart or non-triangle index windows produced triangle candidates.");
+});
+
+Check("triangle candidate builder deduplicates equivalent zero-base mappings", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "fixture", 0, 1, 2, 0, 3,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0)
+        },
+        0, 3, new ushort[] { 0, 1, 2 }, "little",
+        "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    var result = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(candidate);
+    if (result.Interpretations.Count != 1 ||
+        result.Interpretations[0].IndexBaseConvention != "equivalent-part-local-and-source-window" ||
+        !result.Interpretations[0].LocalVertexIndices.SequenceEqual(new[] { 0, 1, 2 }))
+        throw new Exception("Equivalent zero-base interpretations were not deduplicated.");
+});
+
+Check("triangle candidate builder withholds indices outside both vertex windows", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "fixture", 0, 1, 2, 10, 3,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0)
+        },
+        0, 3, new ushort[] { 5, 6, 7 }, "little",
+        "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    var result = TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(candidate);
+    if (result.Interpretations.Count != 0 || result.Warnings.Count == 0)
+        throw new Exception("Indices outside both candidate vertex windows were accepted.");
+});
+
+Check("triangle candidate builder honors pre-cancellation", () =>
+{
+    var candidate = new TtGamesMeshAfPartDataCandidate(
+        "fixture", 0, 1, 2, 0, 3,
+        new[]
+        {
+            new System.Numerics.Vector3(0, 0, 0),
+            new System.Numerics.Vector3(1, 0, 0),
+            new System.Numerics.Vector3(0, 1, 0)
+        },
+        0, 3, new ushort[] { 0, 1, 2 }, "little",
+        "unresolved", "unresolved", "unknown", Array.Empty<string>());
+    Expect<OperationCanceledException>(() =>
+        TtGamesMeshAfTriangleIndexCandidateBuilder.Analyze(
+            candidate, new CancellationToken(true)));
+});
+
 Check("DX11 part candidate preserves the declared raw index window", () =>
 {
     var candidate = TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(little, dx, dx.Parts[0]);
