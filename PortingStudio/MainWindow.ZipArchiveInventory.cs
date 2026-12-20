@@ -267,6 +267,70 @@ public partial class MainWindow
         }
     }
 
+    private async void VerifyZipCandidateExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Select the ZIP candidate export directory",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select the original ZIP archive to verify candidate export provenance",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Verifying ZIP candidate export...";
+            FooterText.Text = "Checking source archive fingerprint, strict manifest structure, every exported file hash, and unlisted files.";
+            ZipArchiveCandidateExportManifest manifest = await Task.Run(
+                () => new ZipArchiveCandidateExportService().VerifyExport(folderDialog.FolderName, archiveDialog.FileName, token), token);
+            token.ThrowIfCancellationRequested();
+            string summary =
+                "ZIP CANDIDATE EXPORT VERIFICATION PASSED\n\n" +
+                $"Export directory: {folderDialog.FolderName}\n" +
+                $"Source archive: {archiveDialog.FileName}\n" +
+                $"Verified files: {manifest.ExportedFileCount:N0}\n" +
+                $"Verified bytes: {manifest.ExportedBytes:N0}\n" +
+                $"Source SHA-256: {manifest.SourceArchiveSha256}\n\n" +
+                "Every listed output file matched its recorded size and SHA-256. No unlisted files or reparse-point paths were found. " +
+                "This verifies byte-copy integrity and provenance only; it does not validate file formats or game compatibility.";
+            InspectionText.Text = summary;
+            StatusText.Text = "ZIP candidate export verification passed";
+            FooterText.Text = "Exported bytes and source archive fingerprint match the manifest.";
+            MessageBox.Show(this, summary, "ZIP candidate export verification", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "ZIP candidate export verification cancelled";
+            FooterText.Text = "No files were modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP candidate export verification failed";
+            FooterText.Text = "The export could not be confirmed against its manifest and source archive.";
+            MessageBox.Show(this, ex.Message, "ZIP candidate export verification failed", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
     private void CancelZipInventory_Click(object sender, RoutedEventArgs e)
     {
         _zipInventoryCancellation?.Cancel();
