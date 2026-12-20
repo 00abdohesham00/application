@@ -851,6 +851,59 @@ f 1 2 3
     Check("AssetScene BC batch verifier rejects source-scene byte drift after conversion",
         changedAllBcSceneRejected);
 
+    string rgbaCollisionPackageRoot = Path.Combine(temp, "asset-scene-rgba-path-collision");
+    string rgbaCollisionSceneRoot = Path.Combine(
+        rgbaCollisionPackageRoot, "Xbox360-Preparation", "AssetScenes");
+    string rgbaCollisionFirstPath = Path.Combine(rgbaCollisionSceneRoot, "a_b", "c.assetscene.v1.json");
+    string rgbaCollisionSecondPath = Path.Combine(rgbaCollisionSceneRoot, "a", "b_c.assetscene.v1.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(rgbaCollisionFirstPath)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(rgbaCollisionSecondPath)!);
+    byte[] sameRgbaSceneBytes = AssetSceneJson.Serialize(scene);
+    File.WriteAllBytes(rgbaCollisionFirstPath, sameRgbaSceneBytes);
+    File.WriteAllBytes(rgbaCollisionSecondPath, sameRgbaSceneBytes);
+    var rgbaCollisionService = new PreparedPackageAssetSceneXenosTextureBatchService();
+    PreparedPackageAssetSceneXenosTextureResult rgbaCollisionResult =
+        rgbaCollisionService.Convert(rgbaCollisionPackageRoot, Xbox360TextureEndianMode.None);
+    PreparedPackageAssetSceneXenosTextureReport rgbaCollisionVerified =
+        rgbaCollisionService.Verify(
+            rgbaCollisionPackageRoot,
+            Path.Combine(rgbaCollisionResult.OutputDirectory,
+                PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName));
+    Check("AssetScene RGBA batch uses collision-resistant identities for nested scene paths",
+        rgbaCollisionVerified.ScenesDiscovered == 2 &&
+        rgbaCollisionVerified.TexturesConverted == 2 &&
+        rgbaCollisionResult.Items.Select(item => item.OutputRelativePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2);
+
+    string bcCollisionPackageRoot = Path.Combine(temp, "asset-scene-bc-path-collision");
+    string bcCollisionSceneRoot = Path.Combine(
+        bcCollisionPackageRoot, "Xbox360-Preparation", "AssetScenes");
+    string bcCollisionFirstPath = Path.Combine(bcCollisionSceneRoot, "a_b", "c.assetscene.v1.json");
+    string bcCollisionSecondPath = Path.Combine(bcCollisionSceneRoot, "a", "b_c.assetscene.v1.json");
+    Directory.CreateDirectory(Path.GetDirectoryName(bcCollisionFirstPath)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(bcCollisionSecondPath)!);
+    AssetScene bcCollisionScene = new()
+    {
+        Name = "Identical BC source scene at two paths",
+        Textures = new[] { batchBcTexture }
+    };
+    byte[] sameBcSceneBytes = AssetSceneJson.Serialize(bcCollisionScene);
+    File.WriteAllBytes(bcCollisionFirstPath, sameBcSceneBytes);
+    File.WriteAllBytes(bcCollisionSecondPath, sameBcSceneBytes);
+    var bcCollisionService = new PreparedPackageAssetSceneXenosBlockTextureBatchService();
+    PreparedPackageAssetSceneXenosBlockTextureResult bcCollisionResult =
+        bcCollisionService.Convert(bcCollisionPackageRoot, Xbox360TextureEndianMode.None);
+    PreparedPackageAssetSceneXenosBlockTextureReport bcCollisionVerified =
+        bcCollisionService.Verify(
+            bcCollisionPackageRoot,
+            Path.Combine(bcCollisionResult.OutputDirectory,
+                PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName));
+    Check("AssetScene BC batch distinguishes identical scene bytes stored at different paths",
+        bcCollisionVerified.ScenesDiscovered == 2 &&
+        bcCollisionVerified.TexturesConverted == 2 &&
+        bcCollisionResult.Items.Select(item => item.OutputRelativePath)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2);
+
     string cancelledBlockBatchRoot = Path.Combine(temp, "asset-scene-xenos-block-cancelled");
     string cancelledBlockSceneRoot = Path.Combine(
         cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetScenes");
