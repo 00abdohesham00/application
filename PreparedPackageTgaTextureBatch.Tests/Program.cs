@@ -377,6 +377,19 @@ try
         !PreparedPackageTgaTextureBatchService.HasSources(preparationOnlyTexturePackage),
         "DDS and TGA source discovery excludes generated preparation output and prevents recursive batches");
 
+    string orphanTextureOutputPackage = Path.Combine(temporaryRoot, "orphan-texture-outputs");
+    Directory.CreateDirectory(Path.Combine(orphanTextureOutputPackage,
+        "Xbox360-Preparation", "TextureMipPackages"));
+    Directory.CreateDirectory(Path.Combine(orphanTextureOutputPackage,
+        "Xbox360-Preparation", "TgaTexturePackages"));
+    Xbox360PreparedPackageReadinessReport orphanTextureOutputReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(orphanTextureOutputPackage);
+    Assert(orphanTextureOutputReadiness.Findings.Any(finding =>
+            finding.Category == "DDS texture batch reconciliation" && finding.Status == "FAIL") &&
+        orphanTextureOutputReadiness.Findings.Any(finding =>
+            finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL"),
+        "aggregate readiness audit rejects generated DDS/TGA output directories whose batch reports are missing");
+
     Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
 }
 finally

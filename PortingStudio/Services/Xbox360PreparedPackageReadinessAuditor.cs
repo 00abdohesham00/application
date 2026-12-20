@@ -533,9 +533,10 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         {
             Run("DDS texture batch reconciliation", root, () =>
             {
-                if (PreparedPackageDdsTextureBatchService.HasSources(root, cancellationToken))
+                if (PreparedPackageDdsTextureBatchService.HasSources(root, cancellationToken) ||
+                    Directory.Exists(Path.Combine(root, "Xbox360-Preparation", "TextureMipPackages")))
                     throw new InvalidDataException(
-                        "External DDS source textures were discovered, but their Xenos mip-package batch report and outputs are missing.");
+                        "DDS sources or generated mip-package outputs were discovered, but their batch reconciliation report is missing.");
             }, "No external DDS source textures were discovered; no DDS batch report is required.");
         }
 
@@ -582,9 +583,10 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         {
             Run("TGA texture batch reconciliation", root, () =>
             {
-                if (PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken))
+                if (PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken) ||
+                    Directory.Exists(Path.Combine(root, "Xbox360-Preparation", "TgaTexturePackages")))
                     throw new InvalidDataException(
-                        "External TGA source textures were discovered, but their Xenos surface batch report and outputs are missing.");
+                        "TGA sources or generated Xenos surface outputs were discovered, but their batch reconciliation report is missing.");
             }, "No external TGA source textures were discovered; no TGA batch report is required.");
         }
 
