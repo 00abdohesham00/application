@@ -189,7 +189,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
         {
             "Layout is inferred from the MIT TTGames Explorer Rebirth NuRenderMesh reader; it has not been validated against a retail LEGO Batman 3 sample.",
             "Vertex and index payload bytes are preserved by offset/length only. Their byte order and index decoding remain unresolved.",
-            "Index element width remains provisional: one community reader always consumes two bytes, while a second treats the declared field as 2 or 4 bytes (zero defaults to 2). This reader uses the declared 2/4-byte width for safe payload bounds, but neither width nor index byte order has been validated against a retail sample.",
+            "Index element width remains unresolved: one community reader consumes two bytes per index, while a second interprets the declared field as 2 or 4 bytes. This reader preserves the declared field and uses a provisional two-byte cursor extent; if retail data uses another width, subsequent draw metadata may be misaligned. No index byte order or width has been validated against a retail sample.",
             "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established.",
             "The preceding word is treated as the outer MESH block byte extent by this experimental reader; that boundary convention is not confirmed against a retail sample.",
             "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed.",
