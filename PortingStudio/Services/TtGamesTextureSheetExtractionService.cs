@@ -100,9 +100,11 @@ public sealed class TtGamesTextureSheetExtractionService
             long ddsDataOffset = inspection.HasDx10Header ? 148 : 128;
             long availablePayloadBytes = new FileInfo(atlasPath).Length - ddsDataOffset;
             if (inspection.EstimatedPayloadBytes >= 0 &&
-                inspection.EstimatedPayloadBytes > availablePayloadBytes)
+                inspection.EstimatedPayloadBytes != availablePayloadBytes)
                 throw new InvalidDataException(
-                    $"Embedded DDS atlas payload is truncated: expected at least {inspection.EstimatedPayloadBytes:N0} bytes after its header, found {availablePayloadBytes:N0}.");
+                    inspection.EstimatedPayloadBytes > availablePayloadBytes
+                        ? $"Embedded DDS atlas payload is truncated: expected {inspection.EstimatedPayloadBytes:N0} bytes after its header, found {availablePayloadBytes:N0}."
+                        : $"Embedded DDS atlas has {availablePayloadBytes - inspection.EstimatedPayloadBytes:N0} unexpected trailing byte(s) after its declared mip/array payload.");
 
             string atlasHash = Convert.ToHexString(SHA256.HashData(document.AtlasDdsBytes)).ToLowerInvariant();
             byte[] writtenAtlas = File.ReadAllBytes(atlasPath);
