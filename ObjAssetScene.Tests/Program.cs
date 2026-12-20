@@ -867,6 +867,41 @@ f 1 2 3
         blockBatchCancellationObserved &&
         !Directory.Exists(Path.Combine(cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetSceneXenosBlockTextures")));
 
+    byte[] ghgInventoryBytes = new byte[80];
+    Encoding.ASCII.GetBytes("HSERHSER").CopyTo(ghgInventoryBytes, 0);
+    Encoding.ASCII.GetBytes("02UN").CopyTo(ghgInventoryBytes, 16);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ghgInventoryBytes.AsSpan(20, 4), 0x3D);
+    Encoding.ASCII.GetBytes("HGXT").CopyTo(ghgInventoryBytes, 28);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ghgInventoryBytes.AsSpan(32, 4), 1);
+    Encoding.ASCII.GetBytes("HSEM").CopyTo(ghgInventoryBytes, 40);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ghgInventoryBytes.AsSpan(44, 4), 0xAF);
+    Encoding.ASCII.GetBytes("5LVI").CopyTo(ghgInventoryBytes, 56);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ghgInventoryBytes.AsSpan(60, 4), 1);
+    string ghgInventoryPath = Path.Combine(temp, "synthetic-ghg-inventory.GHG");
+    File.WriteAllBytes(ghgInventoryPath, ghgInventoryBytes);
+    TtGamesGhGChunkInventory ghgInventory =
+        new TtGamesGhGChunkInventoryReader().Read(ghgInventoryPath);
+    Check("TT Games GHG/GSC inventory reports reversed RESH, 02UN, TXGH, MESH and IVL5 markers",
+        ghgInventory.ResourceHeaderMarkerOffsets.Count == 2 &&
+        ghgInventory.Nu20Versions.SequenceEqual(new uint[] { 0x3D }) &&
+        ghgInventory.TxghChunks.Single().Version == 1 &&
+        ghgInventory.MeshChunks.Single().Version == 0xAF &&
+        ghgInventory.MeshChunks.Single().VersionKnownToCommunityTooling &&
+        ghgInventory.Ivl5Chunks.Single().Version == 1 &&
+        ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)) &&
+        ghgInventory.Warnings.Any(warning => warning.Contains("does not parse chunk payloads", StringComparison.OrdinalIgnoreCase)));
+
+    string truncatedGhgPath = Path.Combine(temp, "truncated-ghg.GHG");
+    byte[] truncatedGhg = new byte[12];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(truncatedGhg, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(truncatedGhg.AsSpan(4, 4), 1);
+    Encoding.ASCII.GetBytes("HSEM").CopyTo(truncatedGhg, 8);
+    File.WriteAllBytes(truncatedGhgPath, truncatedGhg);
+    bool truncatedGhgRejected = false;
+    try { _ = new TtGamesGhGChunkInventoryReader().Read(truncatedGhgPath); }
+    catch (InvalidDataException) { truncatedGhgRejected = true; }
+    Check("TT Games GHG/GSC inventory rejects a truncated MESH version word", truncatedGhgRejected);
+
 }
 finally { Directory.Delete(temp, true); }
 
