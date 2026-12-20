@@ -1,3 +1,9 @@
+## 2026-12-20 — Experimental source-endian 16-bit index decoding
+
+- Added a bounded decoder for raw 16-bit index values: legacy DX11 follows the inspected Windows `BitConverter.ToUInt16` path (little-endian), and NXG follows `BigEndianBitConverter.ToUInt16` (big-endian).
+- It validates exact two-byte-per-index payload ranges, caps allocations and supports cancellation. Synthetic tests preserve and verify the raw `0xFFFF` sentinel value.
+- **Not complete:** no triangle-list/strip decision, restart-index handling, index-base or base-vertex interpretation, submesh construction, or retail sample validation. The inconsistent base expressions in the historical OBJ exporters remain a blocker to safe face generation.
+
 ## 2026-12-20 — Experimental DX11/NXG position-only decoder
 
 - Added a bounded decoder for the validated MESH 0xAF position semantic (ID 0) with `vec3float` type (ID 3). Legacy DX11 uses little-endian float reads matching the Windows community extractor; NXG uses big-endian float reads matching its `BigEndianBitConverter` path.
