@@ -62,11 +62,9 @@ public static class TtGamesMeshAfPartDataCandidateBuilder
                 $"DX11 part {part.Index} references {positionLists.Count} position-semantic lists; the position stream is ambiguous.");
 
         TtGamesDx11MeshAfVertexList positionList = positionLists[0];
-        TtGamesMeshAfPositionList decodedPositions =
-            TtGamesMeshAfPositionDecoder.DecodeDx11(source, positionList, cancellationToken);
         TtGamesMeshAfPartPositionWindow positionWindow =
-            TtGamesMeshAfPositionDecoder.SlicePart(
-                decodedPositions, part.Index, part.VertexOffset, part.VertexCount,
+            TtGamesMeshAfPositionDecoder.DecodeDx11PartWindow(
+                source, positionList, part.Index, part.VertexOffset, part.VertexCount,
                 cancellationToken);
         TtGamesMeshAfPartIndexWindow indexWindow =
             TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
@@ -112,11 +110,9 @@ public static class TtGamesMeshAfPartDataCandidateBuilder
 
         (TtGamesNxgMeshAfVertexListReference positionReference,
             TtGamesNxgMeshAfVertexList positionList) = positionCandidates[0];
-        TtGamesMeshAfPositionList decodedPositions =
-            TtGamesMeshAfPositionDecoder.DecodeNxg(source, positionList, cancellationToken);
         TtGamesMeshAfPartPositionWindow positionWindow =
-            TtGamesMeshAfPositionDecoder.SlicePart(
-                decodedPositions, part.Index, positionReference.EffectiveVertexOffset,
+            TtGamesMeshAfPositionDecoder.DecodeNxgPartWindow(
+                source, positionList, part.Index, positionReference.EffectiveVertexOffset,
                 part.VertexCount, cancellationToken);
         TtGamesMeshAfPartIndexWindow indexWindow =
             TtGamesMeshAfIndexDecoder.DecodeNxgPartWindow(
