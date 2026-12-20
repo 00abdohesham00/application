@@ -84,8 +84,19 @@ public sealed class TtGamesGhGChunkInventoryReader
 
         cancellationToken.ThrowIfCancellationRequested();
         ReadOnlySpan<byte> data = bytes;
-        List<long> resourceHeaders = FindAll(data, "HSER"u8, cancellationToken);
-        List<long> nu20Offsets = FindAll(data, "02UN"u8, cancellationToken);
+        var markerDefinitions = new List<(string FourCc, byte[] Marker)>
+        {
+            ("RESH", "HSER"u8.ToArray()),
+            ("NU20", "02UN"u8.ToArray()),
+            ("MESH", "HSEM"u8.ToArray()),
+            ("TXGH", "HGXT"u8.ToArray()),
+            ("IVL5", "5LVI"u8.ToArray())
+        };
+        markerDefinitions.AddRange(CandidateChunkMarkers);
+        Dictionary<string, List<long>> markerOffsets =
+            FindAllMarkers(data, markerDefinitions, cancellationToken);
+        List<long> resourceHeaders = markerOffsets["RESH"];
+        List<long> nu20Offsets = markerOffsets["NU20"];
         if (nu20Offsets.Count == 0)
             throw new InvalidDataException("GHG/GSC inventory did not find the expected 02UN resource marker.");
 
@@ -96,20 +107,15 @@ public sealed class TtGamesGhGChunkInventoryReader
             nu20Versions.Add(ReadBigEndianVersion(data, markerOffset, "02UN"));
         }
 
-        List<TtGamesGhGChunkObservation> mesh = ReadObservations(
-            data, "HSEM"u8, "MESH", cancellationToken);
-        List<TtGamesGhGChunkObservation> txgh = ReadObservations(
-            data, "HGXT"u8, "TXGH", cancellationToken);
-        List<TtGamesGhGChunkObservation> ivl5 = ReadObservations(
-            data, "5LVI"u8, "IVL5", cancellationToken);
+        List<TtGamesGhGChunkObservation> mesh =
+            ReadObservations(data, markerOffsets["MESH"], "MESH", cancellationToken);
+        List<TtGamesGhGChunkObservation> txgh =
+            ReadObservations(data, markerOffsets["TXGH"], "TXGH", cancellationToken);
+        List<TtGamesGhGChunkObservation> ivl5 =
+            ReadObservations(data, markerOffsets["IVL5"], "IVL5", cancellationToken);
         var candidateChunks = new List<TtGamesGhGChunkObservation>();
-        foreach ((string fourCc, byte[] marker) in CandidateChunkMarkers)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            candidateChunks.AddRange(ReadObservations(data, marker, fourCc, cancellationToken));
-            if (candidateChunks.Count > MaximumObservationsPerTag * CandidateChunkMarkers.Length)
-                throw new InvalidDataException("GHG/GSC candidate chunk inventory exceeds its aggregate observation limit.");
-        }
+        foreach ((string fourCc, _) in CandidateChunkMarkers)
+            candidateChunks.AddRange(ReadObservations(data, markerOffsets[fourCc], fourCc, cancellationToken));
         candidateChunks.Sort((left, right) => left.MarkerOffset.CompareTo(right.MarkerOffset));
 
         var warnings = new List<string>
@@ -138,10 +144,9 @@ public sealed class TtGamesGhGChunkInventoryReader
     }
 
     private static List<TtGamesGhGChunkObservation> ReadObservations(
-        ReadOnlySpan<byte> data, ReadOnlySpan<byte> marker, string fourCc,
+        ReadOnlySpan<byte> data, IReadOnlyList<long> offsets, string fourCc,
         CancellationToken cancellationToken)
     {
-        List<long> offsets = FindAll(data, marker, cancellationToken);
         var observations = new List<TtGamesGhGChunkObservation>(offsets.Count);
         foreach (long offset in offsets)
         {
@@ -164,25 +169,43 @@ public sealed class TtGamesGhGChunkInventoryReader
             data.Slice(checked((int)markerOffset + 4), 4));
     }
 
-    private static List<long> FindAll(
-        ReadOnlySpan<byte> data, ReadOnlySpan<byte> marker,
+    private static Dictionary<string, List<long>> FindAllMarkers(
+        ReadOnlySpan<byte> data,
+        IReadOnlyList<(string FourCc, byte[] Marker)> markerDefinitions,
         CancellationToken cancellationToken)
     {
-        var offsets = new List<long>();
-        int cursor = 0;
-        while (cursor <= data.Length - marker.Length)
+        var offsets = new Dictionary<string, List<long>>(StringComparer.Ordinal);
+        var firstByteLookup = new Dictionary<byte, List<(string FourCc, byte[] Marker)>>();
+        foreach ((string fourCc, byte[] marker) in markerDefinitions)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            int relative = data[cursor..].IndexOf(marker);
-            if (relative < 0)
-                break;
-            int offset = checked(cursor + relative);
-            offsets.Add(offset);
-            if (offsets.Count > MaximumObservationsPerTag)
-                throw new InvalidDataException(
-                    $"GHG/GSC marker inventory exceeds the {MaximumObservationsPerTag} observation limit.");
-            cursor = checked(offset + marker.Length);
+            if (marker.Length != 4 || offsets.ContainsKey(fourCc))
+                throw new InvalidOperationException("GHG/GSC marker definitions must have unique FourCCs and four-byte signatures.");
+            offsets.Add(fourCc, new List<long>());
+            if (!firstByteLookup.TryGetValue(marker[0], out var candidates))
+            {
+                candidates = new List<(string FourCc, byte[] Marker)>();
+                firstByteLookup.Add(marker[0], candidates);
+            }
+            candidates.Add((fourCc, marker));
         }
+
+        for (int cursor = 0; cursor <= data.Length - 4; cursor++)
+        {
+            if ((cursor & 0xFFFF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            if (!firstByteLookup.TryGetValue(data[cursor], out var candidates))
+                continue;
+            foreach ((string fourCc, byte[] marker) in candidates)
+            {
+                if (!data.Slice(cursor, 4).SequenceEqual(marker))
+                    continue;
+                List<long> matches = offsets[fourCc];
+                matches.Add(cursor);
+                if (matches.Count > MaximumObservationsPerTag)
+                    throw new InvalidDataException(
+                        $"GHG/GSC {fourCc} marker inventory exceeds the {MaximumObservationsPerTag} observation limit.");
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         return offsets;
-    }
-}
+    }}
