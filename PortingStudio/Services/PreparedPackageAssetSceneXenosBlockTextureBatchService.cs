@@ -224,6 +224,8 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
             ? EnumerateScenes(sceneRoot, cancellationToken)
                 .OrderBy(path => Path.GetRelativePath(root, path), StringComparer.Ordinal).ToArray()
             : Array.Empty<string>();
+        if (sourceScenes.Length > MaximumScenes)
+            throw new InvalidDataException($"AssetScene Xenos verification exceeds the {MaximumScenes} scene limit.");
         if (sourceScenes.Length != report.ScenesDiscovered)
             throw new InvalidDataException("AssetScene Xenos report scene count does not match the current source-scene inventory.");
 
@@ -236,14 +238,21 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
             AssetScene sourceScene = AssetSceneJson.Read(scenePath);
             ValidationReport sourceValidation = AssetSceneValidator.Validate(sourceScene, cancellationToken);
             if (!sourceValidation.IsValid)
+            {
+                string errors = string.Join("; ", sourceValidation.Findings
+                    .Where(finding => finding.Severity == Severity.Error)
+                    .Select(finding => $"{finding.RuleId} at {finding.Location}: {finding.Message}"));
                 throw new InvalidDataException(
-                    $"Source AssetScene is invalid during Xenos texture verification: {Path.GetRelativePath(root, scenePath)}");
+                    $"Source AssetScene is invalid during Xenos texture verification: {Path.GetRelativePath(root, scenePath)}. {errors}");
+            }
             string sceneRelativePath = Path.GetRelativePath(root, scenePath).Replace('\\', '/');
             string sceneSha256 = HashFile(scenePath, cancellationToken);
             foreach (TextureAsset texture in sourceScene.Textures)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 texturesDiscovered++;
+                if (texturesDiscovered > MaximumTextures)
+                    throw new InvalidDataException($"AssetScene Xenos verification exceeds the {MaximumTextures} texture limit.");
                 bool supported = texture.Format is TextureFormat.Bc1 or TextureFormat.Bc2 or TextureFormat.Bc3 or TextureFormat.Bc5 &&
                     texture.Kind == SurfaceKind.Texture2D && texture.Depth == 1 &&
                     texture.ArraySize == 1 && texture.Layout == MemoryLayout.Linear &&
