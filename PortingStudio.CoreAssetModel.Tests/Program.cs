@@ -232,10 +232,11 @@ try
     Check("Batman 3 profiles preserve the shared NXG animation family across platforms",
         Profiles.Lb3Ps4.AssetFamilies.Single(family => family.AssetKind == "animation").FormatFamily ==
         Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "animation").FormatFamily);
-    Check("Batman 3 PS4->X360 comparison reports engine, model-family and model-byte-order differences without guessing animation byte order",
-        cmp.Count == 4 && cmp.Any(message => message.Contains("Cinema DX11")) &&
+    Check("Batman 3 PS4 DX11 model byte order remains unknown and comparison avoids an unsupported byte-swap claim",
+        Profiles.Lb3Ps4.AssetFamilies.Single(family => family.AssetKind == "model").Endianness == "unknown" &&
+        cmp.Count == 3 && cmp.Any(message => message.Contains("Cinema DX11")) &&
         cmp.Any(message => message.Contains("DX11 GHG/GSC -> NXG GHG/GSC")) &&
-        cmp.Any(message => message.Contains("model byte order differs")) &&
+        !cmp.Any(message => message.Contains("model byte order differs")) &&
         !cmp.Any(message => message.Contains("animation byte order differs")) &&
         cmp.Any(message => message.Contains("not yet sample-verified")));
     var ps4WithoutAnimationProfile = Profiles.Lb3Ps4 with
