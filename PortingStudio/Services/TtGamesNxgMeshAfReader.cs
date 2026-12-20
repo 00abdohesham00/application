@@ -212,7 +212,7 @@ public sealed class TtGamesNxgMeshAfReader
             {
                 "This is an experimental structural reader reconstructed from decompiled NXG community tooling; no retail LEGO Batman 3 Xbox 360 sample has validated the complete 0xAF record layout.",
                 "The inspected NXG extractor resets its MESH 0xAF reference counter to 5. The caller can override this only when another enclosing-resource context establishes a different starting value.",
-                "Vertex and index payloads are retained as raw offsets and lengths. The reader does not decode NXG little-endian vertex scalars, big-endian indices, packed color channels, skinning or animation data.",
+                "Vertex and index payloads are retained as raw offsets and lengths. The reader does not decode NXG big-endian vertex float/half scalars, big-endian indices, packed color channels, skinning or animation data.",
                 "NXG vertex-list references carry per-stream byte offsets. When the part-level vertex offset is zero, this reader derives an element offset by dividing each list offset by that list's stride; otherwise the part-level element offset is used for every stream.",
                 "The NXG relative-position record layout and reference-counter increments differ from the DX11 layout. This reader does not decode their semantics.",
                 "The NXG MESH 0xAF layout is not interchangeable with the legacy DX11 MESH 0xAF layout or the newer NuRenderMesh-style layout. A version number alone cannot select a platform parser.",
@@ -389,7 +389,8 @@ public sealed class TtGamesNxgMeshAfReader
                 $"NXG part {partIndex} relative-position record count");
             if (recordCount == 0)
             {
-                cursor.Skip(4, $"NXG part {partIndex} relative-position empty-record preamble");
+                cursor.Skip(5, $"NXG part {partIndex} relative-position empty-record byte preamble");
+                cursor.Skip(4, $"NXG part {partIndex} relative-position empty-record size preamble");
                 uint positionByteLength = cursor.ReadUInt32(
                     $"NXG part {partIndex} relative-position byte length");
                 if (positionByteLength > MaximumPayloadBytes)
