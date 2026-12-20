@@ -1873,6 +1873,63 @@ f 1 2 3
         Check("MESH 0xAF index decoder honors pre-cancellation",
             indexDecodeCancelled);
     }
+
+
+    byte[] dx11PartIndexBytes = [0x0A, 0x00, 0x14, 0x00, 0x1E, 0x00, 0x28, 0x00];
+    var dx11PartIndexList = new TtGamesDx11MeshAfIndexList(5, 4, 0, 8);
+    var dx11PartForIndexWindow = new TtGamesDx11MeshAfPart(
+        2, 0, Array.Empty<int>(), 5, 1, 2, 17, 3, 0, 0, 0, 0);
+    var dx11IndexWindowSummary = new TtGamesDx11MeshAfSummary(
+        0, 0xAF, 1,
+        Array.Empty<TtGamesDx11MeshAfVertexList>(),
+        [dx11PartIndexList],
+        [dx11PartForIndexWindow],
+        5, 7, 8, Array.Empty<string>());
+    TtGamesMeshAfPartIndexWindow dx11PartWindow =
+        TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
+            dx11PartIndexBytes, dx11IndexWindowSummary, dx11PartForIndexWindow);
+    Check("DX11 part index-window decoder slices the draw range and preserves the vertex-offset hint",
+        dx11PartWindow.FirstIndex == 1 &&
+        dx11PartWindow.IndexCount == 2 &&
+        dx11PartWindow.VertexOffsetHint == 17 &&
+        dx11PartWindow.VertexCount == 3 &&
+        dx11PartWindow.RawIndices.SequenceEqual(new ushort[] { 20, 30 }));
+
+    byte[] nxgPartIndexBytes = [0x00, 0x0A, 0x00, 0x14, 0x00, 0x1E, 0x00, 0x28];
+    var nxgPartIndexList = new TtGamesNxgMeshAfIndexList(8, 4, 0, 8);
+    var nxgPartForIndexWindow = new TtGamesNxgMeshAfPart(
+        1, 0, Array.Empty<TtGamesNxgMeshAfVertexListReference>(),
+        8, 2, 1, 23, 3, 0, 0, 0, 0);
+    var nxgIndexWindowSummary = new TtGamesNxgMeshAfSummary(
+        0, 0xAF, 1,
+        Array.Empty<TtGamesNxgMeshAfVertexList>(),
+        [nxgPartIndexList],
+        [nxgPartForIndexWindow],
+        5, 7, 8, Array.Empty<string>());
+    TtGamesMeshAfPartIndexWindow nxgPartWindow =
+        TtGamesMeshAfIndexDecoder.DecodeNxgPartWindow(
+            nxgPartIndexBytes, nxgIndexWindowSummary, nxgPartForIndexWindow);
+    Check("NXG part index-window decoder slices the draw range and preserves the vertex-offset hint",
+        nxgPartWindow.FirstIndex == 2 &&
+        nxgPartWindow.IndexCount == 1 &&
+        nxgPartWindow.VertexOffsetHint == 23 &&
+        nxgPartWindow.VertexCount == 3 &&
+        nxgPartWindow.RawIndices.SequenceEqual(new ushort[] { 30 }));
+
+    var invalidDx11PartIndexWindow = dx11PartForIndexWindow with
+    {
+        IndexOffset = 3,
+        IndexCount = 2
+    };
+    bool partIndexWindowOutOfRangeRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
+            dx11PartIndexBytes, dx11IndexWindowSummary, invalidDx11PartIndexWindow);
+    }
+    catch (InvalidDataException) { partIndexWindowOutOfRangeRejected = true; }
+    Check("MESH 0xAF part index-window decoder rejects draw ranges beyond the referenced index list",
+        partIndexWindowOutOfRangeRejected);
     
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
