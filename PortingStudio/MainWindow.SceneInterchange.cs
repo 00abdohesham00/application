@@ -188,12 +188,12 @@ public partial class MainWindow
 
             string warnings = imported.Warnings.Count == 0 ? "None." :
                 string.Join(Environment.NewLine, imported.Warnings.Take(20).Select(x => "• " + x));
-            return $"OBJ/MTL Scene Interchange package created and read-back verified.\\n\\n" +
-                   $"Source: {sourceDialog.FileName}\\nPackage: {packagePath}\\n" +
+            return $"OBJ/MTL Scene Interchange package created and read-back verified.\n\n" +
+                   $"Source: {sourceDialog.FileName}\nPackage: {packagePath}\n" +
                    $"Meshes: {reconstructed.Asset!.Meshes.Count}; materials: {reconstructed.Asset.Materials.Count}; " +
-                   $"embedded textures: {reconstructed.Asset.Textures.Count}.\\n" +
-                   "Coordinate convention: Unknown (not guessed).\\n\\n" +
-                   $"Import warnings ({imported.Warnings.Count}):\\n{warnings}\\n\\n" +
+                   $"embedded textures: {reconstructed.Asset.Textures.Count}.\n" +
+                   "Coordinate convention: Unknown (not guessed).\n\n" +
+                   $"Import warnings ({imported.Warnings.Count}):\n{warnings}\n\n" +
                    "The package is an engine-neutral interchange representation, not Xbox 360-native output.";
         });
     }
