@@ -2022,6 +2022,100 @@ f 1 2 3
     Check("MESH 0xAF part-data candidate rejects vertex windows outside the position list",
         partPositionWindowOutOfRangeRejected);
 
+    byte[] combinedPointCloudSource = new byte[
+        dx11PartCandidateSource.Length + nxgPartCandidateSource.Length];
+    dx11PartCandidateSource.CopyTo(combinedPointCloudSource, 0);
+    nxgPartCandidateSource.CopyTo(combinedPointCloudSource, dx11PartCandidateSource.Length);
+    var nxgPointCloudVertexList = nxgCandidateVertexList with
+    {
+        DataOffset = dx11PartCandidateSource.Length
+    };
+    var nxgPointCloudIndexList = nxgCandidateIndexList with
+    {
+        DataOffset = dx11PartCandidateSource.Length + 48
+    };
+    var nxgPointCloudSummary = nxgCandidateSummary with
+    {
+        MarkerOffset = dx11PartCandidateSource.Length,
+        VertexLists = [nxgPointCloudVertexList],
+        IndexLists = [nxgPointCloudIndexList],
+        ParsedEndOffset = combinedPointCloudSource.Length
+    };
+    string pointCloudSourcePath = Path.Combine(temp, "mesh-af-point-cloud.ghg");
+    string pointCloudObjPath = Path.Combine(temp, "mesh-af-point-cloud.obj");
+    File.WriteAllBytes(pointCloudSourcePath, combinedPointCloudSource);
+    var pointCloudInventory = new TtGamesGhGChunkInventory(
+        Path.GetFileName(pointCloudSourcePath),
+        combinedPointCloudSource.LongLength,
+        Convert.ToHexString(SHA256.HashData(combinedPointCloudSource)),
+        Array.Empty<long>(), Array.Empty<uint>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<TtGamesGhGChunkObservation>(),
+        Array.Empty<string>())
+    {
+        LegacyDx11MeshAfBlocks =
+        [
+            new TtGamesLegacyDx11MeshAfObservation(0, dx11CandidateSummary, null)
+        ],
+        NxgMeshAfBlocks =
+        [
+            new TtGamesNxgMeshAfObservation(
+                dx11PartCandidateSource.Length, nxgPointCloudSummary, null)
+        ]
+    };
+    TtGamesMeshAfPointCloudExportSummary pointCloudExport =
+        TtGamesMeshAfPointCloudObjExporter.Export(
+            pointCloudSourcePath, pointCloudInventory, pointCloudObjPath);
+    string pointCloudText = File.ReadAllText(pointCloudObjPath);
+    string[] pointCloudLines = pointCloudText.Split(
+        new[] { "\r\n", "\n" }, StringSplitOptions.None);
+    Check("TT Games point-cloud OBJ exporter writes per-part points without inventing faces",
+        pointCloudExport.PartCount == 2 &&
+        pointCloudExport.VertexCount == 3 &&
+        pointCloudExport.Warnings.Count == 0 &&
+        pointCloudLines.Count(line => line.StartsWith("v ", StringComparison.Ordinal)) == 3 &&
+        pointCloudLines.Count(line => line.StartsWith("p ", StringComparison.Ordinal)) == 2 &&
+        !pointCloudLines.Any(line => line.StartsWith("f ", StringComparison.Ordinal)) &&
+        pointCloudText.Contains("o LegacyDX11MESHAF_0_part_00004", StringComparison.Ordinal) &&
+        pointCloudText.Contains("o NXGMESHAF_38_part_00003", StringComparison.Ordinal) &&
+        pointCloudText.Contains("CoordinateSystem=unknown", StringComparison.Ordinal));
+
+    string changedPointCloudDirectory = Path.Combine(temp, "changed-point-cloud-source");
+    Directory.CreateDirectory(changedPointCloudDirectory);
+    string changedPointCloudSourcePath =
+        Path.Combine(changedPointCloudDirectory, Path.GetFileName(pointCloudSourcePath));
+    byte[] changedPointCloudSource = combinedPointCloudSource.ToArray();
+    changedPointCloudSource[0] ^= 0x01;
+    File.WriteAllBytes(changedPointCloudSourcePath, changedPointCloudSource);
+    string changedPointCloudObjPath = Path.Combine(temp, "changed-point-cloud.obj");
+    bool pointCloudChangedSourceRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfPointCloudObjExporter.Export(
+            changedPointCloudSourcePath, pointCloudInventory, changedPointCloudObjPath);
+    }
+    catch (InvalidDataException) { pointCloudChangedSourceRejected = true; }
+    Check("TT Games point-cloud exporter rejects source bytes changed after inventory",
+        pointCloudChangedSourceRejected && !File.Exists(changedPointCloudObjPath));
+
+    using (var pointCloudCancellation = new CancellationTokenSource())
+    {
+        pointCloudCancellation.Cancel();
+        string cancelledPointCloudPath = Path.Combine(temp, "cancelled-point-cloud.obj");
+        bool pointCloudCancelled = false;
+        try
+        {
+            _ = TtGamesMeshAfPointCloudObjExporter.Export(
+                pointCloudSourcePath, pointCloudInventory, cancelledPointCloudPath,
+                pointCloudCancellation.Token);
+        }
+        catch (OperationCanceledException) { pointCloudCancelled = true; }
+        Check("TT Games point-cloud exporter honors pre-cancellation without publishing output",
+            pointCloudCancelled && !File.Exists(cancelledPointCloudPath));
+    }
+
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
         nxgMeshAfSummary.VertexLists.Single().DataOffset +
