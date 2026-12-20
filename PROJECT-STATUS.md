@@ -6,7 +6,7 @@
 
 ## 2026-12-20 — Correct DX11 MESH 0xAF relative-position cursor
 
-- Re-read the exact `MESHAF.ReadRelativePositionList` override after distinguishing it from the inherited `MESH2E` implementation. The DX11 0xAF override has its own empty-record layout; it does not use the inherited 5-byte preamble sequence.
+- Re-read the exact `MESHAF.ReadRelativePositionList` override after distinguishing it from the inherited `MESH2E` implementation. The DX11 0xAF override has its own empty-record layout; it does not use the inherited 5-byte preamble sequence or an extra list-array preamble. Each list begins directly with its record count after the table terminator.
 - Corrected the bounded DX11 reader to consume the override's complete empty-record sequence: position byte length/data, tuple count/data, trailing unknown-value count/data, and final trailer. Both count fields are bounded, and all byte extents remain cursor-checked.
 - Expanded synthetic fixtures for empty records, non-empty vector records, tuple arrays, and trailing unknown-value arrays, including a rejection test for an oversized trailing count. Updated the format research note to explain why the 0xAF override must take precedence over the older inherited implementation.
 - These are source-derived structural tests only; no retail Batman 3 file has been parsed, and the reader still does not decode geometry or animation semantics.
