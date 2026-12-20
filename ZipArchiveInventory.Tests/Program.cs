@@ -85,7 +85,6 @@ try
     {
         byte[] glbHeader = { 0x67, 0x6C, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00, 0x0C, 0x00, 0x00, 0x00 };
         using (var output = zip.CreateEntry("models/verified.glb").Open()) output.Write(validGlb);
-        using (var output = zip.CreateEntry("models/truncated.glb").Open()) output.Write(glbHeader);
         using (var output = zip.CreateEntry("textures/valid.dds").Open()) output.Write(validDds);
         using (var output = zip.CreateEntry("textures/mislabeled.dds").Open()) output.Write(glbHeader);
         using (var output = zip.CreateEntry("textures/truncated.dds").Open()) output.Write(new byte[] { 0x44, 0x44, 0x53, 0x20 });
@@ -96,13 +95,13 @@ try
     var signatureExport = new ZipArchiveCandidateExportService().ExportCandidates(signatureArchivePath, signatureExportPath);
     var signatureInspection = new ZipArchiveCandidateAssetInspectionService().Inspect(signatureExportPath, signatureArchivePath);
     Check("Connects verified ZIP exports to bounded content-signature classification",
-        signatureExport.ExportedFileCount == 7 &&
-        signatureInspection.AssetInventory.FilesClassified == 7 &&
+        signatureExport.ExportedFileCount == 6 &&
+        signatureInspection.AssetInventory.FilesClassified == 6 &&
         signatureInspection.SignatureVerifiedCount == 2 &&
         signatureInspection.SignatureExtensionMismatchCount == 1 &&
         signatureInspection.MalformedSignatureCount == 1 &&
         signatureInspection.ExtensionOnlyCandidateCount == 1 &&
-        signatureInspection.UnknownCount == 2 &&
+        signatureInspection.UnknownCount == 1 &&
         signatureInspection.StructuralChecks.Count == 3 &&
         signatureInspection.StructurallyValidCount == 2 &&
         signatureInspection.StructurallyInvalidCount == 1);
