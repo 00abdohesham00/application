@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.IO.MemoryMappedFiles;
@@ -468,22 +469,37 @@ public sealed class TtGamesGhGChunkInventoryReader
             candidates.Add((fourCc, marker));
         }
 
-        for (int cursor = 0; cursor <= data.Length - 4; cursor++)
+        SearchValues<byte> firstByteSearch = SearchValues.Create(firstByteLookup.Keys.ToArray());
+        int cursor = 0;
+        while (cursor <= data.Length - 4)
         {
-            if ((cursor & 0xFFFF) == 0)
-                cancellationToken.ThrowIfCancellationRequested();
-            if (!firstByteLookup.TryGetValue(data[cursor], out var candidates))
-                continue;
-            foreach ((string fourCc, byte[] marker) in candidates)
+            cancellationToken.ThrowIfCancellationRequested();
+            // Search in bounded windows so cancellation remains responsive while
+            // IndexOfAny uses the runtime's vectorized byte-search implementation.
+            int availableStarts = data.Length - cursor - 3;
+            int windowLength = Math.Min(64 * 1024, availableStarts);
+            int relativeMatch = data.Slice(cursor, windowLength).IndexOfAny(firstByteSearch);
+            if (relativeMatch < 0)
             {
-                if (!data.Slice(cursor, 4).SequenceEqual(marker))
-                    continue;
-                List<long> matches = offsets[fourCc];
-                matches.Add(cursor);
-                if (matches.Count > MaximumObservationsPerTag)
-                    throw new InvalidDataException(
-                        $"GHG/GSC {fourCc} marker inventory exceeds the {MaximumObservationsPerTag} observation limit.");
+                cursor += windowLength;
+                continue;
             }
+
+            cursor += relativeMatch;
+            if (firstByteLookup.TryGetValue(data[cursor], out var candidates))
+            {
+                foreach ((string fourCc, byte[] marker) in candidates)
+                {
+                    if (!data.Slice(cursor, 4).SequenceEqual(marker))
+                        continue;
+                    List<long> matches = offsets[fourCc];
+                    matches.Add(cursor);
+                    if (matches.Count > MaximumObservationsPerTag)
+                        throw new InvalidDataException(
+                            $"GHG/GSC {fourCc} marker inventory exceeds the {MaximumObservationsPerTag} observation limit.");
+                }
+            }
+            cursor++;
         }
         cancellationToken.ThrowIfCancellationRequested();
         return offsets;
