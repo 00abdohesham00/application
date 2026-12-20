@@ -1,3 +1,8 @@
+## 2026-12-20 — Per-part index-window extraction passed Windows CI
+
+- Windows CI run `50570240688` passed after adding bounded DX11/NXG part index-window extraction. `ObjAssetScene.Tests` increased to 128 passed / 0 failed; the three new checks verify nonzero draw-range slicing for both layouts and rejection of an out-of-range part window.
+- WPF Release remained 0 warnings / 0 errors. Core asset-model tests passed 138/138 and core scene bridge tests passed 17/17. Full regression execution remained skipped by branch workflow policy.
+
 ## 2026-12-20 — Per-part raw index-window extraction
 
 - Extended the DX11/NXG index decoder to resolve each part's referenced index-list ID and slice its declared `IndexOffset` / `IndexCount` window directly from the validated source range.
@@ -65,7 +70,7 @@
 - The inspector's NXG checkbox is separate from the DX11 and NuRenderMesh checkboxes. All three are disabled by default for MESH 0xAF. The NXG reader is not a writer and does not decode payload values or construct AssetScene geometry.
 - No retail Xbox 360 Batman 3 sample has validated the target layout, byte order, per-stream offset conventions or relative-position records. The parsed end offset is not proof of the complete enclosing MESH block boundary.
 - Cross-checked the legacy OBJ exporters: they iterate the selected index-list slice but use inconsistent bases for face indices (`index - NumberVertices`) versus color lookup (`OffsetVertices + index`). The structural readers intentionally preserve raw index bytes rather than copying this unverified formula. Semantic IDs and descriptor type names are now exposed in diagnostic metadata; the research note records the historical decoder's discarded tangent, UV2, skinning and lighting attributes.
-- **Verification:** Windows CI run `50569701045` passed on code commit `99cadf77`. WPF Release and all focused build steps reported 0 warnings / 0 errors; `ObjAssetScene.Tests` passed 125/125 (including raw ZIP export and both position/index decoders), `PortingStudio.CoreAssetModel.Tests` passed 138/138, and `PortingStudio.CoreBridge.Tests` passed 17/17. The other configured focused suites also passed. The general regression execution was explicitly skipped by the branch workflow policy. Earlier run `50569426149` exposed an open ZIP-entry stream lifetime bug; the exporter now disposes each payload entry before creating the next, and the successful run verifies the correction.
+- **Verification:** Windows CI run `50570240688` passed on the current branch snapshot (including per-part index-window extraction). WPF Release and all focused build steps reported 0 warnings / 0 errors; `ObjAssetScene.Tests` passed 128/128, `PortingStudio.CoreAssetModel.Tests` passed 138/138, and `PortingStudio.CoreBridge.Tests` passed 17/17. The other configured focused suites also passed. The general regression execution was explicitly skipped by the branch workflow policy. Earlier run `50569426149` exposed an open ZIP-entry stream lifetime bug; the exporter now disposes each payload entry before creating the next, and run `50569701045` verified the correction.
 
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
