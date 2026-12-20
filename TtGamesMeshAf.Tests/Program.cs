@@ -1220,8 +1220,9 @@ Check("NuRenderMesh candidate sample exporter includes unparsed MESH markers for
     try
     {
         string sourcePath = Path.Combine(directory, "nure-unparsed-candidate.ghg");
-        byte[] unparsedFixture = (byte[])nuRenderFixture.Clone();
-        unparsedFixture[nuRenderAttributeTypeOffset] = byte.MaxValue;
+        byte[] unparsedFixture = MakeNuRenderMeshFixture(
+            out int unparsedAttributeTypeOffset, out _, out _, out _, declaredIndexElementSize: 2);
+        unparsedFixture[unparsedAttributeTypeOffset] = byte.MaxValue;
         using (var source = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
         {
             source.Write("02UN"u8);
