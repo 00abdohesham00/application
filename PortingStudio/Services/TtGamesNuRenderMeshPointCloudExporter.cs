@@ -230,7 +230,7 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
                                 throw new InvalidDataException(
                                     $"Point-cloud vertex count would exceed the {MaximumPointCloudVertices:N0} limit.");
 
-                            TtGamesNuVertexAttribute positionAttribute = buffer.Attributes.SingleOrDefault(
+                            TtGamesNuVertexAttribute positionAttribute = buffer.Attributes.FirstOrDefault(
                                 attribute => attribute.Semantic == 0)
                                 ?? throw new NotSupportedException("Vertex buffer has no Position (semantic 0) attribute.");
                             writer.WriteLine(
