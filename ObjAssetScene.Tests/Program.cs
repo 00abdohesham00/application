@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using PortingStudio.Core;
 using PortingStudio.Services;
 
@@ -889,7 +890,7 @@ f 1 2 3
         ghgInventory.MeshChunks.Single().VersionKnownToCommunityTooling &&
         ghgInventory.Ivl5Chunks.Single().Version == 1 &&
         ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)) &&
-        ghgInventory.Warnings.Any(warning => warning.Contains("does not parse chunk payloads", StringComparison.OrdinalIgnoreCase)));
+        ghgInventory.Warnings.Any(warning => warning.Contains("does not validate chunk sizes", StringComparison.OrdinalIgnoreCase)));
 
     string truncatedGhgPath = Path.Combine(temp, "truncated-ghg.GHG");
     byte[] truncatedGhg = new byte[12];
