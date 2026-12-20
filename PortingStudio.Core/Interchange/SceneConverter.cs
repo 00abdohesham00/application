@@ -168,7 +168,7 @@ public static class SceneConverter
             foreach (var channel in c.Channels)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (channel.Times.Count > 0)
+                if (channel.Times.Length > 0)
                     maxKey = Math.Max(maxKey, channel.Times[^1]);
             }
             double dur = Math.Max(c.DurationSeconds, maxKey);
@@ -179,8 +179,8 @@ public static class SceneConverter
             foreach (var channel in c.Channels)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var times = new List<double>(channel.Times.Count);
-                for (int i = 0; i < channel.Times.Count; i++)
+                var times = new List<double>(channel.Times.Length);
+                for (int i = 0; i < channel.Times.Length; i++)
                 {
                     if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                     times.Add(channel.Times[i]);
