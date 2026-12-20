@@ -35,6 +35,7 @@ public sealed record TtGamesDx11MeshAfSummary(
 /// </summary>
 public sealed class TtGamesDx11MeshAfReader
 {
+    public const long MaximumSourceBytes = 512L * 1024 * 1024;
     public const int DefaultInitialReferenceCounter = 5;
     public const int MaximumReferenceId = short.MaxValue;
     public const int MaximumPartCount = 100_000;
@@ -61,6 +62,9 @@ public sealed class TtGamesDx11MeshAfReader
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (source.Length > MaximumSourceBytes)
+            throw new InvalidDataException(
+                $"Legacy DX11 MESH source exceeds the {MaximumSourceBytes:N0}-byte safety limit.");
         if (markerOffset < 0 || markerOffset > source.Length - 8 || markerOffset > int.MaxValue)
             throw new InvalidDataException("Legacy DX11 MESH marker is outside the source or has no complete version word.");
 
