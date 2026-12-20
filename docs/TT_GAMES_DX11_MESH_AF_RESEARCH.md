@@ -112,3 +112,8 @@ The reader does **not** decode vertex values, interpret index bytes, resolve ski
 
 
 The structural reader deliberately accepts only descriptors whose non-empty attribute offsets form the packed sequential layout used by the inspected community reader. If a descriptor has a gap, overlap, or another non-sequential offset pattern, it is rejected instead of calculating a misleading vertex-buffer extent. The reader also treats the 32-bit word immediately preceding the HSEM marker as the outer block byte extent; this is an explicit experimental assumption, not a proven Batman 3 or universal GHG convention. The inner size field remains recorded but uninterpreted. These assumptions must be checked against real files before using the summary for geometry extraction.
+
+
+## Windows CI evidence
+
+The bounded NuRenderMesh reader, packed-offset rejection, malformed-block cases and GHG inventory integration passed Windows CI in [run #50563892930](https://github.com/00abdohesham00/application/actions/runs/50563892930) on commit `a8e04c53`. The WPF Release build passed with 0 warnings/errors and `ObjAssetScene.Tests` passed 82/82. The broad regression step was skipped by branch policy. This evidence validates the synthetic parser behavior only; it does not validate the layout against a retail Batman 3 file.
