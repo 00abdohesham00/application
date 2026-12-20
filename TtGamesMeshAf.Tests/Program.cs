@@ -616,5 +616,41 @@ Check("raw-payload exporter rejects a changed source fingerprint without replaci
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+Check("GHG/GSC inventory caps aggregate decoded INFO and NTBL metadata strings", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "metadata-budget.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            byte[] table = new byte[4 * 1024 * 1024];
+            Array.Fill(table, (byte)'A');
+            table[^1] = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                stream.Write("LBTN"u8);
+                WriteU32BigEndian(stream, 1);
+                WriteU32BigEndian(stream, (uint)table.Length);
+                stream.Write(table);
+            }
+        }
+
+        TtGamesGhGChunkInventory inventory =
+            new TtGamesGhGChunkInventoryReader().Read(sourcePath);
+        if (inventory.NameTables.Count != 4 ||
+            !inventory.Warnings.Any(warning =>
+                warning.Contains("aggregate metadata-string safety limit", StringComparison.Ordinal)))
+            throw new Exception(
+                $"Expected four retained name tables and an aggregate-budget warning; got {inventory.NameTables.Count} tables.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
