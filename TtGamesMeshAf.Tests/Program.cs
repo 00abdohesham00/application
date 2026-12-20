@@ -1005,19 +1005,27 @@ Check("NuRenderMesh candidate sample exporter packages the exact bounded source 
         using var sampleStream = sampleEntry.Open();
         using var sampleBytes = new MemoryStream();
         sampleStream.CopyTo(sampleBytes);
+        byte[] exportedBlock = sampleBytes.ToArray();
         byte[] sourceBytes = File.ReadAllBytes(sourcePath);
         int expectedOffset = checked((int)block.MarkerOffset - 4);
         int expectedLength = checked((int)block.OuterBlockSize + 4);
+        TtGamesNuRenderMeshBlockSummary reread =
+            new TtGamesNuRenderMeshBlockReader().Read(exportedBlock, 4);
         ZipArchiveEntry manifestEntry = archive.GetEntry("manifest.json")
             ?? throw new Exception("Candidate sample manifest was not included.");
         using var manifestReader = new StreamReader(manifestEntry.Open());
         string manifest = manifestReader.ReadToEnd();
         if (summary.SampleCount != 1 || summary.SampleBytes != expectedLength ||
-            sampleBytes.ToArray().Length != expectedLength ||
-            !sampleBytes.ToArray().SequenceEqual(sourceBytes.AsSpan(expectedOffset, expectedLength).ToArray()) ||
+            exportedBlock.Length != expectedLength ||
+            !exportedBlock.SequenceEqual(sourceBytes.AsSpan(expectedOffset, expectedLength).ToArray()) ||
+            reread.MarkerOffset != 4 || reread.Version != block.Version ||
+            reread.OuterBlockSize != block.OuterBlockSize ||
+            reread.VertexBuffers.Count != block.VertexBuffers.Count ||
+            reread.IndexBuffers.Count != block.IndexBuffers.Count ||
+            reread.TrailingBytes != block.TrailingBytes ||
             !manifest.Contains("provisional", StringComparison.OrdinalIgnoreCase) ||
             archive.GetEntry("inventory.json") is null)
-            throw new Exception("Candidate sample archive did not preserve the exact range or its provisional-boundary disclosure.");
+            throw new Exception("Candidate sample archive did not preserve a self-contained parser range or its provisional-boundary disclosure.");
     }
     finally
     {
