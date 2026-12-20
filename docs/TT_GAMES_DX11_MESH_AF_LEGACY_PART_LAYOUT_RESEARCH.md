@@ -248,3 +248,10 @@ A point-cloud OBJ is not a mesh conversion. The index values are retained as dia
 The point-cloud OBJ now writes a per-part index diagnostic comment. It reports the minimum/maximum non-0xFFFF value, the number of 0xFFFF values (labelled only as *potential* restart values), the number of values fitting the part-local range [0, VertexCount), the number fitting the source vertex window [FirstVertex, FirstVertex + VertexCount), values fitting neither range, and IndexCount modulo 3. The diagnostic labels a range as a candidate only when all non-potential-restart values fit it; overlapping ranges remain explicitly ambiguous.
 
 These are observations, not decoding decisions. 0xFFFF is not removed from the raw index array and is not asserted to be a primitive-restart marker. A count divisible by three is not proof of triangle-list topology. The diagnostic does not offset, clamp, filter, reorder, or emit indices as faces. In particular, it cannot resolve the known inconsistency in the community OBJ exporters' index expressions. Retail samples and independent geometry evidence are still required before creating triangles.
+
+
+### Opaque per-part byte-region preservation
+
+The DX11 and NXG structural readers now record the source offset as well as the declared length of each part's opaque byte region. The raw-payload ZIP exporter includes each non-empty region as its own `opaque-part-byte-region` entry, keyed by parser, MESH marker and part index, with the exact source offset, byte length and SHA-256 in the manifest. Synthetic fixtures verify both readers' offsets and byte contents, and verify that the exporter copies the DX11 and NXG regions byte-for-byte.
+
+The region remains opaque: no semantics, alignment, platform equivalence or conversion behavior is inferred. This closes a previous preservation gap in the diagnostic archive; it does not add geometry or Xbox 360 serialization.
