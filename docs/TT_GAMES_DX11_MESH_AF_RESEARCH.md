@@ -96,7 +96,7 @@ Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retai
 
 ## Current Porting Studio status
 
-The application still does not import MESH 0xAF geometry. Its GHG/GSC window reports candidate markers and version words only. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
+The application still does not import MESH 0xAF geometry. Its GHG/GSC window reports candidate markers, bounded INFO/NTBL metadata, and experimental NuRenderMesh structural summaries. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
 
 
 ## Newer NuRenderMesh-style implementation lead
@@ -109,3 +109,6 @@ TTGames Explorer Rebirth (MIT) provides a second MESH path for versions `>= 0xAD
 Porting Studio now has a separate `TtGamesNuRenderMeshBlockReader` for the newer version-`>=0xAD` layout described by TTGames Explorer Rebirth. It requires the candidate MESH marker to have a plausible preceding big-endian outer block size, validates the outer extent against the source, reads the version/inner-size and bounded vertex/index buffer arrays, parses DXTV attribute descriptors (fixed 16-entry form for descriptor versions `<=0x2D`, counted 3-byte descriptors above that), validates known type widths, and records raw vertex/index payload offsets and lengths. It parses the draw metadata and records any unparsed trailing bytes.
 
 The reader does **not** decode vertex values, interpret index bytes, resolve skin maps, or create AssetScene geometry. It keeps payload bytes untouched because the older extractor and newer MIT implementation disagree about vertex/index byte order and the newer index decoder is unfinished. The GHG inventory invokes this reader only for candidate MESH versions `>=0xAD`; failed candidates produce warnings and do not abort the broader inventory. Synthetic tests cover a valid 0xAF block, the exact raw payload ranges, a truncated outer block, unknown vertex type, unsupported index width, cancellation, and integration through the GHG inventory. Retail Batman 3 validation remains outstanding.
+
+
+The structural reader deliberately accepts only descriptors whose non-empty attribute offsets form the packed sequential layout used by the inspected community reader. If a descriptor has a gap, overlap, or another non-sequential offset pattern, it is rejected instead of calculating a misleading vertex-buffer extent. The reader also treats the 32-bit word immediately preceding the HSEM marker as the outer block byte extent; this is an explicit experimental assumption, not a proven Batman 3 or universal GHG convention. The inner size field remains recorded but uninterpreted. These assumptions must be checked against real files before using the summary for geometry extraction.
