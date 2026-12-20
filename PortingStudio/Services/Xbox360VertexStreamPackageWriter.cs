@@ -243,10 +243,12 @@ public sealed class Xbox360VertexStreamPackageWriter
         {
             cancellationToken.ThrowIfCancellationRequested();
             IndexedMeshSubmesh sourceSubmesh = source.Submeshes[submeshIndex];
-            Xbox360VertexStreamSubmesh manifest = manifestSubmeshes[submeshIndex];
+            Xbox360VertexStreamSubmesh manifest = manifestSubmeshes[submeshIndex]
+                ?? throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} metadata is missing.");
             bool hasTangents = sourceSubmesh.Tangents is not null;
             int stride = hasTangents ? 32 : 24;
-            if (manifest.Index != submeshIndex ||
+            if (manifest.VertexPayload is null || manifest.IndexPayload is null ||
+                manifest.Index != submeshIndex ||
                 !string.Equals(manifest.MaterialName, sourceSubmesh.MaterialName, StringComparison.Ordinal) ||
                 manifest.VertexCount != sourceSubmesh.Vertices.Count ||
                 manifest.IndexCount != sourceSubmesh.Indices.Count ||
@@ -259,6 +261,12 @@ public sealed class Xbox360VertexStreamPackageWriter
                 packageRoot, manifest.VertexPayload.RelativePath, expectedVertexRelativePath);
             string indexPath = ResolveSourceValidatedPayloadPath(
                 packageRoot, manifest.IndexPayload.RelativePath, expectedIndexRelativePath);
+
+            long expectedVertexBytes = checked((long)manifest.VertexCount * stride);
+            long expectedIndexBytes = checked((long)manifest.IndexCount * sizeof(ushort));
+            if (new FileInfo(vertexPath).Length != expectedVertexBytes ||
+                new FileInfo(indexPath).Length != expectedIndexBytes)
+                throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} payload lengths differ from its declared geometry.");
 
             using (var vertexStream = new FileStream(vertexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var indexStream = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -334,10 +342,10 @@ public sealed class Xbox360VertexStreamPackageWriter
         FileSystemPathSafety.RejectReparsePoints(root, "Source-validated vertex-stream package root");
         string fullPath = Path.GetFullPath(Path.Combine(
             root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
-        string rootPrefix = root + Path.DirectorySeparatorChar;
-        if (!fullPath.StartsWith(rootPrefix, OperatingSystem.IsWindows()
-                ? StringComparison.OrdinalIgnoreCase
-                : StringComparison.Ordinal) ||
+        string relative = Path.GetRelativePath(root, fullPath);
+        if (Path.IsPathRooted(relative) || relative == ".." ||
+            relative.StartsWith(".." + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ||
             !File.Exists(fullPath))
             throw new InvalidDataException("A source-validated vertex-stream payload is missing or escapes its package.");
 
