@@ -387,8 +387,6 @@ public sealed class TtGamesNxgMeshAfReader
                 $"NXG part {partIndex} relative-position list {listIndex} record count");
             ValidateCount(recordCount, MaximumRelativeRecordCount,
                 $"NXG part {partIndex} relative-position record count");
-            cursor.Skip(4, $"NXG part {partIndex} relative-position record header");
-
             if (recordCount == 0)
             {
                 cursor.Skip(4, $"NXG part {partIndex} relative-position empty-record preamble");
