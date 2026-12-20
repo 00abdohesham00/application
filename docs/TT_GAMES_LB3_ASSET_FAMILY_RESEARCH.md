@@ -104,3 +104,6 @@ The format reference defines STR32 as a big-endian 32-bit byte length followed b
 ## NuRenderMesh structural inspection
 
 The GHG/GSC inspector now attempts a bounded structural summary for candidate MESH versions `>=0xAD` using the newer NuRenderMesh-style layout. It validates the preceding outer block extent, vertex/index array counts, DXTV descriptor types and raw payload ranges, then records draw metadata. It preserves vertex/index bytes by offset and length only; it does not decode them or construct geometry. This layout is a community-derived hypothesis and still needs exact Batman 3 retail samples.
+
+
+The bounded metadata and NuRenderMesh structural-inspection changes passed Windows CI in [run #50563892930](https://github.com/00abdohesham00/application/actions/runs/50563892930) on commit `a8e04c53`. This was synthetic/focused test evidence, not a retail Batman 3 sample validation; the general regression step was skipped by branch policy.
