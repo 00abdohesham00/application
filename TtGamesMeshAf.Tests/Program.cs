@@ -486,6 +486,54 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+Check("index diagnostic report preserves multi-buffer association warnings without inventing hypotheses", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        byte[] fixture = MakeNuRenderMeshFixture(
+            out _, out _, out _, out long indexPayloadOffset);
+        const int markerOffset = 4;
+        int vertexArrayStart = markerOffset + 20;
+        int endOfVertexArray = checked((int)indexPayloadOffset - 20);
+        int vertexRecordLength = endOfVertexArray - vertexArrayStart;
+        byte[] multiple = new byte[fixture.Length + vertexRecordLength];
+        Array.Copy(fixture, 0, multiple, 0, endOfVertexArray);
+        Array.Copy(fixture, vertexArrayStart, multiple, endOfVertexArray, vertexRecordLength);
+        Array.Copy(fixture, endOfVertexArray, multiple,
+            endOfVertexArray + vertexRecordLength, fixture.Length - endOfVertexArray);
+        BinaryPrimitives.WriteUInt32BigEndian(multiple.AsSpan(markerOffset + 16, 4), 2);
+        BinaryPrimitives.WriteUInt32BigEndian(multiple.AsSpan(0, 4),
+            checked((uint)(multiple.Length - markerOffset)));
+
+        string sourcePath = Path.Combine(directory, "nure-multibuffer-report.ghg");
+        string outputPath = Path.Combine(directory, "nure-multibuffer-report.json");
+        File.WriteAllBytes(sourcePath, multiple);
+        TtGamesNuRenderMeshBlockSummary block =
+            new TtGamesNuRenderMeshBlockReader().Read(multiple, markerOffset);
+        if (block.IndexInterpretations.Count != 0 ||
+            !block.Warnings.Any(warning => warning.Contains(
+                "multiple non-empty vertex/index buffers", StringComparison.OrdinalIgnoreCase)))
+            throw new Exception("Multi-buffer fixture did not retain the parser's explicit association warning.");
+
+        var inventory = MakeInventory(sourcePath, multiple) with
+        {
+            NuRenderMeshBlocks = new[] { block }
+        };
+        var result = TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+            sourcePath, inventory, outputPath);
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(outputPath));
+        JsonElement meshBlock = document.RootElement.GetProperty("NuRenderMeshBlocks")[0];
+        if (result.NuRenderMeshHypothesisCount != 0 ||
+            meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 2 ||
+            meshBlock.GetProperty("IndexInterpretations").GetArrayLength() != 0 ||
+            !meshBlock.GetProperty("Warnings").ToString().Contains(
+                "multiple non-empty vertex/index buffers", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Report invented a multi-buffer index association or dropped its skip warning.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Check("index diagnostic report rejects source fingerprint mismatch", () =>
 {
     string directory = MakeTempDirectory();
