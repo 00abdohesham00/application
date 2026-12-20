@@ -1039,22 +1039,16 @@ Check("NuRenderMesh candidate sample exporter includes unparsed MESH markers for
     try
     {
         string sourcePath = Path.Combine(directory, "nure-unparsed-candidate.ghg");
-        File.WriteAllBytes(sourcePath, nuRenderFixture);
-        byte[] sourceBytes = File.ReadAllBytes(sourcePath);
-        var inventory = new TtGamesGhGChunkInventory(
-            Path.GetFileName(sourcePath),
-            sourceBytes.Length,
-            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(sourceBytes)),
-            Array.Empty<long>(),
-            Array.Empty<uint>(),
-            new[]
-            {
-                new TtGamesGhGChunkObservation("MESH", 0xAD, 4, "big-endian", true)
-            },
-            Array.Empty<TtGamesGhGChunkObservation>(),
-            Array.Empty<TtGamesGhGChunkObservation>(),
-            Array.Empty<TtGamesGhGChunkObservation>(),
-            Array.Empty<string>());
+        using (var source = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            source.Write("02UN"u8);
+            WriteU32BigEndian(source, 1);
+            source.Write(nuRenderFixture);
+        }
+        TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(sourcePath);
+        if (inventory.NuRenderMeshBlocks.Count != 0 ||
+            !inventory.MeshChunks.Any(chunk => chunk.FourCc == "MESH" && chunk.Version == 0xAD))
+            throw new Exception("Default inventory did not retain the unparsed MESH marker candidate.");
         string outputPath = Path.Combine(directory, "unparsed-candidate.zip");
         TtGamesNuRenderMeshBlockSampleSummary summary =
             TtGamesNuRenderMeshBlockSampleExporter.Export(sourcePath, inventory, outputPath);
@@ -1073,7 +1067,7 @@ Check("NuRenderMesh candidate sample exporter includes unparsed MESH markers for
         System.Text.Json.JsonElement sample = manifest.RootElement
             .GetProperty("Samples")[0];
         if (summary.SampleCount != 1 ||
-            !sampleBytes.ToArray().SequenceEqual(sourceBytes) ||
+            !sampleBytes.ToArray().SequenceEqual(nuRenderFixture) ||
             sample.GetProperty("ParserAccepted").GetBoolean() ||
             sample.GetProperty("TrailingBytes").ValueKind != System.Text.Json.JsonValueKind.Null ||
             !sample.GetProperty("Warnings").ToString().Contains(
@@ -1555,6 +1549,28 @@ Check("NuRenderMesh index diagnostics decline multi-buffer layouts instead of gu
         new[] { summary.VertexBuffers[0] with { Index = 1 } }).ToArray() };
     if (TtGamesNuRenderMeshIndexDiagnostics.Analyze(fixture, multiple).Count != 0)
         throw new Exception("Index diagnostics guessed a multi-buffer association.");
+});
+
+Check("NuRenderMesh index diagnostics reject width hypotheses beyond the outer block", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out _, declaredIndexElementSize: 4);
+    TtGamesNuRenderMeshBlockSummary original =
+        new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    TtGamesNuIndexBufferSummary index = original.IndexBuffers[0];
+    long boundedEnd = index.DataOffset + index.DataLength;
+    TtGamesNuRenderMeshBlockSummary bounded = original with
+    {
+        OuterBlockSize = checked((uint)(boundedEnd - original.MarkerOffset))
+    };
+    TtGamesNuIndexInterpretation[] candidates =
+        TtGamesNuRenderMeshIndexDiagnostics.Analyze(fixture, bounded).ToArray();
+    if (candidates.Length != 4 ||
+        candidates.Where(candidate => candidate.ElementSize == 2).Any(candidate =>
+            !candidate.FitsDeclaredOuterBlock || candidate.DecodedCount != index.IndexCount) ||
+        candidates.Where(candidate => candidate.ElementSize == 4).Any(candidate =>
+            candidate.FitsDeclaredOuterBlock || candidate.DecodedCount != 0))
+        throw new Exception("Index diagnostics decoded a width hypothesis beyond the declared outer block.");
 });
 
 Check("NuRenderMesh reader safely declines index diagnostics for multiple vertex buffers", () =>
