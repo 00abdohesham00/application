@@ -9,6 +9,8 @@ public sealed record TtGamesNuIndexInterpretation(
 /// <summary>Reports bounded 16/32-bit and big/little-endian index hypotheses without selecting one.</summary>
 public static class TtGamesNuRenderMeshIndexDiagnostics
 {
+    public const int MaximumDiagnosticIndices = 5_000_000;
+
     public static IReadOnlyList<TtGamesNuIndexInterpretation> Analyze(
         ReadOnlySpan<byte> source, TtGamesNuRenderMeshBlockSummary block,
         CancellationToken cancellationToken = default)
@@ -39,6 +41,13 @@ public static class TtGamesNuRenderMeshIndexDiagnostics
                 results.Add(new(index.Index, width, order, byteLength, false,
                     byteLength > index.DataLength, 0, 0, 0, null, null, null, null,
                     "Candidate payload exceeds the provisional outer MESH boundary; no bytes were decoded."));
+                continue;
+            }
+            if (index.IndexCount > MaximumDiagnosticIndices)
+            {
+                results.Add(new(index.Index, width, order, byteLength, true,
+                    byteLength > index.DataLength, 0, 0, 0, null, null, null, null,
+                    $"Candidate payload fits the provisional outer block, but {index.IndexCount:N0} indices exceed the {MaximumDiagnosticIndices:N0}-element diagnostic limit; no bytes were decoded."));
                 continue;
             }
             uint inside = 0, outside = 0;
