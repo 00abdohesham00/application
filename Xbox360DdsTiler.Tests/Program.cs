@@ -1068,6 +1068,26 @@ try
         File.ReadAllBytes(volumePackage.TextureDataPath).SequenceEqual(linearVolume) &&
         volumePackage.Manifest.Levels.Single().DepthInBlocks == 2);
 
+    byte[] linearSurface = Enumerable.Range(0, 2 * 2 * 4)
+        .Select(index => (byte)(index * 11 + 5)).ToArray();
+    byte[] tiledSurface = Xbox360TextureTiling.Tile2D(
+        linearSurface, widthInBlocks: 2, heightInBlocks: 2,
+        pitchInBlocks: 32, bytesPerBlock: 4);
+    string surfaceSourcePath = Path.Combine(texture3DPackageRoot, "surface.xenos.bin");
+    File.WriteAllBytes(surfaceSourcePath, tiledSurface);
+    Xbox360TextureMipLevelDescriptor surfaceLevel = new(
+        0, tiledSurface.Length, 2, 2, 32, 4, Xbox360TextureEndianMode.None);
+    Xbox360TextureMipPackageResult surfacePackage =
+        new Xbox360TextureMipPackageBuilder().Build(
+            surfaceSourcePath, Path.Combine(texture3DPackageRoot, "surface-package"),
+            new[] { surfaceLevel });
+    Xbox360TextureMipPackageVerificationReport surfaceVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            surfacePackage.ManifestPath, surfaceSourcePath);
+    Check("2D mip package builder self-verifies source and payload before publishing",
+        surfaceVerification.IsValid && surfaceVerification.SourceVerified &&
+        File.ReadAllBytes(surfacePackage.TextureDataPath).SequenceEqual(linearSurface));
+
     File.WriteAllBytes(volumeSourcePath, tiledVolume.Select(value => (byte)(value ^ 0x5A)).ToArray());
     Xbox360TextureMipPackageVerificationReport changedVolumeSource =
         new Xbox360TextureMipPackageVerifier().Verify(
