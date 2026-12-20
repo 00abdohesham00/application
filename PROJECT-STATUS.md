@@ -1268,3 +1268,18 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added a dedicated research note with community references and explicit evidence gaps. No GHG/GSC reader or writer is claimed, and no animation byte order is guessed.
 - All asset-family mappings remain hypothesis-level until matching retail PS4 and Xbox 360 samples are validated.
 - Windows CI for the latest source/profile changes is pending; do not treat these changes as verified until the focused suites complete.
+
+
+## 2026-12-20 — Bounded TT Games GHG/GSC structure inventory
+
+- Added a bounded .GHG/.GSC signature inventory reader with a 512 MiB input ceiling, cancellation checks, source SHA-256, marker offsets and big-endian version observations for reversed RESH, MESH, TXGH and IVL5 tags plus 02UN.
+- The inventory distinguishes MESH versions present in the community extraction-tool version list from unknown versions. TXGH/IVL5 versions are not marked known without evidence.
+- Added a desktop **Inspect TT GHG/GSC** window and toolbar action. It displays the inventory as JSON and leaves source files unchanged.
+- Added synthetic regression coverage for marker/version discovery, unclassified TXGH/IVL5 versions, unknown MESH versions and truncated version words.
+- Windows CI run 50560074930 on commit 9d8deafc passed the WPF Release build and all configured focused suites, including ObjAssetScene.Tests. The broad regression step was skipped by feature-branch workflow policy.
+- This is a marker/version inventory only. It does not parse chunk boundaries, resource pointers, vertex/index buffers, skeletons or materials; no native DX11 GHG importer or NXG GHG writer is claimed.
+
+## 2026-12-20 — Additional Xenos resource evidence boundary
+
+- Recorded the MIT-licensed CuteTenshii/xds project as a separate Forza Horizon standalone texture-resource reference. Its 52-byte D3DBaseTexture header and fetch-constant layout are title-specific evidence, not an XPR/XPR2 specification and not proof of LEGO Batman 3 compatibility.
+- No XDS code was copied or integrated. Native XPR/XG serialization and target-game resource registration remain blocked on exact LEGO Batman 3 retail reference samples.
