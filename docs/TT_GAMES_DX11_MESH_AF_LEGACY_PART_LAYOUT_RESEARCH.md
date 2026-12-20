@@ -227,3 +227,8 @@ This is intentionally narrower than a mesh importer. Half-float positions, `vec4
 A separate experimental index decoder now reads the stored 16-bit values without applying any base-vertex adjustment: legacy DX11 follows the community reader's host-little-endian `BitConverter.ToUInt16` behavior on Windows, while NXG follows `BigEndianBitConverter.ToUInt16`. It validates the exact two-byte-per-index range, caps allocations, and supports cancellation. Synthetic tests verify both byte orders and preserve the sentinel value `0xFFFF`.
 
 The decoder deliberately does not turn these values into triangles. The legacy OBJ exporters use inconsistent index-base expressions for face construction versus color lookup, and no retail sample has established whether values are list-relative, part-relative, or require a base-vertex adjustment. Primitive topology and restart-index rules also remain unverified.
+
+
+### Per-part index-window extraction
+
+The 16-bit index decoder can now resolve a part's referenced index-list ID and extract only the declared `IndexOffset` / `IndexCount` window. The result preserves the part's `VertexOffset` (DX11) or `PartVertexOffset` (NXG) as a hint, but returns the raw index values unchanged. Missing list references, inconsistent full-list ranges, and draw windows outside the referenced list are rejected. This provides a validated per-part draw slice without silently applying the still-unverified base-vertex convention.
