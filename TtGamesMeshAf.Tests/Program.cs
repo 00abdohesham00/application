@@ -774,5 +774,49 @@ Check("NuRenderMesh reader honors pre-cancellation", () =>
         new TtGamesNuRenderMeshBlockReader().Read(
             nuRenderFixture, 4, new CancellationToken(true))));
 
+
+
+Check("NuRenderMesh reader rejects sequential attribute offsets that cannot establish a packed stride", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    invalid[nuRenderAttributeTypeOffset + 1] = 4;
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("NuRenderMesh reader enforces the vertex-count safety limit before payload traversal", () =>
+{
+    byte[] invalid = (byte[])nuRenderFixture.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalid.AsSpan(32, 4),
+        checked((uint)TtGamesNuRenderMeshBlockReader.MaximumVertexCount + 1));
+    Expect<InvalidDataException>(() => new TtGamesNuRenderMeshBlockReader().Read(invalid, 4));
+});
+
+Check("GHG inventory opt-in routes MESH 0xAD candidates through NuRenderMesh structural parsing", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-mesh-fixture.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            stream.Write(nuRenderFixture);
+        }
+
+        TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(
+            sourcePath, includeNuRenderMeshAf: true);
+        if (inventory.MeshChunks.Count != 1 || inventory.NuRenderMeshBlocks.Count != 1 ||
+            inventory.NuRenderMeshBlocks[0].MarkerOffset != 12 ||
+            inventory.NuRenderMeshBlocks[0].VertexBuffers.Count != 1 ||
+            inventory.NuRenderMeshBlocks[0].IndexBuffers.Count != 1)
+            throw new Exception("GHG inventory did not route the MESH 0xAD candidate into the bounded NuRenderMesh reader.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
