@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace PortingStudio.Services;
@@ -37,7 +38,10 @@ public sealed class IndexedMeshBufferReader
         try
         {
             using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var reader = new BinaryReader(stream);
+            if (stream.Length != info.Length)
+                throw new IOException("The PSMB source length changed before parsing began.");
+            using var hashingStream = new HashingReadStream(stream);
+            using var reader = new BinaryReader(hashingStream, Encoding.UTF8, leaveOpen: true);
 
             if (!reader.ReadBytes(4).SequenceEqual(Magic))
                 throw new InvalidDataException("The file does not contain a PSMB header.");
@@ -148,7 +152,11 @@ public sealed class IndexedMeshBufferReader
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("The PSMB file contains unexpected trailing data.");
 
-            return new IndexedMeshBufferDocument(version, submeshes, (int)totalVertices, (int)(totalIndices / 3));
+            return new IndexedMeshBufferDocument(version, submeshes, (int)totalVertices, (int)(totalIndices / 3))
+            {
+                SourceLength = stream.Length,
+                SourceSha256 = hashingStream.GetSha256()
+            };
         }
         catch (EndOfStreamException ex)
         {
@@ -165,6 +173,70 @@ public sealed class IndexedMeshBufferReader
         catch (FormatException ex)
         {
             throw new InvalidDataException("The PSMB file contains an invalid material-name length prefix.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Hashes the exact byte sequence consumed by the parser, avoiding a second file open
+    /// that could accidentally associate parsed geometry with a later version of the file.
+    /// </summary>
+    private sealed class HashingReadStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        public HashingReadStream(Stream inner) => _inner = inner;
+
+        public string GetSha256() => Convert.ToHexString(_hash.GetHashAndReset());
+
+        public override bool CanRead => _inner.CanRead;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => _inner.Length;
+        public override long Position
+        {
+            get => _inner.Position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int read = _inner.Read(buffer, offset, count);
+            if (read > 0)
+                _hash.AppendData(buffer, offset, read);
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            int read = _inner.Read(buffer);
+            if (read > 0)
+                _hash.AppendData(buffer[..read]);
+            return read;
+        }
+
+        public override int ReadByte()
+        {
+            int value = _inner.ReadByte();
+            if (value >= 0)
+            {
+                Span<byte> singleByte = stackalloc byte[1];
+                singleByte[0] = (byte)value;
+                _hash.AppendData(singleByte);
+            }
+            return value;
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _hash.Dispose();
+            base.Dispose(disposing);
         }
     }
 
@@ -227,4 +299,8 @@ public sealed record IndexedMeshBufferDocument(
     ushort Version,
     IReadOnlyList<IndexedMeshSubmesh> Submeshes,
     int VertexCount,
-    int TriangleCount);
+    int TriangleCount)
+{
+    public long SourceLength { get; init; }
+    public string SourceSha256 { get; init; } = string.Empty;
+}
