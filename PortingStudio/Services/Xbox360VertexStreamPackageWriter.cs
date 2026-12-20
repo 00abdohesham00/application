@@ -235,7 +235,7 @@ public sealed class Xbox360VertexStreamPackageWriter
         }
     }
 
-    private static void ValidatePayloadsAgainstSource(
+    internal static void ValidatePayloadsAgainstSource(
         string packageRoot,
         IndexedMeshBufferDocument source,
         IReadOnlyList<Xbox360VertexStreamSubmesh> manifestSubmeshes,
