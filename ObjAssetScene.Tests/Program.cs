@@ -1389,7 +1389,7 @@ f 1 2 3
 
 
 
-    byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false)
+    byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
     {
         var bytes = new List<byte>();
         void U32(uint value)
@@ -1423,11 +1423,21 @@ f 1 2 3
                 U32(0); // relative-position header
                 U32(0); // list-table sentinel
                 U32(0); // list preamble
-                U32(0); // record count
-                U32(0); // empty-record preamble
-                U32(0); // raw position byte length
-                U32(0); // tuple preamble
-                U32(0); // tuple count
+                U32(includeNonEmptyRelativePositionRecord ? 1u : 0u); // record count
+                if (includeNonEmptyRelativePositionRecord)
+                {
+                    U32(0); // vector preamble
+                    Zeroes(12); // one vector record
+                    Zeroes(12); // three-word vector trailer
+                }
+                else
+                {
+                    Zeroes(5); // NXG five-byte empty-record prefix
+                    U32(0); // empty-record size preamble
+                    U32(0); // raw position byte length
+                    U32(0); // tuple preamble
+                    U32(0); // tuple count
+                }
             }
             U32(0); // NXG post-relative-position word
             Zeroes(36);
