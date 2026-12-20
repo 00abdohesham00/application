@@ -1361,3 +1361,6 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Windows GitHub Actions run [#50563892930](https://github.com/00abdohesham00/application/actions/runs/50563892930) completed successfully on commit `a8e04c53`.
 - WPF Release build passed with 0 warnings and 0 errors. `ObjAssetScene.Tests` passed 82/82; `PortingStudio.CoreAssetModel.Tests` passed 137/137; `PortingStudio.CoreBridge.Tests` passed 17/17. The configured PS4 metadata, PKG fingerprint, Xbox 360 vertex stream, semantic validation, shader generation, Xenos DDS, TGA batch and source-cancellation suites also passed.
 - The general regression step was skipped by the workflow's branch policy. No retail Batman 3 PS4/Xbox 360 model sample was used; the NuRenderMesh reader remains a bounded structural diagnostic, not a geometry importer.
+
+
+The declared index-size field is used provisionally as a byte width only to bound the raw index payload. The newer community reader does not establish that field's exact semantics, so the resulting index-data extent is a hypothesis and must be checked against retail samples before decoding or repacking.
