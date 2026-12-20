@@ -231,7 +231,13 @@ public sealed class TtGamesDatPreparationPipelineService
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            // Keep rollback best-effort, but do not recursively traverse a
+            // staging path that may have been replaced by a reparse point.
+            try
+            {
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TT Games DAT preparation staging cleanup");
+            }
             catch { /* Preserve the original preparation failure. */ }
             throw;
         }

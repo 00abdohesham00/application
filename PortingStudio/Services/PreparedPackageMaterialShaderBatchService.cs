@@ -194,7 +194,8 @@ public sealed class PreparedPackageMaterialShaderBatchService
                 {
                     FileSystemPathSafety.RejectReparsePoints(
                         stagingRoot, "Material-shader batch staging cleanup");
-                    Directory.Delete(stagingRoot, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingRoot, "Material-shader batch staging cleanup");
                 }
             }
             catch { }

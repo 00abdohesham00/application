@@ -102,7 +102,8 @@ public sealed class PreparedPackageVertexStreamBatchReportVerifier
                 FileSystemPathSafety.RejectReparsePoints(sourcePath, "Batch source PSMB");
                 FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Vertex-stream package directory");
                 Xbox360VertexStreamPackageVerificationReport verification =
-                    new Xbox360VertexStreamPackageVerifier().Verify(outputDirectory, cancellationToken);
+                    new Xbox360VertexStreamPackageVerifier().VerifyAgainstSource(
+                        outputDirectory, sourcePath, cancellationToken);
                 if (!verification.IsValid)
                 {
                     AddIssue($"{item.OutputRelativePath}: {string.Join("; ", verification.Issues.Take(16))}");

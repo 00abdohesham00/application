@@ -235,7 +235,8 @@ public sealed class TtGamesTextureSheetCropExtractionService
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TT Games texture-sheet crop staging cleanup"); }
             catch { /* Preserve the original crop extraction exception. */ }
             throw;
         }

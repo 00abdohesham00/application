@@ -285,7 +285,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(assetSceneXenosBlockTextureOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(assetSceneXenosBlockTextureOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        assetSceneXenosBlockTextureOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -294,7 +295,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(assetSceneXenosTextureOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(assetSceneXenosTextureOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        assetSceneXenosTextureOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -303,7 +305,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(assetSceneOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(assetSceneOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        assetSceneOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -312,7 +315,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(tgaOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(tgaOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        tgaOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -321,7 +325,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(textureOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(textureOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        textureOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -330,7 +335,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(materialOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(materialOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        materialOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -339,7 +345,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(vertexOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(vertexOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        vertexOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }
@@ -356,7 +363,8 @@ public sealed class PreparedPackageGeometryPipelineService
                     if (Directory.Exists(skeletalOutput))
                     {
                         FileSystemPathSafety.RejectReparsePoints(skeletalOutput, "Geometry pipeline rollback output");
-                        Directory.Delete(skeletalOutput, true);
+                        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        skeletalOutput, "Geometry pipeline rollback output cleanup");
                     }
                 }
                 catch { }
@@ -366,7 +374,8 @@ public sealed class PreparedPackageGeometryPipelineService
                 try
                 {
                     FileSystemPathSafety.RejectReparsePoints(meshOutput, "Geometry pipeline rollback output");
-                    Directory.Delete(meshOutput, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        meshOutput, "Geometry pipeline rollback output cleanup");
                 }
                 catch { }
             }

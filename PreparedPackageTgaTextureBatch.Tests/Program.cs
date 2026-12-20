@@ -350,6 +350,109 @@ try
             finding.Status == "FAIL"),
         "readiness audit accepts independently verified RGBA and BC AssetScene Xenos batches");
 
+    // The BC AssetScene batch must reject pre-existing output without
+    // disturbing files that belong to the caller's prepared package.
+    string existingBlockOutputPackage = Path.Combine(temporaryRoot, "existing-block-output");
+    string existingBlockSceneDirectory = Path.Combine(existingBlockOutputPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(existingBlockSceneDirectory);
+    File.WriteAllBytes(Path.Combine(existingBlockSceneDirectory, "scene.assetscene.v1.json"),
+        AssetSceneJson.Serialize(xenosAuditScene));
+    string existingBlockOutputDirectory = Path.Combine(existingBlockOutputPackage,
+        "Xbox360-Preparation", "AssetSceneXenosBlockTextures");
+    Directory.CreateDirectory(existingBlockOutputDirectory);
+    string existingBlockSentinel = Path.Combine(existingBlockOutputDirectory, "keep.txt");
+    File.WriteAllText(existingBlockSentinel, "preserve-existing-output");
+    bool existingBlockOutputRejected = false;
+    try
+    {
+        new PreparedPackageAssetSceneXenosBlockTextureBatchService().Convert(
+            existingBlockOutputPackage, Xbox360TextureEndianMode.Swap8In32);
+    }
+    catch (IOException) { existingBlockOutputRejected = true; }
+    Assert(existingBlockOutputRejected &&
+        File.Exists(existingBlockSentinel) &&
+        File.ReadAllText(existingBlockSentinel) == "preserve-existing-output",
+        "AssetScene BC batch rejects an existing output directory without overwriting its contents");
+
+    // Force a failure after the first scene has generated staged BC output.
+    // The published output must remain absent and the temporary stage must be
+    // removed, while both source AssetScene documents remain untouched.
+    string rollbackBlockPackage = Path.Combine(temporaryRoot, "rollback-block-output");
+    string rollbackBlockSceneDirectory = Path.Combine(rollbackBlockPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(rollbackBlockSceneDirectory);
+    string validRollbackScene = Path.Combine(rollbackBlockSceneDirectory, "a-valid.assetscene.v1.json");
+    string invalidRollbackScene = Path.Combine(rollbackBlockSceneDirectory, "z-invalid.assetscene.v1.json");
+    File.WriteAllBytes(validRollbackScene, AssetSceneJson.Serialize(xenosAuditScene));
+    File.WriteAllText(invalidRollbackScene, "{");
+    string rollbackPreparationDirectory = Path.Combine(rollbackBlockPackage, "Xbox360-Preparation");
+    string rollbackBlockOutputDirectory = Path.Combine(rollbackPreparationDirectory,
+        "AssetSceneXenosBlockTextures");
+    Exception? rollbackFailure = null;
+    try
+    {
+        new PreparedPackageAssetSceneXenosBlockTextureBatchService().Convert(
+            rollbackBlockPackage, Xbox360TextureEndianMode.Swap8In32);
+    }
+    catch (Exception ex) { rollbackFailure = ex; }
+    Assert(rollbackFailure is not null &&
+        !Directory.Exists(rollbackBlockOutputDirectory) &&
+        File.Exists(validRollbackScene) &&
+        File.Exists(invalidRollbackScene) &&
+        !Directory.EnumerateDirectories(rollbackPreparationDirectory,
+            "AssetSceneXenosBlockTextures.staging-*", SearchOption.TopDirectoryOnly).Any(),
+        "AssetScene BC batch rolls back staged payloads after a later source failure without altering inputs");
+
+    string existingRgbaOutputPackage = Path.Combine(temporaryRoot, "existing-rgba-output");
+    string existingRgbaSceneDirectory = Path.Combine(existingRgbaOutputPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(existingRgbaSceneDirectory);
+    File.WriteAllBytes(Path.Combine(existingRgbaSceneDirectory, "scene.assetscene.v1.json"),
+        AssetSceneJson.Serialize(xenosAuditScene));
+    string existingRgbaOutputDirectory = Path.Combine(existingRgbaOutputPackage,
+        "Xbox360-Preparation", "AssetSceneXenosTextures");
+    Directory.CreateDirectory(existingRgbaOutputDirectory);
+    string existingRgbaSentinel = Path.Combine(existingRgbaOutputDirectory, "keep.txt");
+    File.WriteAllText(existingRgbaSentinel, "preserve-existing-output");
+    bool existingRgbaOutputRejected = false;
+    try
+    {
+        new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+            existingRgbaOutputPackage, Xbox360TextureEndianMode.Swap8In32);
+    }
+    catch (IOException) { existingRgbaOutputRejected = true; }
+    Assert(existingRgbaOutputRejected &&
+        File.Exists(existingRgbaSentinel) &&
+        File.ReadAllText(existingRgbaSentinel) == "preserve-existing-output",
+        "AssetScene RGBA batch rejects an existing output directory without overwriting its contents");
+
+    string rollbackRgbaPackage = Path.Combine(temporaryRoot, "rollback-rgba-output");
+    string rollbackRgbaSceneDirectory = Path.Combine(rollbackRgbaPackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(rollbackRgbaSceneDirectory);
+    string validRollbackRgbaScene = Path.Combine(rollbackRgbaSceneDirectory, "a-valid.assetscene.v1.json");
+    string invalidRollbackRgbaScene = Path.Combine(rollbackRgbaSceneDirectory, "z-invalid.assetscene.v1.json");
+    File.WriteAllBytes(validRollbackRgbaScene, AssetSceneJson.Serialize(xenosAuditScene));
+    File.WriteAllText(invalidRollbackRgbaScene, "{");
+    string rollbackRgbaPreparationDirectory = Path.Combine(rollbackRgbaPackage, "Xbox360-Preparation");
+    string rollbackRgbaOutputDirectory = Path.Combine(rollbackRgbaPreparationDirectory,
+        "AssetSceneXenosTextures");
+    Exception? rollbackRgbaFailure = null;
+    try
+    {
+        new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+            rollbackRgbaPackage, Xbox360TextureEndianMode.Swap8In32);
+    }
+    catch (Exception ex) { rollbackRgbaFailure = ex; }
+    Assert(rollbackRgbaFailure is not null &&
+        !Directory.Exists(rollbackRgbaOutputDirectory) &&
+        File.Exists(validRollbackRgbaScene) &&
+        File.Exists(invalidRollbackRgbaScene) &&
+        !Directory.EnumerateDirectories(rollbackRgbaPreparationDirectory,
+            "AssetSceneXenosTextures.staging-*", SearchOption.TopDirectoryOnly).Any(),
+        "AssetScene RGBA batch rolls back staged payloads after a later source failure without altering inputs");
+
     string missingTextureBatchPackage = Path.Combine(temporaryRoot, "missing-dds-tga-batches");
     string missingTextureSourceDirectory = Path.Combine(missingTextureBatchPackage, "textures");
     Directory.CreateDirectory(missingTextureSourceDirectory);
@@ -389,6 +492,15 @@ try
         orphanTextureOutputReadiness.Findings.Any(finding =>
             finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL"),
         "aggregate readiness audit rejects generated DDS/TGA output directories whose batch reports are missing");
+
+    string orphanMaterialShaderOutputPackage = Path.Combine(temporaryRoot, "orphan-material-shader-output");
+    Directory.CreateDirectory(Path.Combine(orphanMaterialShaderOutputPackage,
+        "Xbox360-Preparation", "MaterialShaders"));
+    Xbox360PreparedPackageReadinessReport orphanMaterialShaderReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(orphanMaterialShaderOutputPackage);
+    Assert(orphanMaterialShaderReadiness.Findings.Any(finding =>
+        finding.Category == "Material-shader batch reconciliation" && finding.Status == "FAIL"),
+        "aggregate readiness audit rejects material-shader output directories whose batch report is missing");
 
     Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
 }

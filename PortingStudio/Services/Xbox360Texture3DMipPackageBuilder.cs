@@ -150,6 +150,13 @@ public sealed class Xbox360Texture3DMipPackageBuilder
                 manifestStream.Flush(flushToDisk: true);
             }
             cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TextureMipPackageVerificationReport verification =
+                new Xbox360TextureMipPackageVerifier().Verify(manifestPath, source, cancellationToken);
+            if (!verification.IsValid || !verification.SourceVerified)
+                throw new InvalidDataException(
+                    "Staged 3D texture mip package failed package/source verification: " +
+                    string.Join("; ", verification.Errors.Take(16)));
+
             if (Directory.Exists(output) || File.Exists(output))
                 throw new IOException("3D texture package destination appeared during conversion.");
             Directory.Move(staging, output);
@@ -159,7 +166,8 @@ public sealed class Xbox360Texture3DMipPackageBuilder
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "3D texture mip staging cleanup"); }
             catch { /* preserve the original conversion failure */ }
             throw;
         }

@@ -170,9 +170,15 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            // Verify the complete staging path before recursive rollback. If a
+            // reparse point appeared after staging began, leave it untouched
+            // rather than following a redirected directory during cleanup.
+            try
+            {
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "AssetScene Xenos texture staging cleanup");
+            }
+            catch { }
             throw;
         }
     }

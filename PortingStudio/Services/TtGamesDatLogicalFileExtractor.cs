@@ -229,7 +229,8 @@ public sealed class TtGamesDatLogicalFileExtractor
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TT Games logical-file staging cleanup"); } catch { }
             throw;
         }
     }

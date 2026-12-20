@@ -15,6 +15,10 @@
     <Compile Include="../PortingStudio/Services/DdsXbox360TextureConversionVerifier.cs" />
     <Compile Include="../PortingStudio/Services/FileSystemPathSafety.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureSurfaceEncoder.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureMipPackageBuilder.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureMipPackageVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360Texture3DMipPackageBuilder.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360Texture3DMipPackagePlanReader.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureSurfaceConverter.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360Texture3DTiling.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureUntiler.cs" />

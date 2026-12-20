@@ -229,7 +229,8 @@ public sealed class PreparedPackageAssetSceneBatchService
                 if (Directory.Exists(staging))
                 {
                     FileSystemPathSafety.RejectReparsePoints(staging, "AssetScene batch rollback directory");
-                    Directory.Delete(staging, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "AssetScene batch staging cleanup");
                 }
             }
             catch (IOException) { }

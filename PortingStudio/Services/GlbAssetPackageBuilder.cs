@@ -306,7 +306,8 @@ public sealed class GlbAssetPackageBuilder
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "GLB asset package staging cleanup"); }
             catch { /* Preserve the original package-build failure. */ }
             throw;
         }

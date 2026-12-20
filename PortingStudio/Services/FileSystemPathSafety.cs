@@ -41,4 +41,55 @@ internal static class FileSystemPathSafety
                 throw new InvalidDataException($"{description} or one of its parent directories is a symbolic link or reparse point.");
         }
     }
+
+    /// <summary>
+    /// Removes an application-owned staging tree without using recursive
+    /// Directory.Delete. Reparse-point entries are removed as links themselves
+    /// and are never traversed into their targets.
+    /// </summary>
+    public static void DeleteDirectoryTreeWithoutFollowingReparsePoints(
+        string path, string description)
+    {
+        string fullPath = Path.GetFullPath(path);
+        if (!Directory.Exists(fullPath))
+            return;
+
+        RejectReparsePoints(fullPath, description);
+        DeleteContents(fullPath, description);
+        Directory.Delete(fullPath, recursive: false);
+    }
+
+    private static void DeleteContents(string directory, string description)
+    {
+        foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+        {
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(entry); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                throw new InvalidDataException(
+                    $"{description} entry could not be inspected safely: {Path.GetFileName(entry)}", ex);
+            }
+
+            bool isDirectory = (attributes & FileAttributes.Directory) != 0;
+            bool isReparsePoint = (attributes & FileAttributes.ReparsePoint) != 0;
+            if (isReparsePoint)
+            {
+                // Delete the link/junction itself. Never enumerate its target.
+                if (isDirectory)
+                    Directory.Delete(entry, recursive: false);
+                else
+                    File.Delete(entry);
+            }
+            else if (isDirectory)
+            {
+                DeleteContents(entry, description);
+                Directory.Delete(entry, recursive: false);
+            }
+            else
+            {
+                File.Delete(entry);
+            }
+        }
+    }
 }

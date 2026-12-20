@@ -232,7 +232,8 @@ public static class Xbox360TiledDdsMipPackageWriter
             try
             {
                 if (Directory.Exists(staging))
-                    Directory.Delete(staging, recursive: true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Tiled DDS mip staging cleanup");
             }
             catch { /* preserve the original failure */ }
             throw;

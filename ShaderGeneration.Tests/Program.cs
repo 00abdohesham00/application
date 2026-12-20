@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PortingStudio.Services;
 
 void WritePsmbFixture(string path, ushort version)
@@ -200,6 +201,59 @@ try
         textureFileRecord.GetProperty("PackagePath").GetString() == "textures/texture_0000.dds" &&
         textureFileRecord.GetProperty("Bytes").GetInt64() == new FileInfo(bundledTexturePath).Length &&
         textureFileRecord.GetProperty("Sha256").GetString() == expectedTextureHash);
+
+    var materialSourceVerifier = new Xbox360MaterialShaderSourceVerifier();
+    Xbox360MaterialShaderSourceVerificationReport sourceShaderVerification =
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root);
+    Check("Material shader verifier regenerates exact HLSL and bindings from the source MTL",
+        sourceShaderVerification.IsValid &&
+        sourceShaderVerification.MaterialsVerified == integrated.Materials &&
+        sourceShaderVerification.ShaderFilesVerified == integrated.ShaderFiles &&
+        sourceShaderVerification.TexturesVerified == integrated.BundledTextures &&
+        sourceShaderVerification.TextureBytesVerified == integrated.BundledTextureBytes);
+
+    string sourceShaderPath = Directory.GetFiles(
+        integrated.OutputDirectory, "*.hlsl", SearchOption.TopDirectoryOnly).First();
+    string originalShaderSource = File.ReadAllText(sourceShaderPath);
+    File.AppendAllText(sourceShaderPath, "\n// deliberate source mismatch\n");
+    Xbox360MaterialAssetPackageVerificationResult integrityOnlyShaderPackage =
+        Xbox360MaterialAssetPackageVerifier.Verify(integrated.OutputDirectory);
+    Xbox360MaterialShaderSourceVerificationReport changedShaderVerification =
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root);
+    Check("Source-aware material shader verification rejects changed HLSL that passes package structure checks",
+        integrityOnlyShaderPackage.ShaderFilesVerified == integrated.ShaderFiles &&
+        !changedShaderVerification.IsValid);
+    File.WriteAllText(sourceShaderPath, originalShaderSource);
+    Check("Restored material shader package passes source regeneration verification",
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root).IsValid);
+
+    byte[] originalBundledTexture = File.ReadAllBytes(bundledTexturePath);
+    byte[] originalAssetPipelineManifest = File.ReadAllBytes(integrated.ManifestPath);
+    byte[] tamperedBundledTexture = originalBundledTexture.ToArray();
+    tamperedBundledTexture[0] ^= 0x5A;
+    File.WriteAllBytes(bundledTexturePath, tamperedBundledTexture);
+    JsonNode assetPipelineManifestNode = JsonNode.Parse(
+        File.ReadAllText(integrated.ManifestPath))!;
+    assetPipelineManifestNode["TextureFiles"]![0]!["Sha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedBundledTexture));
+    File.WriteAllText(integrated.ManifestPath, assetPipelineManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360MaterialAssetPackageVerificationResult rehashedTexturePackage =
+        Xbox360MaterialAssetPackageVerifier.Verify(integrated.OutputDirectory);
+    Xbox360MaterialShaderSourceVerificationReport changedTextureVerification =
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root);
+    Check("Source-aware material verification rejects a changed bundled texture after its manifest hash is recalculated",
+        rehashedTexturePackage.TexturesVerified == integrated.BundledTextures &&
+        !changedTextureVerification.IsValid);
+    File.WriteAllBytes(bundledTexturePath, originalBundledTexture);
+    File.WriteAllBytes(integrated.ManifestPath, originalAssetPipelineManifest);
+    Check("Restored material textures and manifest pass source-aware verification",
+        materialSourceVerifier.Verify(
+            integrated.OutputDirectory, Path.Combine(root, "normal.mtl"), root).IsValid);
     string cancelledOutput = Path.Combine(root, "cancelled-package");
     using (var pipelineCancellation = new CancellationTokenSource())
     {

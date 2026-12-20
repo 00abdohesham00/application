@@ -201,7 +201,8 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 if (Directory.Exists(stagingDirectory))
                 {
                     FileSystemPathSafety.RejectReparsePoints(stagingDirectory, "Mesh quality staging cleanup");
-                    Directory.Delete(stagingDirectory, recursive: true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingDirectory, "Mesh quality staging cleanup");
                 }
             }
             catch { }

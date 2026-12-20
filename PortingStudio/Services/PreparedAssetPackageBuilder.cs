@@ -235,7 +235,8 @@ public sealed class PreparedAssetPackageBuilder
         }
         finally
         {
-            try { if (Directory.Exists(temporaryRoot)) Directory.Delete(temporaryRoot, true); }
+            try { if (Directory.Exists(temporaryRoot)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    temporaryRoot, "Prepared asset package temporary cleanup"); }
             catch { /* temp cleanup failure must not hide the preparation result */ }
         }
     }

@@ -16,7 +16,7 @@ The unified prepared-package asset pipeline creates one material/shader package 
 
 The readiness auditor runs a dedicated batch verifier in addition to the individual material-package verifier. It reconciles the reported OBJ, MTL and PSMB paths; checks that each generated package exists exactly once; verifies shader bindings and bundled texture hashes; compares package totals with the batch report; and rejects unexpected package directories. It also hashes the current MTL and PSMB source files and compares them with the source identities captured in each package manifest. Replacing either source after generation therefore invalidates the batch audit.
 
-The batch verifier proves consistency of the generated source/intermediate package only. It does not compile HLSL with the Xbox 360 XDK, establish native resource serialization, or prove game/runtime compatibility.
+The batch verifier now goes beyond package hashes: it regenerates material bindings and every HLSL file from the original MTL, compares the generated shader inventory and contents, resolves each referenced source texture, and byte-compares every bundled texture with its original file. This rejects modified shader or texture payloads even if an attacker recalculates the package's internal hashes. Source MTL and PSMB identities are also checked against their recorded filenames, byte lengths and SHA-256 digests. The verifier proves consistency of this generated source/intermediate package only. It does not compile HLSL with the Xbox 360 XDK, establish native resource serialization, or prove game/runtime compatibility.
 
 ## Tangent-space normal maps
 - PSMB v2 stores a normalized tangent direction and handedness for each vertex.

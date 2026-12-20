@@ -12,6 +12,35 @@ Directory.CreateDirectory(root);
 
 try
 {
+    // The shared cleanup routine must remove a directory link itself rather
+    // than recursively deleting files from the link target.
+    string cleanupTree = Path.Combine(root, "safe-cleanup-tree");
+    string cleanupTarget = Path.Combine(root, "safe-cleanup-target");
+    Directory.CreateDirectory(Path.Combine(cleanupTree, "nested"));
+    Directory.CreateDirectory(cleanupTarget);
+    string cleanupTargetSentinel = Path.Combine(cleanupTarget, "preserve.txt");
+    File.WriteAllText(cleanupTargetSentinel, "outside-staging-tree");
+    string cleanupLink = Path.Combine(cleanupTree, "redirected-target");
+    bool cleanupLinkCreated = false;
+    try
+    {
+        Directory.CreateSymbolicLink(cleanupLink, cleanupTarget);
+        cleanupLinkCreated = true;
+    }
+    catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or NotSupportedException)
+    {
+        Console.WriteLine("SKIP reparse-point cleanup link test: symbolic links are unavailable: " + ex.Message);
+    }
+    if (cleanupLinkCreated)
+    {
+        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+            cleanupTree, "Vertex-stream test cleanup");
+        Check("Safe staging cleanup removes a directory link without deleting its target",
+            !Directory.Exists(cleanupTree) &&
+            File.Exists(cleanupTargetSentinel) &&
+            File.ReadAllText(cleanupTargetSentinel) == "outside-staging-tree");
+    }
+
     string psmbV2 = Path.Combine(root, "triangle-v2.psmb");
     CreatePsmbFixture(psmbV2, version: 2, tangentZ: 0.019f);
     string outputV2 = Path.Combine(root, "vertex-stream-v2");
@@ -27,6 +56,33 @@ try
         v2.Manifest.Submeshes[0].VertexStride == 32 &&
         v2.Manifest.Submeshes[0].Attributes.Select(a => a.Format)
             .SequenceEqual(["FLOAT3", "SHORT4N", "SHORT4N", "FLOAT16_2"]));
+    Check("Source-aware verification accepts payloads matching their exact PSMB source",
+        new Xbox360VertexStreamPackageVerifier().VerifyAgainstSource(outputV2, psmbV2).IsValid);
+
+    var assetSceneForExport = new AssetScenePsmBImporter().ImportToAssetScene(psmbV2).Scene;
+    string assetSceneExportPath = Path.Combine(root, "assetscene-default-uv.psmb");
+    AssetScenePsmBExportResult assetSceneExport =
+        new AssetScenePsmBExporter().ExportWithReadBackValidation(
+            assetSceneForExport, assetSceneExportPath);
+    IndexedMeshVertex defaultExportVertex = assetSceneExport.VerifiedExport.ReadBack.Submeshes[0].Vertices[0];
+    Check("AssetScene-to-PSMB preserves UV values by default",
+        assetSceneExport.VerifiedExport.IsValid &&
+        defaultExportVertex.TextureU == 0f &&
+        defaultExportVertex.TextureV == 0f &&
+        assetSceneExport.Warnings.Any(warning =>
+            warning.Contains("UV values are preserved", StringComparison.Ordinal)));
+
+    string assetSceneFlippedExportPath = Path.Combine(root, "assetscene-flipped-uv.psmb");
+    AssetScenePsmBExportResult flippedAssetSceneExport =
+        new AssetScenePsmBExporter().ExportWithReadBackValidation(
+            assetSceneForExport, assetSceneFlippedExportPath,
+            new MeshCoordinateTransform(FlipTextureV: true));
+    IndexedMeshVertex flippedExportVertex =
+        flippedAssetSceneExport.VerifiedExport.ReadBack.Submeshes[0].Vertices[0];
+    Check("AssetScene-to-PSMB flips UV V only when the explicit transform requests it",
+        flippedAssetSceneExport.VerifiedExport.IsValid &&
+        flippedExportVertex.TextureU == 0f &&
+        flippedExportVertex.TextureV == 1f);
 
     string vertexPath = Path.Combine(outputV2, v2.Manifest.Submeshes[0].VertexPayload.RelativePath);
     string indexPath = Path.Combine(outputV2, v2.Manifest.Submeshes[0].IndexPayload.RelativePath);
@@ -49,6 +105,37 @@ try
         BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(24, 2)) / 32767.0);
     Check("Writer orthogonalizes non-perpendicular source tangents against packed normals",
         Math.Abs(packedNormalZ * packedTangentZ) < 0.005);
+
+    string sourceTamperOutput = Path.Combine(root, "source-tampered-vertex-stream");
+    DirectoryCopy(outputV2, sourceTamperOutput);
+    string sourceTamperManifestPath = Path.Combine(
+        sourceTamperOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    Xbox360VertexStreamManifest sourceTamperManifest = ReadManifest(sourceTamperManifestPath);
+    Xbox360VertexStreamSubmesh sourceTamperSubmesh = sourceTamperManifest.Submeshes[0];
+    string sourceTamperVertexPath = Path.Combine(
+        sourceTamperOutput, sourceTamperSubmesh.VertexPayload.RelativePath);
+    byte[] sourceTamperVertexBytes = File.ReadAllBytes(sourceTamperVertexPath);
+    BinaryPrimitives.WriteInt32LittleEndian(
+        sourceTamperVertexBytes.AsSpan(0, 4), BitConverter.SingleToInt32Bits(7.25f));
+    File.WriteAllBytes(sourceTamperVertexPath, sourceTamperVertexBytes);
+    string sourceTamperHash = Convert.ToHexString(SHA256.HashData(sourceTamperVertexBytes));
+    sourceTamperManifest = sourceTamperManifest with
+    {
+        Submeshes = [sourceTamperSubmesh with
+        {
+            VertexPayload = sourceTamperSubmesh.VertexPayload with { Sha256 = sourceTamperHash }
+        }]
+    };
+    WriteManifest(sourceTamperManifestPath, sourceTamperManifest);
+    var packageVerifier = new Xbox360VertexStreamPackageVerifier();
+    Xbox360VertexStreamPackageVerificationReport internallyValidTamper =
+        packageVerifier.Verify(sourceTamperOutput);
+    Xbox360VertexStreamPackageVerificationReport sourceMismatch =
+        packageVerifier.VerifyAgainstSource(sourceTamperOutput, psmbV2);
+    Check("Source-aware verification catches changed vertex values even when payload hashes are updated",
+        internallyValidTamper.IsValid && !sourceMismatch.IsValid &&
+        sourceMismatch.Issues.Any(issue =>
+            issue.Contains("position differs from its source PSMB", StringComparison.OrdinalIgnoreCase)));
 
     string parallelTangentPsmb = Path.Combine(root, "parallel-tangent.psmb");
     CreatePsmbFixture(parallelTangentPsmb, version: 2, tangentX: 0f, tangentZ: 1f);
@@ -140,7 +227,105 @@ try
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
 
+    string sourceAwareBatchTamper = Path.Combine(root, "source-aware-batch-tamper");
+    DirectoryCopy(integratedPackage, sourceAwareBatchTamper);
+    string batchTamperedManifestPath = Directory.GetFiles(sourceAwareBatchTamper,
+        Xbox360VertexStreamPackageWriter.ManifestFileName, SearchOption.AllDirectories).First();
+    string batchTamperedDirectory = Path.GetDirectoryName(batchTamperedManifestPath)!;
+    Xbox360VertexStreamManifest batchTamperedManifest = ReadManifest(batchTamperedManifestPath);
+    Xbox360VertexStreamSubmesh batchTamperedSubmesh = batchTamperedManifest.Submeshes[0];
+    string batchTamperedVertexPath = Path.Combine(
+        batchTamperedDirectory, batchTamperedSubmesh.VertexPayload.RelativePath);
+    byte[] batchTamperedVertexBytes = File.ReadAllBytes(batchTamperedVertexPath);
+    BinaryPrimitives.WriteInt32LittleEndian(
+        batchTamperedVertexBytes.AsSpan(0, 4), BitConverter.SingleToInt32Bits(-13.5f));
+    File.WriteAllBytes(batchTamperedVertexPath, batchTamperedVertexBytes);
+    batchTamperedManifest = batchTamperedManifest with
+    {
+        Submeshes = [batchTamperedSubmesh with
+        {
+            VertexPayload = batchTamperedSubmesh.VertexPayload with
+            {
+                Sha256 = Convert.ToHexString(SHA256.HashData(batchTamperedVertexBytes))
+            }
+        }]
+    };
+    WriteManifest(batchTamperedManifestPath, batchTamperedManifest);
+    PreparedPackageVertexStreamBatchVerificationResult sourceAwareBatchVerification =
+        new PreparedPackageVertexStreamBatchReportVerifier().Verify(sourceAwareBatchTamper);
+    Check("Prepared-package batch reconciliation detects source geometry tampering despite updated payload hashes",
+        !sourceAwareBatchVerification.IsValid &&
+        sourceAwareBatchVerification.Issues.Any(issue =>
+            issue.Contains("source PSMB", StringComparison.OrdinalIgnoreCase)));
+
+    string existingBatchPackage = Path.Combine(root, "existing-vertex-batch-output");
+    string existingBatchSourceDirectory = Path.Combine(existingBatchPackage,
+        "Xbox360-Preparation", "IntermediateMeshes");
+    Directory.CreateDirectory(existingBatchSourceDirectory);
+    CreatePsmbFixture(Path.Combine(existingBatchSourceDirectory, "mesh.psmb"), version: 2);
+    string existingBatchOutputDirectory = Path.Combine(existingBatchPackage,
+        "Xbox360-Preparation", "VertexStreams");
+    Directory.CreateDirectory(existingBatchOutputDirectory);
+    string existingBatchSentinel = Path.Combine(existingBatchOutputDirectory, "keep.txt");
+    File.WriteAllText(existingBatchSentinel, "preserve-existing-output");
+    bool existingBatchRejected = false;
+    try
+    {
+        await new PreparedPackageVertexStreamBatchService().ConvertAsync(existingBatchPackage);
+    }
+    catch (IOException) { existingBatchRejected = true; }
+    Check("Prepared-package vertex-stream batch preserves a pre-existing output directory",
+        existingBatchRejected && File.Exists(existingBatchSentinel) &&
+        File.ReadAllText(existingBatchSentinel) == "preserve-existing-output");
+
+    string rollbackBatchPackage = Path.Combine(root, "rollback-vertex-batch-output");
+    string rollbackBatchSourceDirectory = Path.Combine(rollbackBatchPackage,
+        "Xbox360-Preparation", "IntermediateMeshes");
+    Directory.CreateDirectory(rollbackBatchSourceDirectory);
+    CreatePsmbFixture(Path.Combine(rollbackBatchSourceDirectory, "a-valid.psmb"), version: 2);
+    File.WriteAllBytes(Path.Combine(rollbackBatchSourceDirectory, "z-invalid.psmb"),
+        "not-a-psmb"u8.ToArray());
+    string rollbackBatchOutputDirectory = Path.Combine(rollbackBatchPackage,
+        "Xbox360-Preparation", "VertexStreams");
+    Exception? rollbackBatchFailure = null;
+    try
+    {
+        await new PreparedPackageVertexStreamBatchService().ConvertAsync(rollbackBatchPackage);
+    }
+    catch (Exception ex) { rollbackBatchFailure = ex; }
+    Check("Prepared-package vertex-stream batch removes staging after a later PSMB failure",
+        rollbackBatchFailure is not null &&
+        !Directory.Exists(rollbackBatchOutputDirectory) &&
+        !Directory.EnumerateDirectories(rollbackBatchPackage,
+            ".portingstudio-vertexbatch-*", SearchOption.TopDirectoryOnly).Any() &&
+        File.Exists(Path.Combine(rollbackBatchSourceDirectory, "a-valid.psmb")) &&
+        File.Exists(Path.Combine(rollbackBatchSourceDirectory, "z-invalid.psmb")));
+
     var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
+
+    string missingVertexBatchReportPackage = Path.Combine(root, "missing-vertex-batch-report");
+    string missingVertexBatchSourceDirectory = Path.Combine(missingVertexBatchReportPackage,
+        "Xbox360-Preparation", "IntermediateMeshes");
+    Directory.CreateDirectory(missingVertexBatchSourceDirectory);
+    CreatePsmbFixture(Path.Combine(missingVertexBatchSourceDirectory, "source.psmb"), version: 2);
+    Check("Readiness audit detects PSMB sources without their vertex-stream batch report",
+        PreparedPackageVertexStreamBatchService.HasSources(missingVertexBatchReportPackage) &&
+        readinessAuditor.Audit(missingVertexBatchReportPackage).Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "FAIL"));
+
+    string orphanVertexBatchOutputPackage = Path.Combine(root, "orphan-vertex-batch-output");
+    Directory.CreateDirectory(Path.Combine(orphanVertexBatchOutputPackage,
+        "Xbox360-Preparation", "VertexStreams"));
+    Check("Readiness audit detects orphaned vertex-stream batch output without its report",
+        readinessAuditor.Audit(orphanVertexBatchOutputPackage).Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "FAIL"));
+
+    string noVertexBatchPackage = Path.Combine(root, "no-vertex-batch-required");
+    Directory.CreateDirectory(noVertexBatchPackage);
+    Check("Readiness audit accepts packages with neither PSMB sources nor vertex-stream batch outputs",
+        readinessAuditor.Audit(noVertexBatchPackage).Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS"));
+
     Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
     string orphanStaticPackage = Path.Combine(root, "orphan-static-stream-package");
     DirectoryCopy(integratedPackage, orphanStaticPackage);

@@ -76,6 +76,8 @@ public static class Xbox360TiledDdsMipPackageVerifier
             manifest.Mips.Count != manifest.MipCount)
             throw new InvalidDataException("Package manifest mip count is invalid.");
 
+        byte[]? sourceBytesForConversion = null;
+        string? sourcePathForRecheck = null;
         if (originalSourcePath is not null)
         {
             string source = Path.GetFullPath(originalSourcePath);
@@ -86,14 +88,28 @@ public static class Xbox360TiledDdsMipPackageVerifier
                 throw new InvalidDataException("Package manifest does not contain source identity required for source verification.");
             var sourceInfo = new FileInfo(source);
             if (!string.Equals(sourceInfo.Name, manifest.SourceFileName, StringComparison.Ordinal) ||
-                sourceInfo.Length != manifest.SourceBytes.Value)
-                throw new InvalidDataException("Original DDS source filename or byte count does not match the package manifest.");
-            (string actualSourceHash, long actualSourceBytes) = HashFile(source, cancellationToken);
-            if (actualSourceBytes != manifest.SourceBytes.Value ||
-                !CryptographicOperations.FixedTimeEquals(
+                sourceInfo.Length != manifest.SourceBytes.Value ||
+                sourceInfo.Length is <= 0 or > Xbox360DdsBaseLevelTiler.MaximumMipChainSourceBytes ||
+                sourceInfo.Length > int.MaxValue)
+                throw new InvalidDataException("Original DDS source filename or byte count does not match the supported package source range.");
+
+            byte[] sourceBytes = new byte[checked((int)sourceInfo.Length)];
+            using (var sourceStream = new FileStream(
+                source, FileMode.Open, FileAccess.Read, FileShare.Read,
+                128 * 1024, FileOptions.SequentialScan))
+            {
+                sourceStream.ReadExactly(sourceBytes);
+                if (sourceStream.ReadByte() != -1 || sourceStream.Length != sourceBytes.LongLength)
+                    throw new IOException("Original DDS source changed while it was being read for conversion verification.");
+            }
+            string actualSourceHash = Convert.ToHexString(SHA256.HashData(sourceBytes));
+            if (!CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(actualSourceHash),
                     Convert.FromHexString(manifest.SourceSha256)))
                 throw new InvalidDataException("Original DDS source length or SHA-256 does not match the package manifest.");
+
+            sourceBytesForConversion = sourceBytes;
+            sourcePathForRecheck = source;
         }
 
         int expectedBytesPerBlock = manifest.Format == "BC1" ? 8 : 16;
@@ -248,11 +264,77 @@ public static class Xbox360TiledDdsMipPackageVerifier
                 assembledPackagePath, manifest, cancellationToken);
         }
 
+        if (sourceBytesForConversion is not null && sourcePathForRecheck is not null)
+        {
+            VerifyMipPayloadsAgainstSource(root, manifest, sourceBytesForConversion, cancellationToken);
+            if (HasReparsePointInPath(sourcePathForRecheck))
+                throw new InvalidDataException("Original DDS source path changed during source-aware conversion verification.");
+            (string confirmedSourceHash, long confirmedSourceBytes) =
+                HashFile(sourcePathForRecheck, cancellationToken);
+            if (confirmedSourceBytes != manifest.SourceBytes ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(confirmedSourceHash),
+                    Convert.FromHexString(manifest.SourceSha256!)))
+                throw new IOException("Original DDS source changed during source-to-output conversion verification.");
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         if (HasReparsePointInPath(root))
             throw new InvalidDataException("Package directory path changed during verification.");
 
         return manifest;
+    }
+
+    private static void VerifyMipPayloadsAgainstSource(
+        string packageRoot,
+        Xbox360TiledDdsMipPackageManifest manifest,
+        byte[] sourceBytes,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Xbox360TiledDdsBaseLevel> regenerated =
+            Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(
+                sourceBytes, cancellationToken: cancellationToken);
+        if (regenerated.Count != manifest.Mips.Count)
+            throw new InvalidDataException("Regenerated DDS mip count differs from the package manifest.");
+
+        for (int level = 0; level < regenerated.Count; level++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TiledDdsBaseLevel expected = regenerated[level];
+            Xbox360TiledDdsMipPackageEntry recorded = manifest.Mips[level];
+            if (!string.Equals(expected.Format, manifest.Format, StringComparison.Ordinal) ||
+                expected.Width != recorded.Width ||
+                expected.Height != recorded.Height ||
+                expected.WidthInBlocks != recorded.WidthInBlocks ||
+                expected.HeightInBlocks != recorded.HeightInBlocks ||
+                expected.PitchInBlocks != recorded.PitchInBlocks ||
+                expected.BytesPerBlock != recorded.BytesPerBlock ||
+                !string.Equals(expected.EndianMode.ToString(), recorded.EndianMode, StringComparison.Ordinal) ||
+                expected.Data.LongLength != recorded.SizeBytes)
+                throw new InvalidDataException(
+                    $"DDS mip {level} layout or converted byte count differs from the original source.");
+
+            string payloadPath = Path.Combine(packageRoot, recorded.RelativePath);
+            if (HasReparsePointInPath(payloadPath))
+                throw new InvalidDataException($"DDS mip {level} payload path traverses a reparse point.");
+            using var payload = new FileStream(
+                payloadPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                128 * 1024, FileOptions.RandomAccess);
+            if (payload.Length != expected.Data.LongLength)
+                throw new InvalidDataException($"DDS mip {level} payload length changed during source-aware verification.");
+
+            byte[] buffer = new byte[128 * 1024];
+            for (int offset = 0; offset < expected.Data.Length;)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = Math.Min(buffer.Length, expected.Data.Length - offset);
+                payload.ReadExactly(buffer.AsSpan(0, count));
+                if (!expected.Data.AsSpan(offset, count).SequenceEqual(buffer.AsSpan(0, count)))
+                    throw new InvalidDataException(
+                        $"DDS mip {level} payload differs from the Xenos tiling regenerated from the original DDS source.");
+                offset += count;
+            }
+        }
     }
 
     private static void VerifyAssembledMipPayloads(

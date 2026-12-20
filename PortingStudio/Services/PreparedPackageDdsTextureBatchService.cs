@@ -139,7 +139,7 @@ public sealed class PreparedPackageDdsTextureBatchService
                         new DdsXbox360MipPackageBuilder().BuildAsync(
                             source, stagedPackage, cancellationToken).GetAwaiter().GetResult();
                     Xbox360TiledDdsMipPackageManifest verified =
-                        Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken);
+                        Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken, source);
                     if (verified.Mips.Count != inspection.MipCount ||
                         verified.SourceSha256 != built.SourceSha256)
                         throw new InvalidDataException(
@@ -187,7 +187,8 @@ public sealed class PreparedPackageDdsTextureBatchService
                     if (Directory.Exists(stagedPackage))
                     {
                         FileSystemPathSafety.RejectReparsePoints(stagedPackage, "Skipped DDS package cleanup");
-                        Directory.Delete(stagedPackage, true);
+                        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagedPackage, "Staged DDS package cleanup");
                     }
                 }
             }
@@ -240,7 +241,8 @@ public sealed class PreparedPackageDdsTextureBatchService
                 if (Directory.Exists(staging))
                 {
                     FileSystemPathSafety.RejectReparsePoints(staging, "DDS texture batch staging cleanup");
-                    Directory.Delete(staging, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "DDS texture batch staging cleanup");
                 }
             }
             catch { }

@@ -253,7 +253,8 @@ public sealed class PreparedPackageTgaTextureBatchService
                 if (Directory.Exists(staging))
                 {
                     FileSystemPathSafety.RejectReparsePoints(staging, "TGA texture batch staging cleanup");
-                    Directory.Delete(staging, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TGA texture batch staging cleanup");
                 }
             }
             catch { }

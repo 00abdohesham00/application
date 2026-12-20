@@ -144,7 +144,7 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
                     continue;
                 }
                 Xbox360TiledDdsMipPackageManifest manifest =
-                    Xbox360TiledDdsMipPackageVerifier.Verify(outputPath, cancellationToken);
+                    Xbox360TiledDdsMipPackageVerifier.Verify(outputPath, cancellationToken, sourcePath);
                 if (manifest.SourceBytes != item.SourceBytes ||
                     !string.Equals(manifest.SourceSha256, item.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
                     manifest.MipCount != item.MipLevels || manifest.Mips.Count != item.MipLevels ||

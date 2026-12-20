@@ -588,7 +588,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             try
             {
                 if (Directory.Exists(stagingRoot))
-                    Directory.Delete(stagingRoot, recursive: true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                        stagingRoot, "Prepared-package UI staging cleanup");
             }
             catch
             {

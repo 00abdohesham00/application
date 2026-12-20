@@ -10,6 +10,9 @@
     <AssemblyName>PS4Xbox360PortingStudio</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Xbox360VertexStream.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Remove="Tests/**/*.cs" />
     <ProjectReference Include="../PortingStudio.Core/PortingStudio.Core.csproj" />
   </ItemGroup>

@@ -142,10 +142,20 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                         Xbox360MaterialAssetPackageVerifier.Verify(output, cancellationToken);
                     VerifySourceIdentity(output, "Mtl", mtl, cancellationToken);
                     VerifySourceIdentity(output, "Psmb", psmb, cancellationToken);
+                    Xbox360MaterialShaderSourceVerificationReport regeneratedShaders =
+                        new Xbox360MaterialShaderSourceVerifier().Verify(output, mtl, root, cancellationToken);
+                    if (!regeneratedShaders.IsValid)
+                        throw new InvalidDataException(
+                            "Generated HLSL/bindings do not match the original MTL source: " +
+                            string.Join("; ", regeneratedShaders.Issues.Take(16)));
                     if (package.MaterialsVerified != item.Materials ||
                         package.ShaderFilesVerified != item.ShaderFiles ||
                         package.TexturesVerified != item.BundledTextures ||
                         package.TextureBytesVerified != item.BundledTextureBytes ||
+                        regeneratedShaders.MaterialsVerified != package.MaterialsVerified ||
+                        regeneratedShaders.ShaderFilesVerified != package.ShaderFilesVerified ||
+                        regeneratedShaders.TexturesVerified != package.TexturesVerified ||
+                        regeneratedShaders.TextureBytesVerified != package.TextureBytesVerified ||
                         item.MatchedSubmeshes > package.SubmeshesVerified)
                         throw new InvalidDataException(
                             "Verified material/shader/texture/submesh totals do not match the batch report.");

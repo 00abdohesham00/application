@@ -230,7 +230,8 @@ public sealed class Xbox360MaterialAssetPipeline
         finally
         {
             try { if (File.Exists(temporaryManifest)) File.Delete(temporaryManifest); } catch { }
-            try { if (Directory.Exists(stagingDirectory)) Directory.Delete(stagingDirectory, true); } catch { }
+            try { if (Directory.Exists(stagingDirectory)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingDirectory, "Material asset pipeline staging cleanup"); } catch { }
         }
 
         return new(fullOutput, manifestPath, mesh.Version, mesh.Submeshes.Count,

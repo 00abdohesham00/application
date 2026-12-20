@@ -408,8 +408,15 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         }
         else
         {
-            Add("Vertex-stream batch reconciliation", root, "INFO",
-                "No vertex-stream batch report was discovered; standalone vertex-stream packages are checked individually.");
+            Run("Vertex-stream batch reconciliation", root, () =>
+            {
+                string vertexBatchOutput = Path.Combine(
+                    root, "Xbox360-Preparation", "VertexStreams");
+                if (PreparedPackageVertexStreamBatchService.HasSources(root, cancellationToken) ||
+                    Directory.Exists(vertexBatchOutput) || File.Exists(vertexBatchOutput))
+                    throw new InvalidDataException(
+                        "PSMB source intermediates or generated vertex-stream outputs were discovered, but their batch reconciliation report is missing.");
+            }, "No prepared PSMB sources or generated vertex-stream batch outputs were discovered; no batch report is required.");
         }
 
         string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
@@ -421,8 +428,13 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             string directory = Path.GetDirectoryName(manifest)!;
             Run("Skinned vertex streams", manifest, () =>
             {
+                string skeletalDirectory = Path.GetDirectoryName(directory)
+                    ?? throw new InvalidDataException("Skinned vertex-stream package has no skeletal source directory.");
+                string skeletalSource = Path.Combine(skeletalDirectory, "skeleton.psskel.json");
+                string paletteSource = Path.Combine(skeletalDirectory, "skeleton.pspalette.json");
                 Xbox360SkinnedVertexStreamVerification result =
-                    new Xbox360SkinnedVertexStreamPackageWriter().Verify(directory, cancellationToken);
+                    new Xbox360SkinnedVertexStreamPackageWriter().VerifyAgainstSource(
+                        directory, skeletalSource, paletteSource, cancellationToken);
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
             }, "Skinned vertex/index batches, palette references and payload integrity verified.");
@@ -501,8 +513,16 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             }, "OBJ/MTL/PSMB source paths, generated material packages, shader files, bundled textures and exact output inventory verified.");
         }
         else
-            Add("Material-shader batch reconciliation", root, "INFO",
-                "No prepared-package material-shader batch report was discovered.");
+        {
+            Run("Material-shader batch reconciliation", root, () =>
+            {
+                string materialShaderOutput = Path.Combine(
+                    root, "Xbox360-Preparation", "MaterialShaders");
+                if (Directory.Exists(materialShaderOutput) || File.Exists(materialShaderOutput))
+                    throw new InvalidDataException(
+                        "Generated material-shader outputs were discovered, but their batch reconciliation report is missing.");
+            }, "No generated material-shader batch output was discovered; no batch report is required.");
+        }
 
         string[] textureMipManifests = Find(files, Xbox360TextureMipPackageBuilder.ManifestFileName);
         foreach (string manifest in textureMipManifests)
@@ -513,7 +533,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     new Xbox360TextureMipPackageVerifier().Verify(manifest, cancellationToken);
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Errors.Take(64)));
-            }, "Texture mip payload lengths, layout records and source/output hashes verified.");
+            }, "Texture mip payload integrity and layout records verified. Original source identity and regenerated conversion equivalence require the original source file.");
         }
         if (textureMipManifests.Length == 0)
             Add("Xenos texture mip package", root, "INFO", "No explicit texture mip package was discovered.");

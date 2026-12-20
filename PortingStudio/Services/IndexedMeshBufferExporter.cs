@@ -226,6 +226,13 @@ public sealed class IndexedMeshBufferExporter
             if (indexCount != candidateExport.IndexCount)
                 issues.Add($"Index count mismatch: exporter wrote {candidateExport.IndexCount}, reader found {indexCount}.");
 
+            // Structural parsing alone cannot detect a writer that serializes
+            // the wrong but finite vertex values. Rebuild the expected, transformed
+            // source geometry and compare every serialized attribute and index.
+            ValidateReadBackAgainstSource(
+                source, document, transform ?? new MeshCoordinateTransform(),
+                options ?? new IndexedMeshExportOptions(), issues, cancellationToken);
+
             if (issues.Count > 0)
                 throw new InvalidDataException(
                     "PSMB read-back validation failed: " + string.Join(" ", issues));
@@ -241,6 +248,110 @@ public sealed class IndexedMeshBufferExporter
             if (File.Exists(candidate))
                 File.Delete(candidate);
             throw;
+        }
+    }
+
+    private static void ValidateReadBackAgainstSource(
+        string sourcePath,
+        IndexedMeshBufferDocument document,
+        MeshCoordinateTransform transform,
+        IndexedMeshExportOptions options,
+        List<string> issues,
+        CancellationToken cancellationToken)
+    {
+        ObjMeshData source = new ObjMeshLoader().Load(sourcePath, cancellationToken);
+        List<ExportSubmesh> expectedParts = Partition(
+            source.Parts, options.MaxVerticesPerSubmesh,
+            options.MaxIndicesPerSubmesh, options.MaxSubmeshes, cancellationToken);
+
+        if (expectedParts.Count != document.Submeshes.Count)
+        {
+            issues.Add($"Source geometry partition count mismatch: expected {expectedParts.Count}, read {document.Submeshes.Count}.");
+            return;
+        }
+
+        for (int partIndex = 0; partIndex < expectedParts.Count; partIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ExportSubmesh expected = expectedParts[partIndex];
+            IndexedMeshSubmesh actual = document.Submeshes[partIndex];
+
+            if (!string.Equals(expected.MaterialName, actual.MaterialName, StringComparison.Ordinal))
+                issues.Add($"Submesh {partIndex} material mismatch: expected '{expected.MaterialName}', read '{actual.MaterialName}'.");
+
+            if (expected.Positions.Count != actual.Vertices.Count ||
+                expected.Indices.Count != actual.Indices.Count)
+            {
+                issues.Add($"Submesh {partIndex} geometry count mismatch: expected {expected.Positions.Count} vertices/{expected.Indices.Count} indices, read {actual.Vertices.Count}/{actual.Indices.Count}.");
+                continue;
+            }
+
+            for (int vertexIndex = 0; vertexIndex < expected.Positions.Count; vertexIndex++)
+            {
+                if ((vertexIndex & 1023) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                Point3D position = transform.Apply(expected.Positions[vertexIndex]);
+                Vector3D normal = transform.ApplyNormal(expected.Normals[vertexIndex]);
+                Point sourceUv = expected.TextureCoordinates[vertexIndex];
+                Point uv = transform.FlipTextureV
+                    ? new Point(sourceUv.X, 1.0 - sourceUv.Y)
+                    : sourceUv;
+                MeshTangent tangent = expected.Tangents[vertexIndex];
+                Vector3D tangentDirection = transform.ApplyDirection(tangent.Direction);
+                float tangentHandedness = (float)(tangent.Handedness *
+                    ((transform.ReversesHandedness ^ transform.FlipTextureV) ? -1 : 1));
+                IndexedMeshVertex vertex = actual.Vertices[vertexIndex];
+
+                if (vertex.PositionX != (float)position.X ||
+                    vertex.PositionY != (float)position.Y ||
+                    vertex.PositionZ != (float)position.Z ||
+                    vertex.NormalX != (float)normal.X ||
+                    vertex.NormalY != (float)normal.Y ||
+                    vertex.NormalZ != (float)normal.Z ||
+                    vertex.TextureU != (float)uv.X ||
+                    vertex.TextureV != (float)uv.Y)
+                {
+                    issues.Add($"Submesh {partIndex} vertex {vertexIndex} position, normal, or UV data differs from the transformed source.");
+                    break;
+                }
+
+                if (document.Version >= 2)
+                {
+                    IndexedMeshTangent? actualTangent = actual.Tangents is { Count: > 0 } tangents
+                        ? tangents[vertexIndex]
+                        : null;
+                    if (actualTangent is null ||
+                        actualTangent.X != (float)tangentDirection.X ||
+                        actualTangent.Y != (float)tangentDirection.Y ||
+                        actualTangent.Z != (float)tangentDirection.Z ||
+                        actualTangent.Handedness != tangentHandedness)
+                    {
+                        issues.Add($"Submesh {partIndex} vertex {vertexIndex} tangent frame differs from the transformed source.");
+                        break;
+                    }
+                }
+            }
+
+            for (int index = 0; index < expected.Indices.Count; index += 3)
+            {
+                if ((index & 3071) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                int a = expected.Indices[index];
+                int b = expected.Indices[index + 1];
+                int d = expected.Indices[index + 2];
+                if (transform.ReversesHandedness)
+                    (b, d) = (d, b);
+
+                if (actual.Indices[index] != a ||
+                    actual.Indices[index + 1] != b ||
+                    actual.Indices[index + 2] != d)
+                {
+                    issues.Add($"Submesh {partIndex} triangle beginning at index {index} differs from the transformed source winding.");
+                    break;
+                }
+            }
         }
     }
 

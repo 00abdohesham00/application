@@ -88,13 +88,13 @@ public partial class Xbox360ExplicitMipPackageWindow : Window
             }
             published = true;
             CancelButton.IsEnabled = false;
-            StatusText.Text = "Package created. Verifying source and output hashes...";
+            StatusText.Text = "Package created. Rechecking source identity and regenerating every mip to verify the output...";
             var verification = await Task.Run(
                 () => new Xbox360TextureMipPackageVerifier().Verify(result.ManifestPath, source, cancellation.Token),
                 cancellation.Token);
-            if (!verification.IsValid)
+            if (!verification.IsValid || !verification.SourceVerified || !verification.ConversionVerified)
                 throw new InvalidDataException(string.Join(Environment.NewLine, verification.Errors));
-            StatusText.Text = $"Verified {verification.ActualOutputBytes:N0} output bytes across {levelCount} {dimensionLabel} mip level(s).";
+            StatusText.Text = $"Verified source identity and regenerated conversion for {verification.ActualOutputBytes:N0} output bytes across {levelCount} {dimensionLabel} mip level(s).";
             MessageBox.Show($"Package built and verified.\n\nDimension: {dimensionLabel}\nMip levels: {levelCount}\nOutput bytes: {verification.ActualOutputBytes:N0}\n\n{output}\n\nThis is intermediate data, not a native XPR/XG resource.",
                 "Xenos mip package complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }

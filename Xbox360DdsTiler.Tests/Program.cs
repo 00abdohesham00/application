@@ -208,6 +208,35 @@ try
     Check("Tiled mip package verifier confirms original DDS source identity",
         sourceProvenanceVerified);
 
+    string provenanceMipPath = Path.Combine(
+        provenancePackagePath, "mip-00.bin");
+    byte[] tamperedProvenanceMip = File.ReadAllBytes(provenanceMipPath);
+    tamperedProvenanceMip[0] ^= 0x5A;
+    File.WriteAllBytes(provenanceMipPath, tamperedProvenanceMip);
+    string provenanceManifestPath = Path.Combine(
+        provenancePackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
+    JsonNode provenanceManifestNode = JsonNode.Parse(File.ReadAllText(provenanceManifestPath))!;
+    provenanceManifestNode["Mips"]![0]!["Sha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedProvenanceMip));
+    File.WriteAllText(provenanceManifestPath, provenanceManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    bool ddsIntegrityOnlyAcceptsRehashedPayload = false;
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageVerifier.Verify(provenancePackagePath);
+        ddsIntegrityOnlyAcceptsRehashedPayload = true;
+    }
+    catch { }
+    bool ddsSourceAwareRejectsRehashedPayload = false;
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageVerifier.Verify(
+            provenancePackagePath, originalSourcePath: provenanceSourcePath);
+    }
+    catch (InvalidDataException) { ddsSourceAwareRejectsRehashedPayload = true; }
+    Check("Source-aware DDS verification rejects a modified mip even after its manifest hash is recalculated",
+        ddsIntegrityOnlyAcceptsRehashedPayload && ddsSourceAwareRejectsRehashedPayload);
+
     provenanceSource[provenanceSource.Length - 1] ^= 0xA5;
     File.WriteAllBytes(provenanceSourcePath, provenanceSource);
     bool sourceProvenanceTamperRejected = false;
@@ -987,6 +1016,174 @@ catch (Exception ex)
 {
     Check("Packed mip-tail storage audit integration tests complete", false);
     Console.WriteLine(ex);
+}
+
+string texture3DPackageRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio-Texture3DMipPackageTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(texture3DPackageRoot);
+try
+{
+    byte[] linearVolume = Enumerable.Range(0, 2 * 2 * 2 * 4)
+        .Select(index => (byte)(index * 7 + 3)).ToArray();
+    byte[] tiledVolume = Xbox360Texture3DTiling.Tile3D(
+        linearVolume, widthInBlocks: 2, heightInBlocks: 2, depthInBlocks: 2,
+        pitchInBlocks: 32, bytesPerBlock: 4);
+    string volumeSourcePath = Path.Combine(texture3DPackageRoot, "volume.xenos.bin");
+    File.WriteAllBytes(volumeSourcePath, tiledVolume);
+
+    string validPlanPath = Path.Combine(texture3DPackageRoot, "volume-plan.json");
+    File.WriteAllText(validPlanPath, JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        levels = new[]
+        {
+            new
+            {
+                dataOffset = 0L,
+                dataLength = tiledVolume.Length,
+                widthInBlocks = 2,
+                heightInBlocks = 2,
+                depthInBlocks = 2,
+                pitchInBlocks = 32,
+                bytesPerBlock = 4,
+                endianMode = "None"
+            }
+        }
+    }));
+    IReadOnlyList<Xbox360Texture3DMipLevelDescriptor> volumePlan =
+        new Xbox360Texture3DMipPackagePlanReader().Read(validPlanPath);
+    Check("3D mip plan reader accepts an explicitly bounded volume level",
+        volumePlan.Count == 1 && volumePlan[0].DepthInBlocks == 2 &&
+        volumePlan[0].DataLength == tiledVolume.Length);
+
+    string overlappingPlanPath = Path.Combine(texture3DPackageRoot, "overlapping-volume-plan.json");
+    File.WriteAllText(overlappingPlanPath, JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        levels = new[]
+        {
+            new
+            {
+                dataOffset = 0L, dataLength = tiledVolume.Length,
+                widthInBlocks = 2, heightInBlocks = 2, depthInBlocks = 2,
+                pitchInBlocks = 32, bytesPerBlock = 4, endianMode = "None"
+            },
+            new
+            {
+                dataOffset = 0L, dataLength = tiledVolume.Length,
+                widthInBlocks = 2, heightInBlocks = 2, depthInBlocks = 2,
+                pitchInBlocks = 32, bytesPerBlock = 4, endianMode = "None"
+            }
+        }
+    }));
+    bool overlappingVolumePlanRejected = false;
+    try { _ = new Xbox360Texture3DMipPackagePlanReader().Read(overlappingPlanPath); }
+    catch (InvalidDataException) { overlappingVolumePlanRejected = true; }
+    Check("3D mip plan reader rejects overlapping source subresource ranges",
+        overlappingVolumePlanRejected);
+
+    string volumeOutputDirectory = Path.Combine(texture3DPackageRoot, "volume-package");
+    Xbox360TextureMipPackageResult volumePackage =
+        new Xbox360Texture3DMipPackageBuilder().Build(
+            volumeSourcePath, volumeOutputDirectory, volumePlan);
+    Xbox360TextureMipPackageVerificationReport volumeVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, volumeSourcePath);
+    Check("3D mip package builder publishes a source-verified package",
+        volumeVerification.IsValid && volumeVerification.SourceVerified &&
+        volumeVerification.ActualSourceBytes == tiledVolume.Length &&
+        volumeVerification.ActualSourceSha256 == volumePackage.Manifest.SourceSha256);
+    Check("3D mip package payload round-trips to the exact linear volume block order",
+        File.ReadAllBytes(volumePackage.TextureDataPath).SequenceEqual(linearVolume) &&
+        volumePackage.Manifest.Levels.Single().DepthInBlocks == 2);
+
+    byte[] tamperedVolumePayload = File.ReadAllBytes(volumePackage.TextureDataPath);
+    tamperedVolumePayload[0] ^= 0x80;
+    File.WriteAllBytes(volumePackage.TextureDataPath, tamperedVolumePayload);
+    JsonNode volumeManifestNode = JsonNode.Parse(File.ReadAllText(volumePackage.ManifestPath))!;
+    volumeManifestNode["outputSha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedVolumePayload));
+    File.WriteAllText(volumePackage.ManifestPath, volumeManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360TextureMipPackageVerifier texturePackageVerifier = new();
+    Xbox360TextureMipPackageVerificationReport volumeIntegrityOnly =
+        texturePackageVerifier.Verify(volumePackage.ManifestPath);
+    Xbox360TextureMipPackageVerificationReport volumeSourceAware =
+        texturePackageVerifier.Verify(volumePackage.ManifestPath, volumeSourcePath);
+    Check("3D source-aware verification rejects a modified finite payload even after its output hash is recalculated",
+        volumeIntegrityOnly.IsValid && !volumeSourceAware.IsValid &&
+        volumeSourceAware.SourceVerified && !volumeSourceAware.ConversionVerified &&
+        volumeSourceAware.Errors.Any(error => error.Contains("differs from the conversion", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] linearSurface = Enumerable.Range(0, 2 * 2 * 4)
+        .Select(index => (byte)(index * 11 + 5)).ToArray();
+    byte[] tiledSurface = Xbox360TextureTiling.Tile2D(
+        linearSurface, widthInBlocks: 2, heightInBlocks: 2,
+        pitchInBlocks: 32, bytesPerBlock: 4);
+    string surfaceSourcePath = Path.Combine(texture3DPackageRoot, "surface.xenos.bin");
+    File.WriteAllBytes(surfaceSourcePath, tiledSurface);
+    Xbox360TextureMipLevelDescriptor surfaceLevel = new(
+        0, tiledSurface.Length, 2, 2, 32, 4, Xbox360TextureEndianMode.None);
+    Xbox360TextureMipPackageResult surfacePackage =
+        new Xbox360TextureMipPackageBuilder().Build(
+            surfaceSourcePath, Path.Combine(texture3DPackageRoot, "surface-package"),
+            new[] { surfaceLevel });
+    Xbox360TextureMipPackageVerificationReport surfaceVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            surfacePackage.ManifestPath, surfaceSourcePath);
+    Check("2D mip package builder self-verifies source and payload before publishing",
+        surfaceVerification.IsValid && surfaceVerification.SourceVerified &&
+        File.ReadAllBytes(surfacePackage.TextureDataPath).SequenceEqual(linearSurface));
+
+    byte[] tamperedSurfacePayload = File.ReadAllBytes(surfacePackage.TextureDataPath);
+    tamperedSurfacePayload[0] ^= 0x40;
+    File.WriteAllBytes(surfacePackage.TextureDataPath, tamperedSurfacePayload);
+    JsonNode surfaceManifestNode = JsonNode.Parse(File.ReadAllText(surfacePackage.ManifestPath))!;
+    surfaceManifestNode["outputSha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedSurfacePayload));
+    File.WriteAllText(surfacePackage.ManifestPath, surfaceManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360TextureMipPackageVerificationReport surfaceIntegrityOnly =
+        texturePackageVerifier.Verify(surfacePackage.ManifestPath);
+    Xbox360TextureMipPackageVerificationReport surfaceSourceAware =
+        texturePackageVerifier.Verify(surfacePackage.ManifestPath, surfaceSourcePath);
+    Check("2D source-aware verification rejects a modified payload after its output hash is recalculated",
+        surfaceIntegrityOnly.IsValid && !surfaceSourceAware.IsValid &&
+        surfaceSourceAware.SourceVerified && !surfaceSourceAware.ConversionVerified);
+
+    string renamedVolumeSourcePath = Path.Combine(texture3DPackageRoot, "renamed-volume.xenos.bin");
+    File.WriteAllBytes(renamedVolumeSourcePath, tiledVolume);
+    Xbox360TextureMipPackageVerificationReport renamedVolumeSource =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, renamedVolumeSourcePath);
+    Check("3D mip package source verification rejects an identical-content file with the wrong source filename",
+        !renamedVolumeSource.IsValid && !renamedVolumeSource.SourceVerified &&
+        renamedVolumeSource.Errors.Any(error => error.Contains("filename", StringComparison.OrdinalIgnoreCase)));
+
+    File.WriteAllBytes(volumeSourcePath, tiledVolume.Select(value => (byte)(value ^ 0x5A)).ToArray());
+    Xbox360TextureMipPackageVerificationReport changedVolumeSource =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, volumeSourcePath);
+    Check("3D mip package source verification rejects a changed original volume",
+        !changedVolumeSource.IsValid && !changedVolumeSource.SourceVerified);
+}
+catch (Exception ex)
+{
+    Check("Explicit 3D mip package integration tests complete", false);
+    Console.WriteLine(ex);
+}
+finally
+{
+    try
+    {
+        FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+            texture3DPackageRoot, "3D texture package test cleanup");
+    }
+    catch (Exception ex)
+    {
+        Check("3D texture package test cleanup", false);
+        Console.WriteLine(ex);
+    }
 }
 
 Console.WriteLine($"{passed} passed, {failed} failed");

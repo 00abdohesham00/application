@@ -77,6 +77,8 @@ public sealed class Xbox360SkeletalAnimationStreamPackageWriter
         if (!File.Exists(source))
             throw new FileNotFoundException("Skeletal animation source was not found.", source);
         FileSystemPathSafety.RejectReparsePoints(source, "Skeletal animation source");
+        if (new FileInfo(source).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal animation source is outside the supported size limit.");
         if (Directory.Exists(output) || File.Exists(output))
             throw new IOException("Animation-stream output already exists; choose a new directory.");
         string parent = Path.GetDirectoryName(output)
@@ -195,7 +197,8 @@ public sealed class Xbox360SkeletalAnimationStreamPackageWriter
             }
             finally
             {
-                try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+                try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Skeletal animation stream staging cleanup"); } catch { }
             }
         }
     }
@@ -309,9 +312,14 @@ public sealed class Xbox360SkeletalAnimationStreamPackageWriter
                 string source = Path.GetFullPath(originalSourcePath);
                 FileSystemPathSafety.RejectReparsePoints(source, "Original skeletal animation source");
                 if (!File.Exists(source) ||
+                    new FileInfo(source).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes ||
                     !string.Equals(Path.GetFileName(source), manifest.SourceFileName, StringComparison.Ordinal) ||
                     !string.Equals(HashFile(source, cancellationToken), manifest.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     return Failure("Animation-stream source provenance does not match the original skeletal interchange.");
+
+                VerifyPayloadAgainstSource(bytes, manifest, source, cancellationToken);
+                if (!string.Equals(HashFile(source, cancellationToken), manifest.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Skeletal animation source changed during source-aware stream verification.");
             }
 
             var actualFiles = new List<string>();
@@ -352,6 +360,72 @@ public sealed class Xbox360SkeletalAnimationStreamPackageWriter
         Xbox360SkeletalAnimationStreamVerification Failure(string issue) =>
             new(false, 0, 0, 0, 0, new[] { issue });
     }
+
+    private static void VerifyPayloadAgainstSource(
+        byte[] payload,
+        Xbox360SkeletalAnimationStreamManifest manifest,
+        string sourcePath,
+        CancellationToken cancellationToken)
+    {
+        SkeletalInterchangeLoadResult loaded =
+            new SkeletalInterchangeFileService().Load(sourcePath, cancellationToken);
+        SkeletalAnimationClip clip = loaded.Document.Animation
+            ?? throw new InvalidDataException("The source skeletal interchange no longer contains an animation clip.");
+        JointAnimationTrack[] expectedTracks = clip.Tracks
+            .OrderBy(track => track.JointIndex).ToArray();
+        int expectedKeyframes = expectedTracks.Sum(track => track.Keyframes.Count);
+        if (!string.Equals(clip.Name, manifest.ClipName, StringComparison.Ordinal) ||
+            !FloatBitsEqual(clip.DurationSeconds, manifest.DurationSeconds) ||
+            expectedTracks.Length != manifest.TrackCount ||
+            expectedKeyframes != manifest.KeyframeCount ||
+            manifest.Tracks.Count != expectedTracks.Length)
+            throw new InvalidDataException("Animation-stream clip identity or track/keyframe totals differ from the source interchange.");
+
+        int cursor = HeaderSizeBytes;
+        for (int trackIndex = 0; trackIndex < expectedTracks.Length; trackIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            JointAnimationTrack expectedTrack = expectedTracks[trackIndex];
+            Xbox360SkeletalAnimationTrackRecord actualTrack = manifest.Tracks[trackIndex];
+            long expectedLength = checked(TrackHeaderSizeBytes +
+                (long)expectedTrack.Keyframes.Count * KeyframeRecordSizeBytes);
+            if (actualTrack.JointIndex != expectedTrack.JointIndex ||
+                actualTrack.KeyframeCount != expectedTrack.Keyframes.Count ||
+                actualTrack.OffsetBytes != cursor || actualTrack.LengthBytes != expectedLength ||
+                BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(cursor, 4)) != expectedTrack.JointIndex ||
+                BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(cursor + 4, 4)) != expectedTrack.Keyframes.Count)
+                throw new InvalidDataException($"Animation-stream track {trackIndex} directory differs from its source track.");
+
+            cursor += TrackHeaderSizeBytes;
+            for (int keyIndex = 0; keyIndex < expectedTrack.Keyframes.Count; keyIndex++)
+            {
+                if ((keyIndex & 1023) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+                JointTransformKeyframe expected = expectedTrack.Keyframes[keyIndex];
+                ReadOnlySpan<byte> actual = payload.AsSpan(cursor, KeyframeRecordSizeBytes);
+                if (!FloatBitsEqual(ReadFloat(actual, 0), expected.TimeSeconds) ||
+                    !FloatBitsEqual(ReadFloat(actual, 4), expected.Translation.X) ||
+                    !FloatBitsEqual(ReadFloat(actual, 8), expected.Translation.Y) ||
+                    !FloatBitsEqual(ReadFloat(actual, 12), expected.Translation.Z) ||
+                    !FloatBitsEqual(ReadFloat(actual, 16), expected.Rotation.X) ||
+                    !FloatBitsEqual(ReadFloat(actual, 20), expected.Rotation.Y) ||
+                    !FloatBitsEqual(ReadFloat(actual, 24), expected.Rotation.Z) ||
+                    !FloatBitsEqual(ReadFloat(actual, 28), expected.Rotation.W) ||
+                    !FloatBitsEqual(ReadFloat(actual, 32), expected.Scale.X) ||
+                    !FloatBitsEqual(ReadFloat(actual, 36), expected.Scale.Y) ||
+                    !FloatBitsEqual(ReadFloat(actual, 40), expected.Scale.Z))
+                    throw new InvalidDataException(
+                        $"Animation-stream track {trackIndex} keyframe {keyIndex} differs from its source transform.");
+                cursor += KeyframeRecordSizeBytes;
+            }
+        }
+
+        if (cursor != payload.Length)
+            throw new InvalidDataException("Source-aware animation comparison found trailing or unconsumed payload bytes.");
+    }
+
+    private static bool FloatBitsEqual(float left, float right) =>
+        BitConverter.SingleToInt32Bits(left) == BitConverter.SingleToInt32Bits(right);
 
     private static byte[] ReadBoundedFile(string path, int maximumBytes)
     {

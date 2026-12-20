@@ -196,10 +196,10 @@ public sealed class Xbox360VertexStreamPackageWriter
             }
 
             Xbox360VertexStreamPackageVerificationReport verification =
-                new Xbox360VertexStreamPackageVerifier().Verify(staging, cancellationToken);
+                new Xbox360VertexStreamPackageVerifier().VerifyAgainstSource(staging, source, cancellationToken);
             if (!verification.IsValid)
                 throw new InvalidDataException(
-                    "The staged vertex-stream package failed read-back verification: " +
+                    "The staged vertex-stream package failed source-aware read-back verification: " +
                     string.Join("; ", verification.Issues.Take(8)));
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -216,16 +216,155 @@ public sealed class Xbox360VertexStreamPackageWriter
         }
         finally
         {
+            // Staging is application-owned, but never recursively traverse a
+            // path that may have been replaced by a reparse point.
             try
             {
-                if (Directory.Exists(staging))
-                    Directory.Delete(staging, recursive: true);
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Vertex-stream package staging cleanup");
             }
             catch
             {
                 // Preserve the original write or verification failure.
             }
         }
+    }
+
+    internal static void ValidatePayloadsAgainstSource(
+        string packageRoot,
+        IndexedMeshBufferDocument source,
+        IReadOnlyList<Xbox360VertexStreamSubmesh> manifestSubmeshes,
+        CancellationToken cancellationToken)
+    {
+        if (manifestSubmeshes.Count != source.Submeshes.Count)
+            throw new InvalidDataException("Vertex-stream manifest submesh count differs from the source PSMB.");
+
+        for (int submeshIndex = 0; submeshIndex < source.Submeshes.Count; submeshIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            IndexedMeshSubmesh sourceSubmesh = source.Submeshes[submeshIndex];
+            Xbox360VertexStreamSubmesh manifest = manifestSubmeshes[submeshIndex]
+                ?? throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} metadata is missing.");
+            bool hasTangents = sourceSubmesh.Tangents is not null;
+            int stride = hasTangents ? 32 : 24;
+            if (manifest.VertexPayload is null || manifest.IndexPayload is null ||
+                manifest.Index != submeshIndex ||
+                !string.Equals(manifest.MaterialName, sourceSubmesh.MaterialName, StringComparison.Ordinal) ||
+                manifest.VertexCount != sourceSubmesh.Vertices.Count ||
+                manifest.IndexCount != sourceSubmesh.Indices.Count ||
+                manifest.VertexStride != stride)
+                throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} metadata differs from its source PSMB.");
+
+            string expectedVertexRelativePath = $"submeshes/{submeshIndex:D4}.vertices.bin";
+            string expectedIndexRelativePath = $"submeshes/{submeshIndex:D4}.indices.bin";
+            string vertexPath = ResolveSourceValidatedPayloadPath(
+                packageRoot, manifest.VertexPayload.RelativePath, expectedVertexRelativePath);
+            string indexPath = ResolveSourceValidatedPayloadPath(
+                packageRoot, manifest.IndexPayload.RelativePath, expectedIndexRelativePath);
+
+            long expectedVertexBytes = checked((long)manifest.VertexCount * stride);
+            long expectedIndexBytes = checked((long)manifest.IndexCount * sizeof(ushort));
+            if (new FileInfo(vertexPath).Length != expectedVertexBytes ||
+                new FileInfo(indexPath).Length != expectedIndexBytes)
+                throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} payload lengths differ from its declared geometry.");
+
+            using (var vertexStream = new FileStream(vertexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var indexStream = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                byte[] vertexBytes = new byte[stride];
+                byte[] indexBytes = new byte[sizeof(ushort)];
+                for (int vertexIndex = 0; vertexIndex < sourceSubmesh.Vertices.Count; vertexIndex++)
+                {
+                    if ((vertexIndex & 1023) == 0)
+                        cancellationToken.ThrowIfCancellationRequested();
+                    vertexStream.ReadExactly(vertexBytes);
+                    ReadOnlySpan<byte> data = vertexBytes;
+                    IndexedMeshVertex expected = sourceSubmesh.Vertices[vertexIndex];
+
+                    if (BinaryPrimitives.ReadInt32LittleEndian(data.Slice(0, 4)) != BitConverter.SingleToInt32Bits(expected.PositionX) ||
+                        BinaryPrimitives.ReadInt32LittleEndian(data.Slice(4, 4)) != BitConverter.SingleToInt32Bits(expected.PositionY) ||
+                        BinaryPrimitives.ReadInt32LittleEndian(data.Slice(8, 4)) != BitConverter.SingleToInt32Bits(expected.PositionZ))
+                        throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} vertex {vertexIndex} position differs from its source PSMB.");
+
+                    (float nx, float ny, float nz) = Normalize(expected.NormalX, expected.NormalY, expected.NormalZ, "normal");
+                    if (ReadPackedSNorm16(data, 12) != QuantizeSNorm16(nx) ||
+                        ReadPackedSNorm16(data, 14) != QuantizeSNorm16(ny) ||
+                        ReadPackedSNorm16(data, 16) != QuantizeSNorm16(nz) ||
+                        ReadPackedSNorm16(data, 18) != 0)
+                        throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} vertex {vertexIndex} normal differs from its source PSMB.");
+
+                    int uvOffset = 20;
+                    if (hasTangents)
+                    {
+                        IndexedMeshTangent tangent = sourceSubmesh.Tangents![vertexIndex];
+                        (float tx, float ty, float tz) = NormalizeTangent(
+                            tangent.X, tangent.Y, tangent.Z, nx, ny, nz);
+                        if (ReadPackedSNorm16(data, 20) != QuantizeSNorm16(tx) ||
+                            ReadPackedSNorm16(data, 22) != QuantizeSNorm16(ty) ||
+                            ReadPackedSNorm16(data, 24) != QuantizeSNorm16(tz) ||
+                            ReadPackedSNorm16(data, 26) != QuantizeSNorm16(tangent.Handedness))
+                            throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} vertex {vertexIndex} tangent differs from its source PSMB.");
+                        uvOffset = 28;
+                    }
+
+                    ushort expectedU = BitConverter.HalfToUInt16Bits((Half)expected.TextureU);
+                    ushort expectedV = BitConverter.HalfToUInt16Bits((Half)expected.TextureV);
+                    if (BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(uvOffset, 2)) != expectedU ||
+                        BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(uvOffset + 2, 2)) != expectedV)
+                        throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} vertex {vertexIndex} UV differs from its source PSMB.");
+                }
+
+                for (int index = 0; index < sourceSubmesh.Indices.Count; index++)
+                {
+                    if ((index & 4095) == 0)
+                        cancellationToken.ThrowIfCancellationRequested();
+                    indexStream.ReadExactly(indexBytes);
+                    if (BinaryPrimitives.ReadUInt16LittleEndian(indexBytes) != sourceSubmesh.Indices[index])
+                        throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} index {index} differs from its source PSMB.");
+                }
+
+                if (vertexStream.Position != vertexStream.Length || indexStream.Position != indexStream.Length)
+                    throw new InvalidDataException($"Vertex-stream submesh {submeshIndex} payload contains trailing bytes.");
+            }
+        }
+    }
+
+    private static string ResolveSourceValidatedPayloadPath(
+        string packageRoot,
+        string relativePath,
+        string expectedRelativePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        if (!string.Equals(relativePath, expectedRelativePath, StringComparison.Ordinal))
+            throw new InvalidDataException("A source-validated vertex-stream payload path is not canonical.");
+
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageRoot));
+        FileSystemPathSafety.RejectReparsePoints(root, "Source-validated vertex-stream package root");
+        string fullPath = Path.GetFullPath(Path.Combine(
+            root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        string relative = Path.GetRelativePath(root, fullPath);
+        if (Path.IsPathRooted(relative) || relative == ".." ||
+            relative.StartsWith(".." + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ||
+            !File.Exists(fullPath))
+            throw new InvalidDataException("A source-validated vertex-stream payload is missing or escapes its package.");
+
+        // VerifyAgainstSource performs a full package audit before reaching this
+        // comparison. Re-check the complete path here as well because this
+        // method opens the payloads a second time, after that audit has ended.
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "Source-validated vertex-stream payload");
+        return fullPath;
+    }
+
+    private static short ReadPackedSNorm16(ReadOnlySpan<byte> data, int offset) =>
+        BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, sizeof(short)));
+
+    private static short QuantizeSNorm16(float value)
+    {
+        int quantized = (int)Math.Round(
+            Math.Clamp(value, -1f, 1f) * short.MaxValue,
+            MidpointRounding.AwayFromZero);
+        return checked((short)Math.Clamp(quantized, -short.MaxValue, short.MaxValue));
     }
 
     private static Xbox360VertexStreamPayload WriteVertexPayload(

@@ -40,7 +40,23 @@ public sealed record PreparedPackageVertexStreamBatchReport(
 public sealed class PreparedPackageVertexStreamBatchService
 {
     private const int MaximumModels = 256;
+    private const int MaximumSourceEntries = 250_000;
     private const string ReportName = "vertex-stream-batch-report.json";
+
+    public static bool HasSources(string packageRoot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        string root = Path.GetFullPath(packageRoot);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
+
+        string sourceRoot = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes");
+        if (!Directory.Exists(sourceRoot))
+            return false;
+        FileSystemPathSafety.RejectReparsePoints(sourceRoot, "Intermediate mesh folder");
+        return EnumeratePsmbFiles(sourceRoot, cancellationToken).Length > 0;
+    }
 
     public Task<PreparedPackageVertexStreamBatchResult> ConvertAsync(
         string packageRoot,
@@ -150,7 +166,14 @@ public sealed class PreparedPackageVertexStreamBatchService
         }
         finally
         {
-            try { if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true); } catch { }
+            // Never recursively clean a staging path until its full path has
+            // been checked for symbolic links or other reparse points.
+            try
+            {
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingRoot, "Vertex-stream batch staging cleanup");
+            }
+            catch { }
         }
     }
 
@@ -159,6 +182,7 @@ public sealed class PreparedPackageVertexStreamBatchService
         var files = new List<string>();
         var pending = new Stack<string>();
         pending.Push(root);
+        int entriesVisited = 0;
         while (pending.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -166,6 +190,9 @@ public sealed class PreparedPackageVertexStreamBatchService
             foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (++entriesVisited > MaximumSourceEntries)
+                    throw new InvalidDataException(
+                        $"Intermediate mesh folder exceeds the {MaximumSourceEntries} filesystem-entry safety limit.");
                 FileSystemPathSafety.RejectReparsePoints(entry, "Intermediate mesh package entry");
                 if (Directory.Exists(entry))
                 {

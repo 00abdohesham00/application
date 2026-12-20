@@ -136,7 +136,8 @@ public sealed class TgaXbox360TexturePackageBuilder
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TGA texture package staging cleanup"); }
             catch { /* preserve the original conversion failure */ }
             throw;
         }

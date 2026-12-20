@@ -100,6 +100,10 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             throw new FileNotFoundException("Skeletal palette partition source was not found.", palettePath);
         FileSystemPathSafety.RejectReparsePoints(skeletonPath, "Skinned stream skeleton source");
         FileSystemPathSafety.RejectReparsePoints(palettePath, "Skinned stream palette source");
+        if (new FileInfo(skeletonPath).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal interchange source is outside the supported size limit.");
+        if (new FileInfo(palettePath).Length is <= 0 or > SkeletalPalettePartitionFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal palette source is outside the supported size limit.");
         FileSystemPathSafety.RejectReparsePoints(output, "Skinned stream output");
         if (IsWithin(output, skeletonPath) || IsWithin(output, palettePath))
             throw new InvalidOperationException("Skinned stream output cannot contain either source sidecar.");
@@ -191,7 +195,7 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             }
 
             Xbox360SkinnedVertexStreamVerification verification =
-                Verify(staging, cancellationToken);
+                VerifyAgainstSource(staging, skeletonPath, palettePath, cancellationToken);
             if (!verification.IsValid)
                 throw new InvalidDataException(
                     "Generated skinned vertex-stream package failed read-back verification: " +
@@ -210,9 +214,228 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Skinned vertex-stream staging cleanup"); } catch { }
             throw;
         }
+    }
+
+    /// <summary>
+    /// Verifies the generated skinned payloads against the exact skeletal
+    /// interchange and palette-partition sidecars, not only their manifest hashes.
+    /// </summary>
+    public Xbox360SkinnedVertexStreamVerification VerifyAgainstSource(
+        string packageDirectory,
+        string skeletalInterchangePath,
+        string palettePartitionPath,
+        CancellationToken cancellationToken = default)
+    {
+        Xbox360SkinnedVertexStreamVerification integrity = Verify(packageDirectory, cancellationToken);
+        if (!integrity.IsValid)
+            return integrity;
+
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(skeletalInterchangePath);
+            ArgumentException.ThrowIfNullOrWhiteSpace(palettePartitionPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            string root = Path.GetFullPath(packageDirectory);
+            string skeletonPath = Path.GetFullPath(skeletalInterchangePath);
+            string palettePath = Path.GetFullPath(palettePartitionPath);
+            if (!File.Exists(skeletonPath) || !File.Exists(palettePath))
+                throw new FileNotFoundException("The skeletal interchange or palette source sidecar is missing.");
+            FileSystemPathSafety.RejectReparsePoints(skeletonPath, "Source-validated skeletal interchange");
+            FileSystemPathSafety.RejectReparsePoints(palettePath, "Source-validated palette partition");
+            if (new FileInfo(skeletonPath).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+                throw new InvalidDataException("Source skeletal interchange is outside the supported size limit.");
+            if (new FileInfo(palettePath).Length is <= 0 or > SkeletalPalettePartitionFileService.MaximumFileBytes)
+                throw new InvalidDataException("Source palette partition is outside the supported size limit.");
+
+            string skeletonHash = HashFile(skeletonPath, cancellationToken);
+            string paletteHash = HashFile(palettePath, cancellationToken);
+            string manifestPath = Path.Combine(root, ManifestFileName);
+            Xbox360SkinnedVertexStreamManifest? manifest;
+            using (var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                manifest = JsonSerializer.Deserialize<Xbox360SkinnedVertexStreamManifest>(stream, JsonOptions);
+            if (manifest is null ||
+                !Path.GetFileName(skeletonPath).Equals(manifest.SourceSkeletalFile, StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFileName(palettePath).Equals(manifest.SourcePaletteFile, StringComparison.OrdinalIgnoreCase) ||
+                !skeletonHash.Equals(manifest.SourceSkeletalSha256, StringComparison.OrdinalIgnoreCase) ||
+                !paletteHash.Equals(manifest.SourcePaletteSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Skeletal or palette source identity/hash differs from the skinned vertex-stream manifest.");
+
+            SkeletalInterchangeLoadResult skeletal =
+                new SkeletalInterchangeFileService().Load(skeletonPath, cancellationToken);
+            SkeletalPalettePartitionLoadResult palette =
+                new SkeletalPalettePartitionFileService().Load(
+                    palettePath, skeletal.Document.Mesh, cancellationToken);
+            SkeletalPalettePartitionResult partition = palette.Document.Partition;
+            SkeletalMeshValidationReport meshReport = skeletal.MeshReport;
+            if (manifest.SourceVertexCount != meshReport.VertexCount ||
+                manifest.SourceTriangleCount != meshReport.TriangleCount ||
+                manifest.JointCount != meshReport.JointCount ||
+                manifest.WeightedVertices != meshReport.WeightedVertexCount ||
+                manifest.MaximumInfluencesPerVertex != meshReport.MaximumInfluencesPerVertex ||
+                manifest.OutputVertexCount != partition.OutputVertexCount ||
+                manifest.OutputTriangleCount != partition.OutputTriangleCount ||
+                manifest.Batches.Count != partition.Batches.Count ||
+                manifest.AnimationClips != (skeletal.Document.Animation is null ? 0 : 1) ||
+                manifest.AnimationTracks != (skeletal.AnimationReport?.TrackCount ?? 0) ||
+                manifest.AnimationKeyframes != (skeletal.AnimationReport?.KeyframeCount ?? 0) ||
+                !manifest.Attributes.SequenceEqual(BuildAttributeLayout(skeletal.Document.Mesh), StringComparer.Ordinal))
+                throw new InvalidDataException("Skinned vertex-stream manifest geometry, skeleton, animation or attribute totals differ from the source sidecars.");
+
+            int verticesVerified = 0;
+            int trianglesVerified = 0;
+            for (int batchIndex = 0; batchIndex < partition.Batches.Count; batchIndex++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                SkeletalPaletteBatch expected = partition.Batches[batchIndex];
+                Xbox360SkinnedVertexStreamBatch actual = manifest.Batches[batchIndex];
+                if (actual.BatchIndex != batchIndex ||
+                    actual.VertexCount != expected.Positions.Count ||
+                    actual.TriangleCount != expected.TriangleIndices.Count / 3 ||
+                    actual.PaletteJointCount != expected.GlobalJointIndices.Count ||
+                    !actual.GlobalJointIndices.SequenceEqual(expected.GlobalJointIndices))
+                    throw new InvalidDataException($"Skinned vertex-stream batch {batchIndex} metadata differs from the source palette partition.");
+
+                string vertexRelative = $"batches/{batchIndex:D5}.vertices.bin";
+                string indexRelative = $"batches/{batchIndex:D5}.indices.bin";
+                if (actual.VertexRelativePath != vertexRelative || actual.IndexRelativePath != indexRelative)
+                    throw new InvalidDataException($"Skinned vertex-stream batch {batchIndex} payload paths are not canonical.");
+                string vertexPath = ResolveSourcePayloadPath(root, vertexRelative);
+                string indexPath = ResolveSourcePayloadPath(root, indexRelative);
+                long expectedVertexBytes = checked((long)expected.Positions.Count * VertexStride);
+                long expectedIndexBytes = checked((long)expected.TriangleIndices.Count * sizeof(uint));
+                if (new FileInfo(vertexPath).Length != expectedVertexBytes ||
+                    new FileInfo(indexPath).Length != expectedIndexBytes)
+                    throw new InvalidDataException($"Skinned vertex-stream batch {batchIndex} payload size differs from its source geometry.");
+
+                using (var vertexStream = new FileStream(vertexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var indexStream = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    Span<byte> record = stackalloc byte[VertexStride];
+                    for (int vertexIndex = 0; vertexIndex < expected.Positions.Count; vertexIndex++)
+                    {
+                        if ((vertexIndex & 1023) == 0)
+                            cancellationToken.ThrowIfCancellationRequested();
+                        vertexStream.ReadExactly(record);
+                        Vector3 position = expected.Positions[vertexIndex];
+                        if (!FloatBitsEqual(ReadFloat(record, 0), position.X) ||
+                            !FloatBitsEqual(ReadFloat(record, 4), position.Y) ||
+                            !FloatBitsEqual(ReadFloat(record, 8), position.Z))
+                            throw new InvalidDataException($"Skinned batch {batchIndex} vertex {vertexIndex} position differs from the source palette partition.");
+
+                        if (!CompareOptionalVector3(record, 12, expected.Normals?[vertexIndex]) ||
+                            !CompareOptionalVector4(record, 24, expected.Tangents?[vertexIndex]) ||
+                            !CompareOptionalVector2(record, 40, expected.TextureCoordinates?[vertexIndex]))
+                            throw new InvalidDataException($"Skinned batch {batchIndex} vertex {vertexIndex} optional attributes differ from the source palette partition.");
+
+                        IReadOnlyList<BoneWeight> weights = expected.VertexWeights[vertexIndex];
+                        if (weights.Count is < 1 or > 8)
+                            throw new InvalidDataException($"Skinned batch {batchIndex} vertex {vertexIndex} has an unsupported source influence count.");
+                        for (int influence = 0; influence < 8; influence++)
+                        {
+                            ushort expectedJoint = influence < weights.Count
+                                ? checked((ushort)weights[influence].JointIndex)
+                                : (ushort)0;
+                            float expectedWeight = influence < weights.Count ? weights[influence].Weight : 0f;
+                            ushort actualJoint = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(48 + influence * 2, 2));
+                            float actualWeight = ReadFloat(record, 64 + influence * 4);
+                            if (actualJoint != expectedJoint || !FloatBitsEqual(actualWeight, expectedWeight))
+                                throw new InvalidDataException($"Skinned batch {batchIndex} vertex {vertexIndex} influence {influence} differs from the source palette partition.");
+                        }
+                    }
+
+                    Span<byte> indexBytes = stackalloc byte[sizeof(uint)];
+                    for (int index = 0; index < expected.TriangleIndices.Count; index++)
+                    {
+                        if ((index & 4095) == 0)
+                            cancellationToken.ThrowIfCancellationRequested();
+                        indexStream.ReadExactly(indexBytes);
+                        if (BinaryPrimitives.ReadUInt32LittleEndian(indexBytes) != checked((uint)expected.TriangleIndices[index]))
+                            throw new InvalidDataException($"Skinned batch {batchIndex} index {index} differs from the source palette partition.");
+                    }
+                    if (vertexStream.Position != vertexStream.Length || indexStream.Position != indexStream.Length)
+                        throw new InvalidDataException($"Skinned batch {batchIndex} contains trailing payload bytes.");
+                }
+
+                verticesVerified = checked(verticesVerified + expected.Positions.Count);
+                trianglesVerified = checked(trianglesVerified + expected.TriangleIndices.Count / 3);
+            }
+
+            if (verticesVerified != partition.OutputVertexCount ||
+                trianglesVerified != partition.OutputTriangleCount)
+                throw new InvalidDataException("Source-validated skinned stream aggregate totals do not match the palette partition.");
+            if (!skeletonHash.Equals(HashFile(skeletonPath, cancellationToken), StringComparison.OrdinalIgnoreCase) ||
+                !paletteHash.Equals(HashFile(palettePath, cancellationToken), StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Skeletal or palette source sidecar changed during source-aware verification.");
+
+            // Re-run package integrity after the source comparison so a payload
+            // or manifest replacement during the second read cannot pass.
+            Xbox360SkinnedVertexStreamVerification finalIntegrity = Verify(root, cancellationToken);
+            if (!finalIntegrity.IsValid)
+                throw new InvalidDataException("Skinned package changed during source-aware verification: " +
+                    string.Join("; ", finalIntegrity.Issues.Take(8)));
+            return finalIntegrity with
+            {
+                IsValid = true,
+                BatchesVerified = partition.Batches.Count,
+                VerticesVerified = verticesVerified,
+                TrianglesVerified = trianglesVerified
+            };
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                                   JsonException or ArgumentException or InvalidOperationException or
+                                   OverflowException or NotSupportedException or System.Security.SecurityException)
+        {
+            return integrity with
+            {
+                IsValid = false,
+                Issues = integrity.Issues.Concat(new[] { "Source skeletal comparison failed: " + ex.Message }).ToArray()
+            };
+        }
+    }
+
+    private static string ResolveSourcePayloadPath(string root, string relativePath)
+    {
+        FileSystemPathSafety.RejectReparsePoints(root, "Source-validated skinned package root");
+        string fullPath = Path.GetFullPath(Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+        string relative = Path.GetRelativePath(root, fullPath);
+        if (Path.IsPathRooted(relative) || relative == ".." ||
+            relative.StartsWith(".." + Path.DirectorySeparatorChar, PathComparison()) ||
+            !File.Exists(fullPath))
+            throw new InvalidDataException("A source-validated skinned payload is missing or escapes its package.");
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "Source-validated skinned payload");
+        return fullPath;
+    }
+
+    private static bool FloatBitsEqual(float left, float right) =>
+        BitConverter.SingleToInt32Bits(left) == BitConverter.SingleToInt32Bits(right);
+
+    private static bool CompareOptionalVector2(ReadOnlySpan<byte> record, int offset, Vector2? expected)
+    {
+        Vector2 value = expected ?? Vector2.Zero;
+        return FloatBitsEqual(ReadFloat(record, offset), value.X) &&
+            FloatBitsEqual(ReadFloat(record, offset + 4), value.Y);
+    }
+
+    private static bool CompareOptionalVector3(ReadOnlySpan<byte> record, int offset, Vector3? expected)
+    {
+        Vector3 value = expected ?? Vector3.Zero;
+        return FloatBitsEqual(ReadFloat(record, offset), value.X) &&
+            FloatBitsEqual(ReadFloat(record, offset + 4), value.Y) &&
+            FloatBitsEqual(ReadFloat(record, offset + 8), value.Z);
+    }
+
+    private static bool CompareOptionalVector4(ReadOnlySpan<byte> record, int offset, Vector4? expected)
+    {
+        Vector4 value = expected ?? Vector4.Zero;
+        return FloatBitsEqual(ReadFloat(record, offset), value.X) &&
+            FloatBitsEqual(ReadFloat(record, offset + 4), value.Y) &&
+            FloatBitsEqual(ReadFloat(record, offset + 8), value.Z) &&
+            FloatBitsEqual(ReadFloat(record, offset + 12), value.W);
     }
 
     public Xbox360SkinnedVertexStreamVerification Verify(

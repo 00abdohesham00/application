@@ -454,7 +454,8 @@ public sealed class PreparedPackageMeshConversionService
         }
         finally
         {
-            try { if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true); } catch { }
+            try { if (Directory.Exists(stagingRoot)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingRoot, "Prepared mesh conversion staging cleanup"); } catch { }
         }
     }
 

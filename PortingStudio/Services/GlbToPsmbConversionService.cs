@@ -151,7 +151,8 @@ public sealed class GlbToPsmbConversionService
             try
             {
                 if (Directory.Exists(staging))
-                    Directory.Delete(staging, true);
+                    FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "GLB-to-PSMB staging cleanup");
             }
             catch
             {

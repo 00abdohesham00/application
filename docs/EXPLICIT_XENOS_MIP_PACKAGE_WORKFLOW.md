@@ -59,7 +59,7 @@ The 3D reader supports explicit volume mip subresources with width/height up to 
 
 The plan reader rejects unsupported schema versions, unknown JSON properties, missing/empty or excessive mip lists, invalid dimensions/pitches/depth/block sizes/endian modes, overlapping source ranges, reparse-point plan files and plans over 64 KiB. The builder performs the authoritative source-range-within-file check, validates conversion bounds and writes a new package without overwriting an existing directory.
 
-After package publication, the UI invokes the verifier with the original source path. This checks both the generated linear output and the original source against the recorded SHA-256 and byte counts.
+Before publishing, each builder verifies the staged package and original source. After publication, the UI invokes the source-aware verifier again. It checks the source filename, byte count and SHA-256, regenerates every 2D or 3D mip from its exact source byte range using the recorded dimensions, pitch, block size and endian mode, and compares the regenerated linear bytes with the package payload. It then rechecks source and output hashes to detect changes during verification. An integrity-only package check without the original source does not establish that the output was correctly converted.
 
 ## Output and limitations
 
