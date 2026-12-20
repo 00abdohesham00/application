@@ -78,6 +78,9 @@ public static class TtGamesNuRenderMeshPositionDecoder
             throw new ArgumentException("NuRenderMesh position decoding requires a readable, seekable stream.", nameof(source));
         if (sourceLength < 0 || source.Length != sourceLength)
             throw new InvalidDataException("Source stream length does not match the supplied source length.");
+        if (sourceLength > MaximumSourceBytes)
+            throw new InvalidDataException(
+                $"Source exceeds the {MaximumSourceBytes:N0}-byte NuRenderMesh position-decoding limit.");
 
         TtGamesNuVertexAttribute position = ValidateBuffer(buffer, sourceLength);
         source.Position = buffer.DataOffset;
