@@ -63,12 +63,14 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 128 * 1024, FileOptions.SequentialScan);
             if (sourceStream.Length > 512L * 1024 * 1024)
                 throw new InvalidDataException("The supplied source PSMB exceeds the supported 512 MiB reader limit.");
-            string sourceHash = Convert.ToHexString(SHA256.HashData(sourceStream));
+            string sourceHash = HashSourceStream(sourceStream, cancellationToken);
             if (!string.Equals(sourceHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetFileName(source), manifest.SourceFileName, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("The supplied PSMB does not match the source identity and SHA-256 recorded in the vertex-stream manifest.");
 
             IndexedMeshBufferDocument sourceDocument = new IndexedMeshBufferReader().Read(source, cancellationToken);
+            if (manifest.SourcePsmbVersion != sourceDocument.Version)
+                throw new InvalidDataException("The source PSMB version differs from the vertex-stream manifest.");
             Xbox360VertexStreamPackageWriter.ValidatePayloadsAgainstSource(
                 integrity.PackageDirectory, sourceDocument, manifest.Submeshes, cancellationToken);
             return integrity;
@@ -635,6 +637,20 @@ public sealed class Xbox360VertexStreamPackageVerifier
 
     private static double ReadSNorm16(ReadOnlySpan<byte> data, int offset) =>
         Math.Max(-1.0, BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2)) / 32767.0);
+
+    private static string HashSourceStream(Stream stream, CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
 
     private static bool IsSha256(string? value) =>
         value is { Length: 64 } && value.All(Uri.IsHexDigit);
