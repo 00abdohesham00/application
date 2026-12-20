@@ -41,6 +41,13 @@ public partial class MainWindow
         };
         import.Click += ImportPsmbToScenePackage_Click;
 
+        var importObj = new MenuItem
+        {
+            Header = "Import OBJ/MTL → verified Scene Interchange package…",
+            ToolTip = "Import bounded OBJ geometry and supported MTL diffuse dependencies into AssetScene. Coordinates are recorded as unknown rather than guessed."
+        };
+        importObj.Click += ImportObjToScenePackage_Click;
+
         var export = new MenuItem
         {
             Header = "Export Scene Interchange package → PSMB…",
@@ -53,6 +60,7 @@ public partial class MainWindow
         cancel.Click += (_, _) => _sceneInterchangeCancellation?.Cancel();
 
         menu.Items.Add(import);
+        menu.Items.Add(importObj);
         menu.Items.Add(export);
         menu.Items.Add(new Separator());
         menu.Items.Add(cancel);
@@ -120,6 +128,73 @@ public partial class MainWindow
                    $"clips: {reconstructed.Asset.Clips.Count}.\n\n" +
                    $"Conversion diagnostics: {converted.Report.Items.Count}. " +
                    "This is an engine-neutral interchange package, not Xbox 360-native output.";
+        });
+    }
+
+
+    private async void ImportObjToScenePackage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sceneInterchangeCancellation is not null)
+            return;
+
+        var sourceDialog = new OpenFileDialog
+        {
+            Title = "Select a Wavefront OBJ source with its available MTL dependencies",
+            Filter = "Wavefront OBJ (*.obj)|*.obj|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (sourceDialog.ShowDialog(this) != true)
+            return;
+
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Choose the parent folder for the Scene Interchange package",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog() != true)
+            return;
+
+        string packagePath = Path.Combine(
+            folderDialog.FolderName,
+            Path.GetFileNameWithoutExtension(sourceDialog.FileName) + ".scene-interchange");
+
+        if (Directory.Exists(packagePath) || File.Exists(packagePath))
+        {
+            MessageBox.Show(this,
+                "The destination already exists. Choose another parent folder; source data will not be overwritten.",
+                "Scene Interchange", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        await RunSceneInterchangeOperationAsync("Importing OBJ/MTL into Scene Interchange", async ct =>
+        {
+            // OBJ does not declare a universal coordinate convention. Preserve that uncertainty.
+            var imported = await Task.Run(() =>
+                new ObjAssetSceneAdapter().ImportToAssetScene(
+                    sourceDialog.FileName, CoordinateSystem.Unknown, cancellationToken: ct), ct);
+            ct.ThrowIfCancellationRequested();
+
+            var converted = SceneConverter.ToScene(imported.Scene);
+            if (!converted.Success)
+                throw new InvalidDataException(FormatDiagnostics(converted.Report));
+
+            await Task.Run(() => SceneInterchangePackage.Write(packagePath, converted, ct), ct);
+            var readBack = await Task.Run(() => SceneInterchangePackage.Read(packagePath, ct), ct);
+            var reconstructed = SceneConverter.FromScene(readBack.Scene, readBack.Sidecar, readBack.Buffers);
+            if (!reconstructed.Complete)
+                throw new InvalidDataException("Package read-back succeeded, but AssetScene reconstruction reported errors: " +
+                    FormatDiagnostics(reconstructed.Report));
+
+            string warnings = imported.Warnings.Count == 0 ? "None." :
+                string.Join(Environment.NewLine, imported.Warnings.Take(20).Select(x => "• " + x));
+            return $"OBJ/MTL Scene Interchange package created and read-back verified.\\n\\n" +
+                   $"Source: {sourceDialog.FileName}\\nPackage: {packagePath}\\n" +
+                   $"Meshes: {reconstructed.Asset!.Meshes.Count}; materials: {reconstructed.Asset.Materials.Count}; " +
+                   $"embedded textures: {reconstructed.Asset.Textures.Count}.\\n" +
+                   "Coordinate convention: Unknown (not guessed).\\n\\n" +
+                   $"Import warnings ({imported.Warnings.Count}):\\n{warnings}\\n\\n" +
+                   "The package is an engine-neutral interchange representation, not Xbox 360-native output.";
         });
     }
 
