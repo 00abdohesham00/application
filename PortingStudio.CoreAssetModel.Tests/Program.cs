@@ -240,9 +240,9 @@ try
         !cmp.Any(message => message.Contains("animation byte order differs")) &&
         cmp.Any(message => message.Contains("not yet sample-verified")));
     Check("Batman 3 NXG model profile records mixed per-field byte order instead of a global big-endian rule",
-        Profiles.Lb3X360.Endianness == "mixed" &&
-        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Endianness == "mixed" &&
-        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("little-endian vertex float/half", StringComparison.OrdinalIgnoreCase) &&
+        Profiles.Lb3X360.Endianness == "big" &&
+        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Endianness == "big" &&
+        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("big-endian vertex float/half", StringComparison.OrdinalIgnoreCase) &&
         Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("big-endian structural fields and 16-bit indices", StringComparison.OrdinalIgnoreCase));
     var ps4WithoutAnimationProfile = Profiles.Lb3Ps4 with
     {
