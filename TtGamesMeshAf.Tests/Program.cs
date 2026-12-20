@@ -453,10 +453,12 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
     {
         string sourcePath = Path.Combine(directory, "nure-report-fixture.ghg");
         string outputPath = Path.Combine(directory, "nure-index-diagnostics.json");
-        File.WriteAllBytes(sourcePath, nuRenderFixture);
+        byte[] reportFixture = MakeNuRenderMeshFixture(
+            out _, out _, out _, out _);
+        File.WriteAllBytes(sourcePath, reportFixture);
         TtGamesNuRenderMeshBlockSummary block =
-            new TtGamesNuRenderMeshBlockReader().Read(nuRenderFixture, 4);
-        var inventory = MakeInventory(sourcePath, nuRenderFixture) with
+            new TtGamesNuRenderMeshBlockReader().Read(reportFixture, 4);
+        var inventory = MakeInventory(sourcePath, reportFixture) with
         {
             NuRenderMeshBlocks = new[] { block }
         };
