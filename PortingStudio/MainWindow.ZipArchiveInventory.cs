@@ -267,6 +267,88 @@ public partial class MainWindow
         }
     }
 
+    private async void InspectZipCandidateAssets_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Select a ZIP candidate export directory for signature inspection",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select the original ZIP archive to verify candidate provenance",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Verifying and classifying ZIP candidate assets...";
+            FooterText.Text = "Verifying source provenance and exported hashes before bounded content-signature inspection.";
+            ZipArchiveCandidateAssetInspectionReport report = await Task.Run(
+                () => new ZipArchiveCandidateAssetInspectionService().Inspect(
+                    folderDialog.FolderName, archiveDialog.FileName, token), token);
+            token.ThrowIfCancellationRequested();
+
+            string[] entries = report.AssetInventory.Files.Take(40).Select(item =>
+                $"{item.Evidence} | {item.FormatId} | {item.RelativePath} | {item.SizeBytes:N0} bytes").ToArray();
+            string summary = string.Join(Environment.NewLine, new[]
+            {
+                "ZIP CANDIDATE ASSET SIGNATURE INSPECTION",
+                "",
+                $"Source archive: {archiveDialog.FileName}",
+                $"Verified export files: {report.ExportManifest.ExportedFileCount:N0}",
+                $"Signature verified (extension agrees): {report.SignatureVerifiedCount:N0}",
+                $"Signature verified (extension mismatch): {report.SignatureExtensionMismatchCount:N0}",
+                $"Extension-only candidates (not signature verified): {report.ExtensionOnlyCandidateCount:N0}",
+                $"Malformed or truncated known signatures: {report.MalformedSignatureCount:N0}",
+                $"Unknown formats: {report.UnknownCount:N0}",
+                "",
+                "Classification evidence:",
+                entries.Length == 0 ? "No candidate files were classified." : string.Join(Environment.NewLine, entries),
+                report.AssetInventory.Files.Count > entries.Length
+                    ? $"...and {report.AssetInventory.Files.Count - entries.Length:N0} additional classified files."
+                    : "",
+                "",
+                "This step verifies the export manifest and file hashes, then reads only bounded file prefixes for known signatures. It does not decode assets, infer proprietary formats, or create Xbox 360 output."
+            });
+            InspectionText.Text = summary;
+            StatusText.Text = "ZIP candidate signature inspection complete";
+            FooterText.Text = $"Classified {report.AssetInventory.FilesClassified:N0} provenance-verified candidate files; no source archive changes.";
+            MessageBox.Show(this, summary, "ZIP candidate asset inspection", MessageBoxButton.OK,
+                report.MalformedSignatureCount > 0 || report.SignatureExtensionMismatchCount > 0
+                    ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "ZIP candidate asset inspection cancelled";
+            FooterText.Text = "No source archive or exported candidate files were modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP candidate asset inspection failed";
+            FooterText.Text = "Candidate provenance or signature inspection could not be completed.";
+            MessageBox.Show(this, ex.Message, "ZIP candidate asset inspection failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
     private async void VerifyZipCandidateExport_Click(object sender, RoutedEventArgs e)
     {
         if (_zipInventoryCancellation is not null) return;
