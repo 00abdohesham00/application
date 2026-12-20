@@ -1830,6 +1830,49 @@ f 1 2 3
         Check("MESH 0xAF position-only decoder honors pre-cancellation",
             positionDecodeCancelled);
     }
+
+
+    byte[] dx11IndexPayload = [0x34, 0x12, 0x78, 0x56, 0xFF, 0xFF];
+    var dx11IndexList = new TtGamesDx11MeshAfIndexList(4, 3, 0, 6);
+    TtGamesMeshAfDecodedIndexList decodedDx11Indices =
+        TtGamesMeshAfIndexDecoder.DecodeDx11(dx11IndexPayload, dx11IndexList);
+    Check("DX11 index decoder reads raw 16-bit indices little-endian without applying a base vertex",
+        decodedDx11Indices.Parser == "LegacyDX11MESHAF" &&
+        decodedDx11Indices.ByteOrder == "little" &&
+        decodedDx11Indices.Indices.SequenceEqual(new ushort[] { 0x1234, 0x5678, 0xFFFF }));
+
+    byte[] nxgIndexPayload = [0x12, 0x34, 0x56, 0x78, 0xFF, 0xFF];
+    var nxgIndexList = new TtGamesNxgMeshAfIndexList(7, 3, 0, 6);
+    TtGamesMeshAfDecodedIndexList decodedNxgIndices =
+        TtGamesMeshAfIndexDecoder.DecodeNxg(nxgIndexPayload, nxgIndexList);
+    Check("NXG index decoder reads raw 16-bit indices big-endian without applying a base vertex",
+        decodedNxgIndices.Parser == "NXGMESHAF" &&
+        decodedNxgIndices.ByteOrder == "big" &&
+        decodedNxgIndices.Indices.SequenceEqual(new ushort[] { 0x1234, 0x5678, 0xFFFF }));
+
+    bool shortIndexPayloadRejected = false;
+    try
+    {
+        _ = TtGamesMeshAfIndexDecoder.DecodeDx11(
+            dx11IndexPayload, dx11IndexList with { DataLength = 4 });
+    }
+    catch (InvalidDataException) { shortIndexPayloadRejected = true; }
+    Check("MESH 0xAF index decoder rejects inconsistent 16-bit payload lengths",
+        shortIndexPayloadRejected);
+
+    using (var indexDecodeCancellation = new CancellationTokenSource())
+    {
+        indexDecodeCancellation.Cancel();
+        bool indexDecodeCancelled = false;
+        try
+        {
+            _ = TtGamesMeshAfIndexDecoder.DecodeNxg(
+                nxgIndexPayload, nxgIndexList, indexDecodeCancellation.Token);
+        }
+        catch (OperationCanceledException) { indexDecodeCancelled = true; }
+        Check("MESH 0xAF index decoder honors pre-cancellation",
+            indexDecodeCancelled);
+    }
     
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
     int nxgRawVertexOffsetField = checked((int)(
