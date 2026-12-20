@@ -8,6 +8,7 @@ namespace PortingStudio;
 public partial class TtGamesGhGInventoryWindow : Window
 {
     private CancellationTokenSource? _cancellation;
+    private TtGamesGhGChunkInventory? _lastInventory;
     private bool _busy;
     private bool _closeWhenDone;
 
@@ -39,6 +40,8 @@ public partial class TtGamesGhGInventoryWindow : Window
             return;
         }
 
+        _lastInventory = null;
+        ExportRawPayloadsButton.IsEnabled = false;
         _busy = true;
         bool includeLegacyDx11MeshAf = LegacyMeshAfCheckBox.IsChecked == true;
         bool includeNxgMeshAf = NxgMeshAfCheckBox.IsChecked == true;
@@ -57,6 +60,7 @@ public partial class TtGamesGhGInventoryWindow : Window
                 includeNxgMeshAf: includeNxgMeshAf,
                 includeNuRenderMeshAf: includeNuRenderMeshAf),
                 cancellation.Token);
+            _lastInventory = result;
             ReportBox.Text = JsonSerializer.Serialize(
                 result, new JsonSerializerOptions { WriteIndented = true });
             StatusText.Text =
@@ -88,6 +92,86 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportRawPayloads_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Raw TT Games payload archive (*.zip)|*.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-raw-payloads.zip"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text = "Verifying the source SHA-256 and exporting bounded raw buffer ranges...";
+        try
+        {
+            TtGamesRawPayloadExportSummary result = await Task.Run(
+                () => TtGamesMeshAfRawPayloadExporter.Export(
+                    source, inventory, dialog.FileName, cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported {result.PayloadCount:N0} raw payload ranges ({result.PayloadBytes:N0} bytes) to {result.OutputPath}. " +
+                $"Source SHA-256: {result.SourceSha256}. Vertex/index values were not decoded.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Raw-payload export cancelled. No partial archive was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Raw-payload export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
+    private void SourceBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        InvalidateInventory();
+
+    private void InspectionOptions_Changed(object sender, RoutedEventArgs e) =>
+        InvalidateInventory();
+
+    private void InvalidateInventory()
+    {
+        if (_busy)
+            return;
+        _lastInventory = null;
+        ExportRawPayloadsButton.IsEnabled = false;
+    }
+
+    private static bool HasRawPayloads(TtGamesGhGChunkInventory inventory) =>
+        inventory.NuRenderMeshBlocks.Any(block =>
+            block.VertexBuffers.Any(buffer => buffer.DataLength > 0) ||
+            block.IndexBuffers.Any(buffer => buffer.DataLength > 0)) ||
+        inventory.LegacyDx11MeshAfBlocks.Any(observation =>
+            observation.Summary is { } summary &&
+            (summary.VertexLists.Any(buffer => buffer.DataLength > 0) ||
+             summary.IndexLists.Any(buffer => buffer.DataLength > 0) ||
+             summary.Parts.Any(part => part.RelativePositionLength > 0))) ||
+        inventory.NxgMeshAfBlocks.Any(observation =>
+            observation.Summary is { } summary &&
+            (summary.VertexLists.Any(buffer => buffer.DataLength > 0) ||
+             summary.IndexLists.Any(buffer => buffer.DataLength > 0) ||
+             summary.Parts.Any(part => part.RelativePositionLength > 0)));
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
@@ -109,6 +193,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         LegacyMeshAfCheckBox.IsEnabled = !busy;
         NxgMeshAfCheckBox.IsEnabled = !busy;
         NuRenderMeshAfCheckBox.IsEnabled = !busy;
+        ExportRawPayloadsButton.IsEnabled =
+            !busy && _lastInventory is not null && HasRawPayloads(_lastInventory);
         CancelButton.IsEnabled = busy;
     }
 }
