@@ -191,7 +191,8 @@ public sealed class Xbox360TextureMipPackageBuilder
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Texture mip staging cleanup"); }
             catch { /* preserve the original conversion failure */ }
             throw;
         }
