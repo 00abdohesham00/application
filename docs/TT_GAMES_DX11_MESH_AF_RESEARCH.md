@@ -92,7 +92,7 @@ Do not assume one global byte order for every field. Keep structural, float, hal
 
 ## Current Porting Studio status
 
-The application still does not import MESH 0xAF geometry. Its GHG/GSC inventory reports candidate markers, bounded INFO/NTBL metadata, and experimental NuRenderMesh structural summaries; a separate opt-in legacy DX11 MESH 0xAF reader now inventories part/list structure, shared-list references, draw ranges and bounded relative-position extents. Neither reader decodes a retail model into AssetScene geometry. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
+The application still does not import MESH 0xAF geometry. Its GHG/GSC inventory reports candidate markers and bounded INFO/NTBL metadata; NuRenderMesh-style parsing remains automatic for >=0xAD versions except ambiguous 0xAF, which requires explicit selection. Separate opt-in DX11 and NXG MESH 0xAF readers inventory part/list structure, shared-list references, draw ranges, per-stream NXG offsets and bounded platform-specific relative-position extents. None decodes a retail model into AssetScene geometry. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until paired retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
 
 
 ## Newer NuRenderMesh-style implementation lead
