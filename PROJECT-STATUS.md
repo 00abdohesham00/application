@@ -1249,3 +1249,22 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added cancellation controls and retained staged publication; source scenes remain read-only and existing output directories are not overwritten.
 - Updated the shared Xenos texture settings dialog to explain that RGBA8 pitch is measured in pixels while BC pitch is measured in compressed blocks.
 - The action reports converted/skipped counts, verified bytes and report location, and explicitly labels the output as an intermediate rather than native XPR/XG or game-ready data.
+
+
+## 2026-12-20 — BC batch regression and source-integrity hardening
+
+- Expanded prepared-package batch regression coverage across BC1, BC2, BC3 and BC5 using four-level mip chains and an explicit endian mode.
+- Corrected the synthetic fixture so its declared base dimensions, mip descriptors and dependency graph are internally consistent; the fixture contains only the BC textures under test.
+- Added negative checks for altered payload bytes, a tampered resource-layout package hash, source-scene byte drift, altered inventory counters and unexpected output files.
+- The verifier now enforces scene/texture inventory limits before processing the complete source set and includes structured AssetScene validation findings in failures.
+- Conversion and verification now deserialize and hash the same bounded source-scene byte snapshot. This binds report provenance to the exact validated bytes and avoids separately reading a scene and hashing a potentially changed file.
+- These checks cover intermediate BC surface integrity only. Native XPR/XG serialization, packed mip-tail serialization, title-specific registration and game-runtime validation remain open.
+
+## 2026-12-20 — Batman 3 per-asset platform profiles
+
+- Extended GameProfile with asset-kind-specific format-family, byte-order, confidence and evidence metadata.
+- The LEGO Batman 3 PS4 profile now records DX11 GHG/GSC models, NXG-family animations with unknown byte order, and NuTextureSheet v4 / DDS atlas texture sheets as hypotheses.
+- The Xbox 360 profile records NXG GHG/GSC models, NXG-family animations with unknown byte order, and the same TSH/DDS family hypothesis. The DX11-to-NXG model-family difference and model byte-order difference are now reported separately by Profiles.Compare.
+- Added a dedicated research note with community references and explicit evidence gaps. No GHG/GSC reader or writer is claimed, and no animation byte order is guessed.
+- All asset-family mappings remain hypothesis-level until matching retail PS4 and Xbox 360 samples are validated.
+- Windows CI for the latest source/profile changes is pending; do not treat these changes as verified until the focused suites complete.
