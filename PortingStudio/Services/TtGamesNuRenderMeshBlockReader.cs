@@ -7,12 +7,12 @@ public sealed record TtGamesNuVertexAttribute(
 
 public sealed record TtGamesNuVertexBufferSummary(
     int Index, uint DeclaredSize, uint Flags, uint VertexCount,
-    uint DescriptorVersion, int Stride, long DataOffset, long DataLength,
+    uint DescriptorVersion, int Stride, long DataOffset, long DataLength, uint ByteOffset,
     IReadOnlyList<TtGamesNuVertexAttribute> Attributes);
 
 public sealed record TtGamesNuIndexBufferSummary(
     int Index, uint DeclaredSize, uint Flags, uint IndexCount,
-    uint ElementSize, long DataOffset, long DataLength);
+    uint DeclaredElementSize, long DataOffset, long DataLength);
 
 public sealed record TtGamesNuRenderMeshBlockSummary(
     long MarkerOffset, uint Version, uint OuterBlockSize, uint InnerRenderMeshSize,
@@ -76,63 +76,70 @@ public sealed class TtGamesNuRenderMeshBlockReader
         {
             cancellationToken.ThrowIfCancellationRequested();
             uint declaredSize = cursor.ReadUInt32($"vertex buffer {i} size");
-            if (declaredSize == 0)
-            {
-                vertexBuffers.Add(new(i, 0, 0, 0, 0, 0, cursor.Position, 0,
-                    Array.Empty<TtGamesNuVertexAttribute>()));
-                continue;
-            }
-
-            uint flags = cursor.ReadUInt32($"vertex buffer {i} flags");
-            uint vertexCount = cursor.ReadUInt32($"vertex buffer {i} vertex count");
-            ValidateCount(vertexCount, MaximumVertexCount, $"vertex buffer {i} vertex count");
-            cursor.ExpectFourCc("DXTV", $"vertex buffer {i} descriptor marker");
-            uint descriptorVersion = cursor.ReadUInt32($"vertex buffer {i} descriptor version");
-
-            var attributes = new List<TtGamesNuVertexAttribute>();
-            if (descriptorVersion <= 0x2D)
-            {
-                for (byte semantic = 0; semantic < 16; semantic++)
-                {
-                    byte type = cursor.ReadByte($"vertex buffer {i} attribute {semantic} type");
-                    byte offset = cursor.ReadByte($"vertex buffer {i} attribute {semantic} offset");
-                    attributes.Add(CreateAttribute(semantic, type, offset));
-                }
-            }
-            else
-            {
-                uint attributeCount = cursor.ReadUInt32($"vertex buffer {i} attribute count");
-                ValidateCount(attributeCount, MaximumAttributeCount, $"vertex buffer {i} attribute count");
-                for (int attributeIndex = 0; attributeIndex < attributeCount; attributeIndex++)
-                {
-                    byte semantic = cursor.ReadByte($"vertex buffer {i} attribute {attributeIndex} semantic");
-                    byte type = cursor.ReadByte($"vertex buffer {i} attribute {attributeIndex} type");
-                    byte offset = cursor.ReadByte($"vertex buffer {i} attribute {attributeIndex} offset");
-                    attributes.Add(CreateAttribute(semantic, type, offset));
-                }
-            }
-
-            cursor.Skip(6, $"vertex buffer {i} descriptor trailer");
+            uint flags = 0;
+            uint vertexCount = 0;
+            uint descriptorVersion = 0;
             int stride = 0;
-            foreach (TtGamesNuVertexAttribute attribute in attributes)
-            {
-                if (attribute.SizeBytes == 0)
-                    continue;
-                if (attribute.Offset != stride)
-                    throw new InvalidDataException(
-                        $"Vertex buffer {i} attribute {attribute.Semantic} starts at offset {attribute.Offset}, but the inspected sequential layout expects offset {stride}; its vertex stride cannot be inferred safely.");
-                stride = checked(stride + attribute.SizeBytes);
-            }
-            if (vertexCount > 0 && stride <= 0)
-                throw new InvalidDataException($"Vertex buffer {i} has vertices but no non-empty attributes.");
-
-            long payloadLength = checked((long)vertexCount * stride);
             long payloadOffset = cursor.Position;
-            cursor.Skip(payloadLength, $"vertex buffer {i} payload");
-            vertexBuffers.Add(new(i, declaredSize, flags, vertexCount, descriptorVersion,
-                stride, payloadOffset, payloadLength, attributes.AsReadOnly()));
-        }
+            long payloadLength = 0;
+            IReadOnlyList<TtGamesNuVertexAttribute> attributes = Array.Empty<TtGamesNuVertexAttribute>();
 
+            if (declaredSize != 0)
+            {
+                flags = cursor.ReadUInt32($"vertex buffer {i} flags");
+                vertexCount = cursor.ReadUInt32($"vertex buffer {i} vertex count");
+                ValidateCount(vertexCount, MaximumVertexCount, $"vertex buffer {i} vertex count");
+                cursor.ExpectFourCc("DXTV", $"vertex buffer {i} descriptor marker");
+                descriptorVersion = cursor.ReadUInt32($"vertex buffer {i} descriptor version");
+
+                var parsedAttributes = new List<TtGamesNuVertexAttribute>();
+                if (descriptorVersion <= 0x2D)
+                {
+                    for (byte semantic = 0; semantic < 16; semantic++)
+                    {
+                        byte type = cursor.ReadByte($"vertex buffer {i} attribute {semantic} type");
+                        byte offset = cursor.ReadByte($"vertex buffer {i} attribute {semantic} offset");
+                        parsedAttributes.Add(CreateAttribute(semantic, type, offset));
+                    }
+                }
+                else
+                {
+                    uint attributeCount = cursor.ReadUInt32($"vertex buffer {i} attribute count");
+                    ValidateCount(attributeCount, MaximumAttributeCount, $"vertex buffer {i} attribute count");
+                    for (int attributeIndex = 0; attributeIndex < attributeCount; attributeIndex++)
+                    {
+                        byte semantic = cursor.ReadByte($"vertex buffer {i} attribute {attributeIndex} semantic");
+                        byte type = cursor.ReadByte($"vertex buffer {i} attribute {attributeIndex} type");
+                        byte offset = cursor.ReadByte($"vertex buffer {i} attribute {attributeIndex} offset");
+                        parsedAttributes.Add(CreateAttribute(semantic, type, offset));
+                    }
+                }
+
+                cursor.Skip(6, $"vertex buffer {i} descriptor trailer");
+                foreach (TtGamesNuVertexAttribute attribute in parsedAttributes)
+                {
+                    if (attribute.SizeBytes == 0)
+                        continue;
+                    if (attribute.Offset != stride)
+                        throw new InvalidDataException(
+                            $"Vertex buffer {i} attribute {attribute.Semantic} starts at offset {attribute.Offset}, but the inspected sequential layout expects offset {stride}; its vertex stride cannot be inferred safely.");
+                    stride = checked(stride + attribute.SizeBytes);
+                }
+                if (vertexCount > 0 && stride <= 0)
+                    throw new InvalidDataException($"Vertex buffer {i} has vertices but no non-empty attributes.");
+
+                payloadLength = checked((long)vertexCount * stride);
+                payloadOffset = cursor.Position;
+                cursor.Skip(payloadLength, $"vertex buffer {i} payload");
+                attributes = parsedAttributes.AsReadOnly();
+            }
+
+            // NuRenderMeshVbArrayItem stores this field after every vertex buffer,
+            // including a zero-sized/empty buffer.
+            uint byteOffset = cursor.ReadUInt32($"vertex buffer {i} array-item byte offset");
+            vertexBuffers.Add(new(i, declaredSize, flags, vertexCount, descriptorVersion,
+                stride, payloadOffset, payloadLength, byteOffset, attributes));
+        }
         uint unknownBeforeIndices = cursor.ReadUInt32("word before index-buffer array");
         var indexBuffers = new List<TtGamesNuIndexBufferSummary>(checked((int)indexBufferCount));
         for (int i = 0; i < indexBufferCount; i++)
@@ -147,14 +154,14 @@ public sealed class TtGamesNuRenderMeshBlockReader
 
             uint flags = cursor.ReadUInt32($"index buffer {i} flags");
             uint count = cursor.ReadUInt32($"index buffer {i} index count");
-            uint elementSize = cursor.ReadUInt32($"index buffer {i} element size");
+            uint declaredElementSize = cursor.ReadUInt32($"index buffer {i} declared element-size field");
             ValidateCount(count, MaximumIndexCount, $"index buffer {i} index count");
-            if (elementSize is not (1 or 2 or 4))
-                throw new InvalidDataException($"Index buffer {i} declares unsupported element size {elementSize}; raw payload was not interpreted.");
-            long payloadLength = checked((long)count * elementSize);
+            // The inspected community reader consumes two bytes per index regardless
+            // of the declared field, whose semantics it does not establish.
+            long payloadLength = checked((long)count * 2);
             long payloadOffset = cursor.Position;
-            cursor.Skip(payloadLength, $"index buffer {i} payload");
-            indexBuffers.Add(new(i, declaredSize, flags, count, elementSize,
+            cursor.Skip(payloadLength, $"index buffer {i} raw payload (two bytes per index, provisional)");
+            indexBuffers.Add(new(i, declaredSize, flags, count, declaredElementSize,
                 payloadOffset, payloadLength));
         }
 
@@ -177,10 +184,11 @@ public sealed class TtGamesNuRenderMeshBlockReader
         {
             "Layout is inferred from the MIT TTGames Explorer Rebirth NuRenderMesh reader; it has not been validated against a retail LEGO Batman 3 sample.",
             "Vertex and index payload bytes are preserved by offset/length only. Their byte order and index decoding remain unresolved.",
-            "Index payload extents provisionally treat the declared index-size field as a byte width; the newer reference reader does not establish that field's exact semantics.",
+            "The declared index-size field is preserved without interpretation. The inspected community reader consumes two bytes per index, but its index decoding is explicitly unfinished; this reader bounds raw payloads using that observed two-byte read width only as a provisional cursor model.",
             "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established.",
             "The preceding word is treated as the outer MESH block byte extent by this experimental reader; that boundary convention is not confirmed against a retail sample.",
-            "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed."
+            "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed.",
+            "Each vertex-buffer array item includes a following byte-offset word, including for empty buffers; the word is preserved but its reference/relocation semantics are unresolved."
         };
         if (trailingBytes > 0)
             warnings.Add($"The parsed NuRenderMesh fields leave {trailingBytes:N0} trailing byte(s) inside the declared outer MESH block.");
