@@ -209,7 +209,16 @@ public static class TtGamesMeshAfAssetSceneAdapter
         if (stream.Length != inventory.SourceBytes || stream.Length is <= 0 or > MaximumSourceBytes)
             throw new InvalidDataException("Source length changed or exceeds the MESH 0xAF AssetScene limit.");
         byte[] source = new byte[checked((int)stream.Length)];
-        stream.ReadExactly(source);
+        int sourceOffset = 0;
+        while (sourceOffset < source.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = stream.Read(source, sourceOffset,
+                Math.Min(128 * 1024, source.Length - sourceOffset));
+            if (read == 0)
+                throw new EndOfStreamException("Source ended while reading the MESH 0xAF AssetScene input.");
+            sourceOffset += read;
+        }
         string actualHash = Convert.ToHexString(SHA256.HashData(source));
         if (!actualHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Source SHA-256 changed after the GHG/GSC inventory was created.");
