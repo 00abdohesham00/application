@@ -757,6 +757,23 @@ f 1 2 3
     Check("AssetScene BC batch verifier rejects unreported files in its published output directory",
         unexpectedBlockFileRejected);
 
+    string cancelledBlockBatchRoot = Path.Combine(temp, "asset-scene-xenos-block-cancelled");
+    string cancelledBlockSceneRoot = Path.Combine(
+        cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(cancelledBlockSceneRoot);
+    File.Copy(blockBatchScenePath,
+        Path.Combine(cancelledBlockSceneRoot, Path.GetFileName(blockBatchScenePath)));
+    bool blockBatchCancellationObserved = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosBlockTextureBatchService().Convert(
+            cancelledBlockBatchRoot, Xbox360TextureEndianMode.None, new CancellationToken(true));
+    }
+    catch (OperationCanceledException) { blockBatchCancellationObserved = true; }
+    Check("AssetScene BC batch honors pre-cancellation without publishing output",
+        blockBatchCancellationObserved &&
+        !Directory.Exists(Path.Combine(cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetSceneXenosBlockTextures")));
+
 }
 finally { Directory.Delete(temp, true); }
 
