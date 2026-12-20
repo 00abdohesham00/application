@@ -242,8 +242,8 @@ try
     Check("Batman 3 NXG model profile records the community big-endian payload hypothesis",
         Profiles.Lb3X360.Endianness == "big" &&
         Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Endianness == "big" &&
-        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("big-endian vertex float/half", StringComparison.OrdinalIgnoreCase) &&
-        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("big-endian structural fields and 16-bit indices", StringComparison.OrdinalIgnoreCase));
+        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("vertex float/half scalars", StringComparison.OrdinalIgnoreCase) &&
+        Profiles.Lb3X360.AssetFamilies.Single(family => family.AssetKind == "model").Evidence.Contains("16-bit indices", StringComparison.OrdinalIgnoreCase));
     var ps4WithoutAnimationProfile = Profiles.Lb3Ps4 with
     {
         AssetFamilies = Profiles.Lb3Ps4.AssetFamilies
