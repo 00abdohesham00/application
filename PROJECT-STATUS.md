@@ -1508,3 +1508,8 @@ The declared index-size field is used provisionally as a byte width only to boun
 Added a non-destructive per-part index diagnostic to the experimental MESH 0xAF point-cloud workflow. The diagnostic reports raw-value min/max, potential 0xFFFF restart-value count, values fitting the part-local and source-vertex-window ranges, values outside both candidate ranges, and index-count modulo three. The OBJ includes these findings as comments for inspection alongside its point cloud.
 
 The diagnostic deliberately does not apply a base-vertex offset, remove 0xFFFF, infer primitive topology, or emit faces. Overlapping candidate ranges are reported as ambiguous. Synthetic tests cover overlapping and source-window-only evidence plus count mismatch rejection. This is not retail-game validation and does not establish a production index convention.
+
+
+### Opaque MESHAF part-region preservation milestone (2026-12-20)
+
+The opt-in DX11 and NXG MESH 0xAF readers now retain each part's opaque byte-region source offset in addition to its declared length. The raw-payload ZIP exporter archives non-empty per-part regions with parser/marker/part identity, source range and SHA-256 manifest metadata. Synthetic tests verify exact DX11 and NXG bytes and offsets. The bytes remain uninterpreted; no conversion semantics are claimed.
