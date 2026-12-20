@@ -50,7 +50,7 @@ public sealed record TtGamesDx11MeshAfPart(
     int Index, uint UnknownLeadingWord,
     IReadOnlyList<int> VertexListIds, int IndexListId,
     uint IndexOffset, uint IndexCount, uint VertexOffset, uint VertexCount,
-    uint UnknownByteRegionLength, long RelativePositionOffset,
+    long UnknownByteRegionOffset, uint UnknownByteRegionLength, long RelativePositionOffset,
     long RelativePositionLength, uint RelativePositionListCount);
 
 public sealed record TtGamesDx11MeshAfSummary(
@@ -182,6 +182,7 @@ public sealed class TtGamesDx11MeshAfReader
             if (unknownByteRegionLength > MaximumPayloadBytes)
                 throw new InvalidDataException(
                     $"Part {partIndex} byte-region length {unknownByteRegionLength:N0} exceeds the {MaximumPayloadBytes:N0}-byte limit.");
+            long unknownByteRegionOffset = cursor.Position;
             cursor.Skip(unknownByteRegionLength, $"part {partIndex} byte region");
             if (unknownByteRegionLength > 0)
                 referenceCounter = IncrementReferenceCounter(referenceCounter, 1);
@@ -208,7 +209,7 @@ public sealed class TtGamesDx11MeshAfReader
             parts.Add(new TtGamesDx11MeshAfPart(
                 partIndex, unknownLeadingWord, partVertexListIds.AsReadOnly(), indexListId,
                 indexOffset, drawIndexCount, vertexOffset, drawVertexCount,
-                unknownByteRegionLength, relativePositionOffset, relativePositionLength,
+                unknownByteRegionOffset, unknownByteRegionLength, relativePositionOffset, relativePositionLength,
                 relativePositionListCount));
         }
 
