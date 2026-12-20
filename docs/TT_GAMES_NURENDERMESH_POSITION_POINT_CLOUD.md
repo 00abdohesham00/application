@@ -2,7 +2,7 @@
 
 ## Scope
 
-The GHG/GSC inventory window has an opt-in NuRenderMesh-style MESH reader for candidate versions `>= 0xAD`. This follow-up adds a separate experimental export action for vertex buffers whose descriptor contains exactly one `Position` attribute (semantic `0`) with type `Float3` (type `3`).
+The GHG/GSC inventory window has an opt-in NuRenderMesh-style MESH reader for candidate versions `>= 0xAD`. This follow-up adds a separate experimental export action for vertex buffers whose descriptor contains exactly one `Position` attribute (semantic `0`) with type `Float3` (type `3`) or `Float4` (type `4`).
 
 The exporter writes OBJ vertex records and point elements only. It does not emit faces, consume index buffers, infer primitive topology, attach materials, decode normals/UVs/skin data, apply transforms, or convert coordinate systems/units. The exported values are a diagnostic point cloud, not an imported AssetScene mesh and not a target-ready Xbox 360 asset.
 
