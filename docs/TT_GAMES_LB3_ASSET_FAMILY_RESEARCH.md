@@ -19,11 +19,11 @@ The profiles therefore describe asset families separately:
 
 | Asset kind | PS4 source profile | Xbox 360 target profile | Confidence |
 |---|---|---|---|
-| Models | DX11 GHG/GSC, little-endian hypothesis | NXG GHG/GSC, big-endian hypothesis | Hypothesis; no retail sample verified |
+| Models | DX11 GHG/GSC, byte order unknown | NXG GHG/GSC, big-endian hypothesis | Hypothesis; no retail sample verified |
 | Animations | NXG animation; byte order unknown | NXG animation; byte order unknown | Hypothesis; keep byte order unknown |
 | Texture sheets | NuTextureSheet v4 / DDS atlas | NuTextureSheet v4 / DDS atlas | Hypothesis; platform payload equivalence unverified |
 
-This distinction prevents the readiness report from treating the same-title engine family as proof that model, animation and texture assets are interchangeable. Profiles.Compare now reports the DX11-to-NXG model-family conversion and the model byte-order difference separately. It deliberately does not infer the animation byte order.
+This distinction prevents the readiness report from treating the same-title engine family as proof that model, animation and texture assets are interchangeable. Profiles.Compare reports the DX11-to-NXG model-family conversion. The PS4 DX11 model byte order is now left unknown because the decompiled DX11 reader uses BigEndianBitConverter for vertex/index reads while the community forum only says the order changed relative to NXG without stating direction. The target NXG big-endian entry is still hypothesis-level and must be checked against the Batman 3 Xbox 360 sample. Animation byte order remains unknown.
 
 References:
 - TTGames Workshop build notes: https://github.com/Loomirr/TTGames-Workshop/blob/main/builds/README.md
@@ -83,3 +83,8 @@ The GHG/GSC inspector catalogs candidate INFO, NTBL, BNDS, UMTL, LMDT, CPUS, DIS
 ## DX11 MESH 0xAF follow-up research
 
 See [TT_GAMES_DX11_MESH_AF_RESEARCH.md](TT_GAMES_DX11_MESH_AF_RESEARCH.md) for the community-decompiled DX11 reader's MESH 0xAF part/vertex-list layout, per-field mixed-endian observations, relative-position/animation caveats and safe parser requirements. This is reverse-engineering evidence only; it is not retail Batman 3 sample validation and no native model importer is implemented yet.
+
+
+## Byte-order evidence correction (2026-12-20)
+
+The first profile draft assigned little-endian to PS4 DX11 model data based on an over-interpretation of the forum discussion. That claim has been withdrawn. The public decompiled DX11 extractor routes structural values, vertex floats/halves and 16-bit indices through `BigEndianBitConverter`; the forum statement only says the DX11 vertex/index byte order changed relative to NXG and does not specify which direction. The PS4 DX11 model family therefore records byte order as `unknown` until a retail PS4 sample is examined. This avoids a false conversion recommendation in readiness reports.
