@@ -409,7 +409,7 @@ Check("index diagnostic report exports source-fingerprinted DX11 range evidence 
         JsonElement part = root.GetProperty("Parts")[0];
         JsonElement diagnostics = part.GetProperty("Diagnostics");
         if (result.PartCount != 1 || result.IndexValuesAnalyzed != 2 ||
-            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v2" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v3" ||
             root.GetProperty("SourceSha256").GetString() != inventory.SourceSha256 ||
             part.GetProperty("Parser").GetString() != "LegacyDX11MESHAF" ||
             part.GetProperty("IndexPayloadOffset").GetInt64() != 42 ||
@@ -470,7 +470,7 @@ Check("index diagnostic report includes NuRenderMesh width and byte-order hypoth
         JsonElement hypotheses = meshBlock.GetProperty("IndexInterpretations");
         if (result.PartCount != 0 || result.IndexValuesAnalyzed != 0 ||
             result.NuRenderMeshHypothesisCount != 4 ||
-            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v2" ||
+            root.GetProperty("Schema").GetString() != "ttgames-mesh-index-diagnostics.v3" ||
             meshBlock.GetProperty("MarkerOffset").GetInt64() != 4 ||
             meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 1 ||
             meshBlock.GetProperty("NonEmptyIndexBufferCount").GetInt32() != 1 ||
