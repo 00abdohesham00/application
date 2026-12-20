@@ -100,6 +100,10 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             throw new FileNotFoundException("Skeletal palette partition source was not found.", palettePath);
         FileSystemPathSafety.RejectReparsePoints(skeletonPath, "Skinned stream skeleton source");
         FileSystemPathSafety.RejectReparsePoints(palettePath, "Skinned stream palette source");
+        if (new FileInfo(skeletonPath).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal interchange source is outside the supported size limit.");
+        if (new FileInfo(palettePath).Length is <= 0 or > SkeletalPalettePartitionFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal palette source is outside the supported size limit.");
         FileSystemPathSafety.RejectReparsePoints(output, "Skinned stream output");
         if (IsWithin(output, skeletonPath) || IsWithin(output, palettePath))
             throw new InvalidOperationException("Skinned stream output cannot contain either source sidecar.");
@@ -242,6 +246,10 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                 throw new FileNotFoundException("The skeletal interchange or palette source sidecar is missing.");
             FileSystemPathSafety.RejectReparsePoints(skeletonPath, "Source-validated skeletal interchange");
             FileSystemPathSafety.RejectReparsePoints(palettePath, "Source-validated palette partition");
+            if (new FileInfo(skeletonPath).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+                throw new InvalidDataException("Source skeletal interchange is outside the supported size limit.");
+            if (new FileInfo(palettePath).Length is <= 0 or > SkeletalPalettePartitionFileService.MaximumFileBytes)
+                throw new InvalidDataException("Source palette partition is outside the supported size limit.");
 
             string skeletonHash = HashFile(skeletonPath, cancellationToken);
             string paletteHash = HashFile(palettePath, cancellationToken);
