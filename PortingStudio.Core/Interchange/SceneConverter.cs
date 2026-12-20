@@ -307,12 +307,18 @@ public static class SceneConverter
             textures.Add(new TextureAsset(ts.Id, st.Name, ProvFor(ts.Id, ts.Provenance), ts.Kind, ts.Format, ts.ColorSpace, ts.Alpha, ts.Layout, ts.Width, ts.Height, ts.Depth, ts.ArraySize, ts.Mips, data.ToArray()));
         }
         foreach (var st in scene.Textures.Where(t => !seenTex.Contains(t.Id)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Error(DiagnosticKind.Missing, "TEX-NO-PIXELS", st.Id, "SceneModel texture has no pixel data (no sidecar entry); it cannot be converted and no pixels were invented.");
+        }
 
         // ---- materials
         var msById = (sidecar?.Materials ?? Array.Empty<MaterialSidecar>()).ToDictionary(x => x.Id, StringComparer.Ordinal);
         foreach (var removed in msById.Keys.Where(k => !sceneMat.ContainsKey(k)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Info(DiagnosticKind.Discarded, "MAT-REMOVED", removed, "Material was removed from the SceneModel and is not part of the result.");
+        }
         foreach (var sm in scene.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -329,7 +335,10 @@ public static class SceneConverter
         // ---- skeletons
         var ssById = (sidecar?.Skeletons ?? Array.Empty<SkeletonSidecar>()).ToDictionary(x => x.Id, StringComparer.Ordinal);
         foreach (var removed in ssById.Keys.Where(k => !sceneSkl.ContainsKey(k)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Info(DiagnosticKind.Discarded, "SKL-REMOVED", removed, "Skeleton was removed from the SceneModel and is not part of the result.");
+        }
         foreach (var sk in scene.Skeletons)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -358,7 +367,10 @@ public static class SceneConverter
         // ---- animations
         var csById = (sidecar?.Clips ?? Array.Empty<ClipSidecar>()).ToDictionary(x => x.Id, StringComparer.Ordinal);
         foreach (var removed in csById.Keys.Where(k => !sceneAnm.ContainsKey(k)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             rep.Info(DiagnosticKind.Discarded, "ANM-REMOVED", removed, "Animation was removed from the SceneModel and is not part of the result.");
+        }
         foreach (var an in scene.Animations)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -388,7 +400,11 @@ public static class SceneConverter
             cancellationToken.ThrowIfCancellationRequested();
             var dead = materials[i].TextureSlots.Where(kv => !texIds.Contains(kv.Value)).Select(kv => kv.Key).ToList();
             if (dead.Count == 0) continue;
-            foreach (var slot in dead) rep.Warn(DiagnosticKind.Discarded, "REF-TEXTURE-DROPPED", materials[i].Id, $"Texture slot '{slot}' was dropped because its texture was not converted.");
+            foreach (var slot in dead)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                rep.Warn(DiagnosticKind.Discarded, "REF-TEXTURE-DROPPED", materials[i].Id, $"Texture slot '{slot}' was dropped because its texture was not converted.");
+            }
             materials[i] = materials[i] with { TextureSlots = materials[i].TextureSlots.Where(kv => texIds.Contains(kv.Value)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal) };
         }
         for (int i = 0; i < meshes.Count; i++)
@@ -407,7 +423,11 @@ public static class SceneConverter
             meshes[i] = m with { SubMeshes = subs, SkeletonId = skl };
         }
         foreach (var c in clips.Where(c => !sklIds.Contains(c.SkeletonId)).ToList())
-        { rep.Warn(DiagnosticKind.Discarded, "REF-CLIP-DROPPED", c.Id, $"Animation was dropped because skeleton '{c.SkeletonId}' was not converted."); clips.Remove(c); }
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            rep.Warn(DiagnosticKind.Discarded, "REF-CLIP-DROPPED", c.Id, $"Animation was dropped because skeleton '{c.SkeletonId}' was not converted.");
+            clips.Remove(c);
+        }
 
         var asset = new AssetScene
         {
