@@ -1216,3 +1216,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Conversion stages the complete output directory and publishes it only after every texture and descriptor has been written successfully. The verifier independently reconciles the source-scene inventory, source texture identity, package and per-mip hashes, descriptor fields, exact output-file inventory, and deterministic re-encoding.
 - Added a prepared-package regression fixture that converts a four-level BC1 mip chain, confirms an RGBA8 texture is reported as unsupported by this BC-only stage, and verifies the generated payload and descriptor.
 - This is a usable compressed-texture intermediate workflow. It still does not create native XPR/XG containers, packed mip tails, title-specific texture registration, or a runnable Xbox 360 game package.
+
+
+## 2026-12-20 — BC texture batch wired into the unified package pipeline
+
+- The unified prepared-package geometry pipeline now runs both the RGBA8/BGRA8 AssetScene tiled-surface stage and the separate BC1/BC2/BC3/BC5 block-surface stage when embedded AssetScene textures exist. Each stage keeps its own report, output directory and supported-format inventory; neither reinterprets the other's payloads.
+- The package-wide readiness auditor now independently verifies the BC batch report and reports missing BC batch reconciliation when its output directory exists without the report.
+- The WPF pipeline completion summary includes BC block-texture counts and bytes, and the stage description distinguishes pixel pitch from compressed block pitch.
+- The unified pipeline regression fixture now checks that an embedded RGBA8 texture is converted only by the RGBA8 stage and is explicitly skipped by the BC-only stage.
