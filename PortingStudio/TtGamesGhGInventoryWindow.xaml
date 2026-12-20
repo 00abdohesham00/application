@@ -18,7 +18,7 @@
                        FontSize="11" FontWeight="Bold"/>
             <TextBlock Text="Inspect GHG/GSC chunk markers and versions" FontSize="23"
                        FontWeight="Bold" Margin="0,5,0,0"/>
-            <TextBlock Text="Performs a bounded signature inventory for RESH, 02UN, TXGH, MESH and IVL5 markers. Ambiguous MESH 0xAF layouts can be tried through separate optional NuRenderMesh, DX11 and NXG diagnostics. Export validated raw buffers or supported position-only OBJ point clouds; no topology or faces are inferred."
+            <TextBlock Text="Performs a bounded signature inventory for RESH, 02UN, TXGH, MESH and IVL5 markers. Ambiguous MESH 0xAF layouts and newer NuRenderMesh-style MESH 0xAD+ candidates can be tried through separate optional diagnostics. Export raw buffers, candidate HSEM samples or supported position-only OBJ point clouds; no topology or faces are inferred."
                        Foreground="#B8C7DF" TextWrapping="Wrap" Margin="0,7,0,0"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#191F2B" CornerRadius="9"
@@ -44,9 +44,9 @@
                               Foreground="#E5C58A" Margin="0,6,8,0"
                               ToolTip="Optional target-side diagnostic only. NXG has different per-stream offsets and relative-position records; this does not decode geometry." Checked="InspectionOptions_Changed" Unchecked="InspectionOptions_Changed"/>
                     <CheckBox x:Name="NuRenderMeshAfCheckBox"
-                              Content="Also try the newer NuRenderMesh-style MESH 0xAF reader"
+                              Content="Also try the newer NuRenderMesh-style MESH 0xAD+ reader"
                               Foreground="#E5C58A" Margin="0,6,8,0"
-                              ToolTip="Optional diagnostic only. This is a third candidate layout; version 0xAF alone cannot select it." Checked="InspectionOptions_Changed" Unchecked="InspectionOptions_Changed"/>
+                              ToolTip="Optional diagnostic only for MESH versions 0xAD and newer. Its version coverage overlaps other layouts; version 0xAF alone cannot identify the correct parser." Checked="InspectionOptions_Changed" Unchecked="InspectionOptions_Changed"/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="Browse..."
                         Click="BrowseSource_Click" VerticalAlignment="Bottom"/>

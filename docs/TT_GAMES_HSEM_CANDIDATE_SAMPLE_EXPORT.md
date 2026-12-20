@@ -24,7 +24,7 @@ The candidate range is a parser hypothesis, not a certified TT Games chunk bound
 ## Suggested validation workflow
 
 1. Open a GHG/GSC file in the inventory window.
-2. Enable the optional NuRenderMesh-style MESH 0xAF reader if the candidate is version 0xAF, then inspect.
+2. Enable the optional NuRenderMesh-style MESH 0xAD+ reader for the candidate version, then inspect. This option also covers the ambiguous 0xAF version; version 0xAF alone does not identify the correct layout.
 3. Choose Export HSEM samples....
 4. Review manifest.json and inventory.json before sharing a candidate .bin file.
 5. Compare the candidate against the exact game, platform and build. Confirm the outer boundary, vertex/index counts, descriptor layout, byte order and draw metadata before implementing semantic decoding.
