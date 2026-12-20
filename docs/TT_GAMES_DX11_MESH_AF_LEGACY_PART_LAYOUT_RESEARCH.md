@@ -220,3 +220,10 @@ The archive is a forensic/interchange aid, not a model conversion. It preserves 
 The experimental position decoder now extracts only semantic ID 0 with type ID 3 (`vec3float`) from a validated vertex-list payload. It uses the observed Windows DX11 extractor behavior (`BitConverter.ToSingle`, little-endian on Windows) for legacy DX11 and the NXG extractor's `BigEndianBitConverter.ToSingle` for NXG. It honors the descriptor's byte offset and the list stride, validates the exact payload range and finite coordinates, and supports cancellation.
 
 This is intentionally narrower than a mesh importer. Half-float positions, `vec4float` position declarations, packed/mini attributes, normals, tangents, colors, UVs, skinning, index values, primitive topology, base-vertex rules, coordinate-system conversion and material assignment remain unsupported or unverified. Decoded positions retain source coordinates; the decoder does not guess axes, handedness or scale. Synthetic tests cover little-/big-endian vectors, nonzero offsets, unsupported half positions, truncated payloads and cancellation. Retail-sample validation is still required before treating these results as game-accurate geometry.
+
+
+## Raw 16-bit index-value decode milestone
+
+A separate experimental index decoder now reads the stored 16-bit values without applying any base-vertex adjustment: legacy DX11 follows the community reader's host-little-endian `BitConverter.ToUInt16` behavior on Windows, while NXG follows `BigEndianBitConverter.ToUInt16`. It validates the exact two-byte-per-index range, caps allocations, and supports cancellation. Synthetic tests verify both byte orders and preserve the sentinel value `0xFFFF`.
+
+The decoder deliberately does not turn these values into triangles. The legacy OBJ exporters use inconsistent index-base expressions for face construction versus color lookup, and no retail sample has established whether values are list-relative, part-relative, or require a base-vertex adjustment. Primitive topology and restart-index rules also remain unverified.
