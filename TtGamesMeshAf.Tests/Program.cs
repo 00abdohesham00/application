@@ -917,7 +917,7 @@ Check("NuRenderMesh position decoder supports Float4 attributes and preserves XY
     {
         Stride = 16,
         DataLength = 32,
-        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 2, 0, 8) }
     };
     TtGamesNuRenderMeshPositionBuffer decoded =
         TtGamesNuRenderMeshPositionDecoder.Decode(fixture, buffer);
