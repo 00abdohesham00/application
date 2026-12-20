@@ -318,8 +318,8 @@ public partial class MainWindow
 
             string[] outputs = report.Items.Select(item =>
                 item.PackageVerificationPassed
-                    ? $"{item.ArchivePath} -> {item.OutputPackageDirectory} | {item.PixelFormat} {item.Width}x{item.Height} | {item.MipCount:N0} mips | {item.TotalTiledBytes:N0} bytes | source replay passed"
-                    : $"{item.ArchivePath} | NOT PACKAGED | {item.Failure ?? "DDS structural or package verification failed"}").ToArray();
+                    ? $"{item.ArchivePath} -> {item.OutputPackageDirectory} | {item.PixelFormat} {item.Width}x{item.Height} | {item.MipCount:N0} mips | {item.TotalTiledBytes:N0} bytes | source replay passed | AssetScene: {(item.AssetSceneValidationPassed ? item.OutputAssetScenePath : item.AssetSceneFailure ?? "not imported")}"
+                    : $"{item.ArchivePath} | PACKAGE NOT VERIFIED | {item.Failure ?? "DDS structural or package verification failed"} | AssetScene: {(item.AssetSceneValidationPassed ? item.OutputAssetScenePath : item.AssetSceneFailure ?? "not imported")}").ToArray();
             string summary = string.Join(Environment.NewLine, new[]
             {
                 "VERIFIED ZIP DDS XENOS MIP PACKAGES",
@@ -328,21 +328,23 @@ public partial class MainWindow
                 $"Output directory: {destination}",
                 $"DDS content-signature candidates: {report.DdsCandidatesFound:N0}",
                 $"Packages verified against exported DDS sources: {report.PackagesVerified:N0}",
+                $"Typed AssetScene texture imports validated: {report.AssetSceneImportsPassed:N0}",
                 $"Mip levels packaged: {report.MipsPackaged:N0}",
                 $"Total tiled payload bytes: {report.TotalTiledBytes:N0}",
                 "",
                 "Per-file results:",
                 outputs.Length == 0 ? "No DDS candidates were packaged." : string.Join(Environment.NewLine, outputs),
                 "",
-                "Packages contain independently hashed BC1/BC2/BC3/BC5 mip payloads in Xenos tiled block order. They are intermediate asset data, not native Xbox 360 XPR/XG resources. Unsupported formats, cubemaps, arrays and volume textures are rejected rather than guessed.",
+                "Each supported DDS candidate can produce both a typed AssetScene texture (linear compressed mip bytes with unknown color/alpha semantics preserved) and independently hashed BC1/BC2/BC3/BC5 Xenos-tiled mip payloads. These are intermediate assets, not native Xbox 360 XPR/XG resources. Unsupported formats, signed BC4/BC5, cubemaps, arrays and volume textures are rejected rather than guessed.",
                 "",
                 $"Conversion evidence: {Path.Combine(destination, ZipArchiveDdsCandidateMipPackageService.ManifestFileName)}"
             });
             InspectionText.Text = summary;
             StatusText.Text = "ZIP DDS Xenos mip packaging complete";
-            FooterText.Text = $"Verified {report.PackagesVerified:N0}/{report.DdsCandidatesFound:N0} DDS packages with {report.MipsPackaged:N0} mip levels.";
+            FooterText.Text = $"Verified {report.PackagesVerified:N0}/{report.DdsCandidatesFound:N0} Xenos packages; AssetScene textures validated for {report.AssetSceneImportsPassed:N0}; {report.MipsPackaged:N0} mip levels packaged.";
             MessageBox.Show(this, summary, "ZIP DDS Xenos mip packaging", MessageBoxButton.OK,
-                report.PackagesVerified == report.DdsCandidatesFound
+                report.PackagesVerified == report.DdsCandidatesFound &&
+                report.AssetSceneImportsPassed == report.DdsCandidatesFound
                     ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         catch (OperationCanceledException)
