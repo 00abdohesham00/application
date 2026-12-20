@@ -340,8 +340,8 @@ Check("triangle candidate OBJ exporter preserves both index-base hypotheses as s
             !result.SourceSha256.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
             !obj.Contains("# Source SHA-256: " + inventory.SourceSha256, StringComparison.Ordinal) ||
             !obj.Contains("v 1 0 0", StringComparison.Ordinal) ||
-            obj.Split('\\n').Any(line => line.StartsWith("vn ", StringComparison.Ordinal)) ||
-            obj.Split('\\n').Any(line => line.StartsWith("vt ", StringComparison.Ordinal)) ||
+            obj.Split((char)10).Any(line => line.StartsWith("vn ", StringComparison.Ordinal)) ||
+            obj.Split((char)10).Any(line => line.StartsWith("vt ", StringComparison.Ordinal)) ||
             !obj.Contains("IndexBaseHypothesis=part-local", StringComparison.Ordinal) ||
             !obj.Contains("IndexBaseHypothesis=source-vertex-window", StringComparison.Ordinal) ||
             !obj.Contains("f 2 3 4", StringComparison.Ordinal) ||
