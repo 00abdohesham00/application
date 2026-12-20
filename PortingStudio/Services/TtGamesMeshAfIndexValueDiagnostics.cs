@@ -24,7 +24,7 @@ public static class TtGamesMeshAfIndexValueDiagnostics
 {
     public const ushort PotentialRestartValue = ushort.MaxValue;
 
-    public static TtGamesMeshAfIndexValueDiagnostics Analyze(
+    public static TtGamesMeshAfIndexValueDiagnosticSummary Analyze(
         TtGamesMeshAfPartDataCandidate candidate,
         CancellationToken cancellationToken = default)
     {
