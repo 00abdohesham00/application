@@ -98,6 +98,9 @@ public static class Profiles
             if (sourceFamily.Endianness != targetFamily.Endianness &&
                 sourceFamily.Endianness != "unknown" && targetFamily.Endianness != "unknown")
                 w.Add($"{sourceFamily.AssetKind} byte order differs ({sourceFamily.Endianness} -> {targetFamily.Endianness}); convert its multi-byte fields explicitly.");
+            if (string.Equals(sourceFamily.AssetKind, "model", StringComparison.OrdinalIgnoreCase) &&
+                (sourceFamily.Endianness == "mixed" || targetFamily.Endianness == "mixed"))
+                w.Add("Model byte order is field-specific in at least one profile; use per-field codecs rather than a blanket byte swap, and verify against paired retail samples.");
         }
         foreach (GameAssetFamilyProfile targetFamily in target.AssetFamilies)
         {
