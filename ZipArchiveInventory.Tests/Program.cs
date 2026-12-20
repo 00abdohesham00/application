@@ -11,13 +11,15 @@ try
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
     {
         using (var writer = new StreamWriter(zip.CreateEntry("textures/albedo.dds").Open())) writer.Write("fixture");
-        zip.CreateEntry("models/hero.glb");\n        zip.CreateEntry("textures/console.xpr2");
+        zip.CreateEntry("models/hero.glb");
+        zip.CreateEntry("textures/console.xpr2");
         zip.CreateEntry("models/");
         using (var writer = new StreamWriter(zip.CreateEntry("readme.txt").Open())) writer.Write("metadata only");
     }
     var safe = new ZipArchiveInventoryService().Inspect(safePath);
     Check("Inventories ordinary ZIP files and directories without extraction", safe.EntryCount == 5 && safe.FileCount == 4 && safe.DirectoryCount == 1 && safe.IsSafeToExtractAsListed &&
-        safe.AssetCandidates.Count == 3 && safe.AssetCandidates.Any(item => item.AssetFamily == "Texture") &&\n        safe.AssetCandidates.Any(item => item.AssetFamily == "Texture / Console package candidate") &&
+        safe.AssetCandidates.Count == 3 && safe.AssetCandidates.Any(item => item.AssetFamily == "Texture") &&
+        safe.AssetCandidates.Any(item => item.AssetFamily == "Texture / Console package candidate") &&
         safe.AssetCandidates.Any(item => item.AssetFamily == "Geometry / Model"));
 
     string hostilePath = Path.Combine(root, "hostile.zip");

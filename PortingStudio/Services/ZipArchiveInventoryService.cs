@@ -84,7 +84,8 @@ public sealed class ZipArchiveInventoryService
 
     private static string? CandidateFamily(string extension) => extension switch
     {
-        ".dds" or ".tga" or ".png" or ".jpg" or ".jpeg" or ".ktx" or ".ktx2" or ".bmp" or ".tif" or ".tiff" => "Texture",\n        ".xpr" or ".xpr2" => "Texture / Console package candidate",
+        ".dds" or ".tga" or ".png" or ".jpg" or ".jpeg" or ".ktx" or ".ktx2" or ".bmp" or ".tif" or ".tiff" => "Texture",
+        ".xpr" or ".xpr2" => "Texture / Console package candidate",
         ".obj" or ".fbx" or ".glb" or ".gltf" or ".dae" or ".psmb" or ".mesh" or ".ghg" or ".gsc" => "Geometry / Model",
         ".mtl" or ".mat" or ".mtlx" or ".material" => "Material",
         ".wav" or ".ogg" or ".wem" or ".bank" or ".at9" => "Audio",
