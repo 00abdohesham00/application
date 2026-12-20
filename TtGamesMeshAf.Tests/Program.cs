@@ -890,10 +890,14 @@ Check("NuRenderMesh position decoder honors a nonzero packed Position attribute 
     };
     TtGamesNuRenderMeshPositionBuffer decoded =
         TtGamesNuRenderMeshPositionDecoder.Decode(offsetFixture, buffer);
+    using var stream = new MemoryStream(offsetFixture, writable: false);
+    System.Numerics.Vector3[] streamed = TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+        stream, offsetFixture.Length, buffer).ToArray();
     if (decoded.Stride != 16 || decoded.PositionAttributeOffset != 4 ||
         decoded.Positions[0] != new System.Numerics.Vector3(1f, 2f, 3f) ||
-        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f))
-        throw new Exception("Decoder did not honor the nonzero Position descriptor offset.");
+        decoded.Positions[1] != new System.Numerics.Vector3(4f, 5f, 6f) ||
+        !streamed.SequenceEqual(decoded.Positions))
+        throw new Exception("Array or streaming decoder did not honor the nonzero Position descriptor offset.");
 });
 
 Check("NuRenderMesh streaming position decoder reads Float3 values without materializing a vertex array", () =>
