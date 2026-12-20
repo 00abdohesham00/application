@@ -1574,7 +1574,10 @@ f 1 2 3
 
     bool dx11RejectedNxgLayout = false;
     try { _ = new TtGamesDx11MeshAfReader().Read(nxgMeshAf, 0); }
-    catch (InvalidDataException or NotSupportedException) { dx11RejectedNxgLayout = true; }
+    catch (Exception ex) when (ex is InvalidDataException or NotSupportedException)
+    {
+        dx11RejectedNxgLayout = true;
+    }
     Check("DX11 MESH 0xAF reader rejects the distinct NXG vertex-list body layout",
         dx11RejectedNxgLayout &&
         nxgMeshAfSummary.Parts[0].VertexLists.Single().EffectiveVertexOffset == 1);
