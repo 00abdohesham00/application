@@ -55,7 +55,7 @@ try
     var verifiedExport = exportService.VerifyExport(candidateExportPath, safePath);
     Check("Verifies candidate export source provenance and every listed output hash", verifiedExport.ExportedFileCount == exportManifest.ExportedFileCount);
     string signatureArchivePath = Path.Combine(root, "signature-candidates.zip");
-    byte[] glbJson = Encoding.UTF8.GetBytes("{\\"asset\\":{\\"version\\":\\"2.0\\"}} ");
+    byte[] glbJson = Encoding.UTF8.GetBytes("{\"asset\":{\"version\":\"2.0\"}} ");
     byte[] validGlb = new byte[48];
     Encoding.ASCII.GetBytes("glTF").CopyTo(validGlb, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(validGlb.AsSpan(4, 4), 2);
