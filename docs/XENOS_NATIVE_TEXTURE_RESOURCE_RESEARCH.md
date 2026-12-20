@@ -118,3 +118,12 @@ This is why source DDS format names should not be treated as a complete Xbox 360
 - Xenia texture-fetch/resource interpretation: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_cache.cc
 
 Xenia is released under the BSD license. This project uses the files as references for research; this note does not copy source implementation code.
+
+
+## Prepared-package BC block-texture batch workflow
+
+The AssetScene BC1/BC2/BC3/BC5 encoder is now reachable through a dedicated prepared-package batch service. It scans validated AssetScene documents, converts supported linear 2D block-compressed textures, and writes .bc.xenos payloads with .layout.json sidecars. The report binds each result to the exact source scene and texture bytes and records per-mip dimensions, block pitch, byte ranges and SHA-256 values.
+
+Verification reopens the source scenes, reconciles the supported/unsupported texture inventory, checks output and per-mip hashes, validates the resource-layout descriptor and exact directory inventory, then deterministically re-encodes each source texture and compares the complete output. Publication uses a staging directory so a failed or cancelled batch does not leave a partially published result.
+
+The stage intentionally remains separate from the RGBA8 batch stage: BC block payloads retain their compressed source format and block geometry rather than being relabelled as RGBA pixels. Its output is still a verified tiled intermediate, not a native XPR/XG resource or evidence of game-runtime compatibility.
