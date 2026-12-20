@@ -241,8 +241,6 @@ public sealed class TtGamesNxgMeshAfReader
         _ = cursor.ReadUInt32($"NXG part {partIndex} new vertex-list unknown word 1");
         uint vertexCount = cursor.ReadUInt32($"NXG part {partIndex} new vertex-list vertex count");
         ValidateCount(vertexCount, MaximumVertexCount, $"NXG part {partIndex} vertex count");
-        _ = cursor.ReadUInt32($"NXG part {partIndex} new vertex-list body preamble");
-
         TtGamesNxgMeshAfVertexList parsed = ReadVertexListBody(
             ref cursor, referenceCounter, vertexCount, partIndex, slot, cancellationToken);
         uint rawByteOffset = cursor.ReadUInt32($"NXG part {partIndex} new vertex-list byte offset");
