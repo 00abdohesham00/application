@@ -19,7 +19,10 @@ public sealed record ZipArchiveGlbCandidateConversionItem(
     int TrianglesWritten,
     string? ConversionFailure,
     string? AssetSceneFailure,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    int MaterialsImported = 0,
+    int TexturesImported = 0,
+    string? OutputMaterialExtractionDirectory = null);
 
 public sealed record ZipArchiveGlbCandidateConversionManifest(
     string Schema,
@@ -28,7 +31,9 @@ public sealed record ZipArchiveGlbCandidateConversionManifest(
     int GlbCandidatesFound,
     int PsmbConversionsPassed,
     int AssetSceneImportsPassed,
-    IReadOnlyList<ZipArchiveGlbCandidateConversionItem> Items);
+    IReadOnlyList<ZipArchiveGlbCandidateConversionItem> Items,
+    int MaterialsImported = 0,
+    int TexturesImported = 0);
 
 /// <summary>
 /// Converts only provenance-verified ZIP-exported GLB candidates whose content
@@ -159,32 +164,51 @@ public sealed class ZipArchiveGlbCandidateConversionService
 
                 string auditRelative = outputRelative + ".json";
                 string? sceneRelative = null;
+                string? materialExtractionRelative = null;
                 bool scenePassed = false;
                 string? sceneFailure = null;
+                int materialsImported = 0;
+                int texturesImported = 0;
                 var warnings = new List<string>(conversion.Warnings);
                 try
                 {
                     AssetScenePsmBImportResult imported =
                         new AssetScenePsmBImporter().ImportToAssetScene(outputPsmb, cancellationToken);
+                    string materialExtractionPath = outputPsmb + ".glb-materials";
+                    GlbMaterialTextureExtractionResult extraction =
+                        new GlbMaterialTextureExtractor().Extract(sourceGlb, materialExtractionPath, cancellationToken);
+                    materialExtractionRelative = Path.GetRelativePath(staging, extraction.OutputDirectory).Replace('\\', '/');
+                    string candidateSha256 = exportManifest.Files.Single(item =>
+                        string.Equals(item.OutputPath, candidate.RelativePath, StringComparison.Ordinal)).Sha256;
+                    GlbMaterialAssetSceneImportResult enriched =
+                        new GlbMaterialAssetSceneAdapter().MergeFromExtraction(
+                            imported.Scene, extraction, candidate.RelativePath, candidateSha256, cancellationToken);
                     ValidationReport validation =
-                        AssetSceneValidator.Validate(imported.Scene, cancellationToken);
+                        AssetSceneValidator.Validate(enriched.Scene, cancellationToken);
                     if (!validation.IsValid)
-                        throw new InvalidDataException("AssetScene validation failed after PSMB import: " +
+                        throw new InvalidDataException("Material-enriched AssetScene validation failed: " +
                             string.Join("; ", validation.Findings.Where(item => item.Severity == Severity.Error)
                                 .Select(item => $"{item.RuleId} at {item.Location}: {item.Message}")));
-                    byte[] sceneBytes = AssetSceneJson.Serialize(imported.Scene, indented: true);
+                    byte[] sceneBytes = AssetSceneJson.Serialize(enriched.Scene, indented: true);
                     if (sceneBytes.LongLength > AssetSceneJson.DefaultMaxBytes)
-                        throw new InvalidDataException("Imported AssetScene JSON exceeds the 256 MiB persistence limit.");
+                        throw new InvalidDataException("Material-enriched AssetScene JSON exceeds the 256 MiB persistence limit.");
                     sceneRelative = outputRelative + ".assetscene.json";
                     string scenePath = Path.GetFullPath(Path.Combine(staging,
                         sceneRelative.Replace('/', Path.DirectorySeparatorChar)));
                     File.WriteAllBytes(scenePath, sceneBytes);
+                    if (!AssetSceneValidator.Validate(AssetSceneJson.Read(scenePath), cancellationToken).IsValid)
+                        throw new InvalidDataException("Material-enriched AssetScene JSON did not pass read-back validation.");
                     scenePassed = true;
+                    materialsImported = enriched.MaterialsImported;
+                    texturesImported = enriched.TexturesImported;
                     warnings.AddRange(imported.Warnings);
+                    warnings.AddRange(extraction.Warnings);
+                    warnings.AddRange(enriched.Warnings);
                 }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex) when (ex is InvalidDataException or IOException or
-                                           UnauthorizedAccessException or NotSupportedException or ArgumentException or OverflowException)
+                                           UnauthorizedAccessException or NotSupportedException or ArgumentException or
+                                           OverflowException or FormatException or JsonException)
                 {
                     sceneFailure = ex.Message;
                 }
@@ -197,7 +221,8 @@ public sealed class ZipArchiveGlbCandidateConversionService
                     conversion.GeometryImport.PrimitivesImported,
                     conversion.GeometryImport.VerticesWritten,
                     conversion.GeometryImport.TrianglesWritten,
-                    null, sceneFailure, warnings.Distinct(StringComparer.Ordinal).ToArray()));
+                    null, sceneFailure, warnings.Distinct(StringComparer.Ordinal).ToArray(),
+                    materialsImported, texturesImported, materialExtractionRelative));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -211,7 +236,9 @@ public sealed class ZipArchiveGlbCandidateConversionService
                 glbCandidates.Length,
                 items.Count(item => item.PsmbProductionReaderValidationPassed),
                 items.Count(item => item.AssetSceneValidationPassed),
-                items.AsReadOnly());
+                items.AsReadOnly(),
+                items.Sum(item => item.MaterialsImported),
+                items.Sum(item => item.TexturesImported));
             string reportJson = JsonSerializer.Serialize(report, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
