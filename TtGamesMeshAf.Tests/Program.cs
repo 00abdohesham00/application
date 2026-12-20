@@ -616,7 +616,7 @@ Check("raw-payload exporter rejects a changed source fingerprint without replaci
     finally { Directory.Delete(directory, recursive: true); }
 });
 
-Check("GHG/GSC inventory caps aggregate decoded INFO and NTBL metadata strings", () =>
+Check("GHG/GSC inventory caps aggregate decoded NTBL metadata strings", () =>
 {
     string directory = MakeTempDirectory();
     try
