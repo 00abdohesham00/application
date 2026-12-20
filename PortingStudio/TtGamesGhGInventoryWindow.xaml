@@ -83,10 +83,14 @@
                        Text="Limited position/index diagnostics only. No faces, complete mesh conversion or native Xbox 360 resources."
                        Foreground="#E5C58A" VerticalAlignment="Center"
                        TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+            <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
                 <Button x:Name="ExportRawPayloadsButton" Content="Export raw buffers..."
                         Click="ExportRawPayloads_Click" IsEnabled="False"
                         Background="#28634F" Margin="0,0,8,0"/>
+                <Button x:Name="ExportNuRenderMeshBlockSamplesButton" Content="Export HSEM samples..."
+                        Click="ExportNuRenderMeshBlockSamples_Click" IsEnabled="False"
+                        Background="#28634F" Margin="0,0,8,0"
+                        ToolTip="Packages bounded candidate HSEM byte ranges and an inventory manifest. The outer-size boundary remains provisional."/>
                 <Button x:Name="ExportPointCloudButton" Content="Export point cloud OBJ..."
                         Click="ExportPointCloud_Click" IsEnabled="False"
                         Background="#4B5576" Margin="0,0,8,0"/>
@@ -98,7 +102,7 @@
                         Background="#713C43" Margin="0,0,8,0"/>
                 <Button Content="Close" Click="Close_Click"
                         Background="#33415F" Margin="0"/>
-            </StackPanel>
+            </WrapPanel>
         </DockPanel>
     </Grid>
 </Window>

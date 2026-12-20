@@ -194,6 +194,58 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportNuRenderMeshBlockSamples_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Candidate HSEM sample archive (*.zip)|*.zip",
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-hsem-candidate-samples.zip"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text =
+            "Verifying the source SHA-256 and packaging bounded candidate HSEM ranges. The size-derived boundaries remain provisional...";
+        try
+        {
+            TtGamesNuRenderMeshBlockSampleSummary result = await Task.Run(
+                () => TtGamesNuRenderMeshBlockSampleExporter.Export(
+                    source, inventory, dialog.FileName, cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported {result.SampleCount:N0} candidate HSEM range(s) ({result.SampleBytes:N0} bytes) to {result.OutputPath}. " +
+                "The archive includes inventory.json and manifest.json; candidate boundaries are not certified chunk boundaries.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Candidate HSEM sample export cancelled. No partial archive was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Candidate HSEM sample export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
     private async void ExportNuRenderMeshPointCloud_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _lastInventory is not { } inventory)
@@ -258,6 +310,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         bool hadInventory = _lastInventory is not null;
         _lastInventory = null;
         ExportRawPayloadsButton.IsEnabled = false;
+        ExportNuRenderMeshBlockSamplesButton.IsEnabled = false;
         ExportPointCloudButton.IsEnabled = false;
         ExportNuRenderMeshPointCloudButton.IsEnabled = false;
         if (hadInventory)
@@ -328,6 +381,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         NuRenderMeshAfCheckBox.IsEnabled = !busy;
         ExportRawPayloadsButton.IsEnabled =
             !busy && _lastInventory is not null && HasRawPayloads(_lastInventory);
+        ExportNuRenderMeshBlockSamplesButton.IsEnabled =
+            !busy && _lastInventory is not null && _lastInventory.NuRenderMeshBlocks.Count > 0;
         ExportPointCloudButton.IsEnabled =
             !busy && _lastInventory is not null && HasPointCloudCandidates(_lastInventory);
         ExportNuRenderMeshPointCloudButton.IsEnabled =
