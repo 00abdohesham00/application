@@ -190,4 +190,118 @@ public static class TtGamesMeshAfAssetSceneAdapter
         return new TtGamesMeshAfAssetSceneImportResult(
             scene, candidateParts, meshes.Count, warnings.AsReadOnly());
     }
+
+    public static TtGamesMeshAfAssetSceneImportResult CreateFromInventory(
+        string sourcePath,
+        TtGamesGhGChunkInventory inventory,
+        string? gameProfileId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string fullPath = Path.GetFullPath(sourcePath);
+        if (!Path.GetFileName(fullPath).Equals(inventory.SourceFile, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Selected source filename does not match the GHG/GSC inventory.");
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "MESH 0xAF AssetScene source");
+        using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (stream.Length != inventory.SourceBytes || stream.Length is <= 0 or > MaximumSourceBytes)
+            throw new InvalidDataException("Source length changed or exceeds the MESH 0xAF AssetScene limit.");
+        byte[] source = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(source);
+        string actualHash = Convert.ToHexString(SHA256.HashData(source));
+        if (!actualHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Source SHA-256 changed after the GHG/GSC inventory was created.");
+
+        var candidates = new List<TtGamesMeshAfPartDataCandidate>();
+        var warnings = new List<string>();
+        foreach (TtGamesLegacyDx11MeshAfObservation observation in inventory.LegacyDx11MeshAfBlocks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (observation.Summary is not { } summary)
+            {
+                if (!string.IsNullOrWhiteSpace(observation.Warning))
+                    warnings.Add("DX11: " + observation.Warning);
+                continue;
+            }
+            foreach (TtGamesDx11MeshAfPart part in summary.Parts)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try { candidates.Add(TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(source, summary, part, cancellationToken)); }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException or InvalidOperationException)
+                { warnings.Add($"DX11 part {part.Index}: {ex.Message}"); }
+            }
+        }
+        foreach (TtGamesNxgMeshAfObservation observation in inventory.NxgMeshAfBlocks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (observation.Summary is not { } summary)
+            {
+                if (!string.IsNullOrWhiteSpace(observation.Warning))
+                    warnings.Add("NXG: " + observation.Warning);
+                continue;
+            }
+            foreach (TtGamesNxgMeshAfPart part in summary.Parts)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try { candidates.Add(TtGamesMeshAfPartDataCandidateBuilder.BuildNxg(source, summary, part, cancellationToken)); }
+                catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException or InvalidOperationException)
+                { warnings.Add($"NXG part {part.Index}: {ex.Message}"); }
+            }
+        }
+
+        TtGamesMeshAfAssetSceneImportResult result =
+            Create(source, Path.GetFileName(fullPath), candidates, gameProfileId, cancellationToken);
+        return result with { Warnings = warnings.Concat(result.Warnings).ToArray() };
+    }
+
+    public static TtGamesMeshAfAssetSceneImportResult ExportFromInventory(
+        string sourcePath,
+        TtGamesGhGChunkInventory inventory,
+        string outputPath,
+        string? gameProfileId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string sourceFullPath = Path.GetFullPath(sourcePath);
+        string outputFullPath = Path.GetFullPath(outputPath);
+        if (sourceFullPath.Equals(outputFullPath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("AssetScene output cannot overwrite its GHG/GSC source.");
+        if (!Path.GetExtension(outputFullPath).Equals(".json", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("AssetScene output must use the .json extension.");
+        string? directory = Path.GetDirectoryName(outputFullPath);
+        if (string.IsNullOrWhiteSpace(directory))
+            throw new InvalidDataException("AssetScene output has no parent directory.");
+        FileSystemPathSafety.RejectReparsePoints(directory, "MESH 0xAF AssetScene output directory");
+        Directory.CreateDirectory(directory);
+        FileSystemPathSafety.RejectReparsePoints(directory, "MESH 0xAF AssetScene output directory");
+        FileSystemPathSafety.RejectReparsePoints(outputFullPath, "MESH 0xAF AssetScene output file");
+
+        TtGamesMeshAfAssetSceneImportResult result =
+            CreateFromInventory(sourceFullPath, inventory, gameProfileId, cancellationToken);
+        byte[] json = AssetSceneJson.Serialize(result.Scene, indented: true);
+        if (json.LongLength > AssetSceneJson.DefaultMaxBytes)
+            throw new InvalidDataException("Serialized provisional AssetScene exceeds the 256 MiB JSON limit.");
+        string temporaryPath = Path.Combine(directory,
+            $".{Path.GetFileName(outputFullPath)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var output = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 128 * 1024, FileOptions.SequentialScan))
+                output.Write(json);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporaryPath, outputFullPath, overwrite: true);
+            return result;
+        }
+        catch
+        {
+            try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
+        }
+    }
 }

@@ -12,7 +12,7 @@
 - Provenance confidence is `Hypothesis`, with explicit warnings that retail geometry and Xbox 360 readiness have not been verified.
 - Normals, tangents, UVs, colors, skinning, materials, transforms and non-position vertex streams are not invented.
 
-The resulting scene is structurally validated with `AssetSceneValidator` before it is returned. A structurally valid scene is not evidence that the proprietary source interpretation is correct.
+The resulting scene is structurally validated with `AssetSceneValidator` before it is returned. The GHG/GSC inventory window exposes **Provisional AssetScene JSON...** to verify the source fingerprint, build the candidate scene, and write the JSON through a temporary file before publication. A structurally valid scene is not evidence that the proprietary source interpretation is correct.
 
 ## Limits
 

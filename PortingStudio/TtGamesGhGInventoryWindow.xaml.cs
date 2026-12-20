@@ -355,6 +355,59 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportAssetScene_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "AssetScene JSON (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-provisional-assetscene.json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text =
+            "Verifying the source SHA-256, building separate provisional meshes for competing index-base hypotheses, and validating the AssetScene...";
+        try
+        {
+            TtGamesMeshAfAssetSceneImportResult result = await Task.Run(
+                () => TtGamesMeshAfAssetSceneAdapter.ExportFromInventory(
+                    source, inventory, dialog.FileName, cancellationToken: cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported a structurally validated AssetScene with {result.Scene.Meshes.Count:N0} provisional mesh hypothesis(es) " +
+                $"from {result.CandidatePartCount:N0} candidate part(s) to {dialog.FileName}. " +
+                $"Warnings: {result.Warnings.Count:N0}. Provenance confidence remains Hypothesis; no retail geometry or Xbox 360 readiness is claimed.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Provisional AssetScene export cancelled. No partial JSON was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Provisional AssetScene export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
     private async void ExportNuRenderMeshPointCloud_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _lastInventory is not { } inventory)
@@ -423,6 +476,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         ExportNuRenderMeshBlockSamplesButton.IsEnabled = false;
         ExportPointCloudButton.IsEnabled = false;
         ExportNuRenderMeshPointCloudButton.IsEnabled = false;
+        ExportTriangleCandidatesButton.IsEnabled = false;
+        ExportAssetSceneButton.IsEnabled = false;
         if (hadInventory)
             StatusText.Text = "Source or parser options changed. Inspect again before exporting raw buffers or point clouds.";
     }
@@ -535,6 +590,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         ExportNuRenderMeshPointCloudButton.IsEnabled =
             !busy && _lastInventory is not null && HasNuRenderMeshPointCloudCandidates(_lastInventory);
         ExportTriangleCandidatesButton.IsEnabled =
+            !busy && _lastInventory is not null && HasTriangleCandidateParts(_lastInventory);
+        ExportAssetSceneButton.IsEnabled =
             !busy && _lastInventory is not null && HasTriangleCandidateParts(_lastInventory);
         CancelButton.IsEnabled = busy;
     }
