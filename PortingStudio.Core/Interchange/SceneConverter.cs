@@ -432,14 +432,29 @@ public static class SceneConverter
             if (!csById.TryGetValue(an.Id, out var side)) { rep.Error(DiagnosticKind.Missing, "ANM-NO-KEYS", an.Id, "No sidecar entry: key values are unavailable and cannot be approximated; animation not converted."); continue; }
             if (side.Channels.Count != an.Tracks.Count) { rep.Error(DiagnosticKind.Invalid, "ANM-SCENE-MISMATCH", an.Id, $"SceneModel has {an.Tracks.Count} tracks but the sidecar has {side.Channels.Count} channels."); continue; }
             var bones = sceneSkl[an.SkeletonId].Bones;
+            var boneIndices = new Dictionary<string, int>(bones.Count, StringComparer.Ordinal);
+            for (int boneIndex = 0; boneIndex < bones.Count; boneIndex++)
+            {
+                if ((boneIndex & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                boneIndices.Add(bones[boneIndex].Id, boneIndex);
+            }
             var channels = new List<AnimationChannel>(); bool ok = true;
             for (int i = 0; i < an.Tracks.Count && ok; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var tr = an.Tracks[i]; var ch = side.Channels[i];
-                int joint = bones.FindIndex(b => b.Id == tr.BoneId);
-                if (tr.KeyTimesSeconds.Count != ch.Times.Length || tr.KeyTimesSeconds.Where((t, k) => (float)t != ch.Times[k]).Any())
+                int joint = boneIndices.TryGetValue(tr.BoneId, out int resolvedJoint) ? resolvedJoint : -1;
+                bool timesMatch = tr.KeyTimesSeconds.Count == ch.Times.Length;
+                for (int key = 0; timesMatch && key < ch.Times.Length; key++)
+                {
+                    if ((key & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+                    if ((float)tr.KeyTimesSeconds[key] != ch.Times[key])
+                        timesMatch = false;
+                }
+                if (!timesMatch)
                 { rep.Error(DiagnosticKind.Invalid, "ANM-SCENE-MISMATCH", an.Id, $"Track {i} key times were edited and no longer match the sidecar key values; refusing to guess."); ok = false; break; }
+                if (joint < 0)
+                { rep.Error(DiagnosticKind.Invalid, "ANM-SCENE-MISMATCH", an.Id, $"Track {i} references a bone that does not exist in the skeleton."); ok = false; break; }
                 if (joint != ch.JointIndex) rep.Info(DiagnosticKind.Transformed, "ANM-BONE-EDITED", an.Id, $"Track {i} was re-targeted to bone index {joint}; the SceneModel value is used.");
                 channels.Add(ch with { JointIndex = joint });
             }
