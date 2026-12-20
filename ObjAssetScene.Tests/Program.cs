@@ -1423,6 +1423,18 @@ f 1 2 3
         legacyRelativeAuxiliaryDataSummary.FinalReferenceCounter == 12 &&
         legacyRelativeAuxiliaryDataSummary.ParsedEndOffset == legacyRelativeAuxiliaryDataMesh.Length);
 
+    byte[] legacyOversizedRelativeUnknownArray = legacyRelativeAuxiliaryDataMesh.ToArray();
+    int legacyUnknownCountOffset = checked((int)(
+        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionOffset + 28));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        legacyOversizedRelativeUnknownArray.AsSpan(legacyUnknownCountOffset, 4),
+        TtGamesDx11MeshAfReader.MaximumRelativeRecordCount + 1u);
+    bool legacyUnknownCountRejected = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(legacyOversizedRelativeUnknownArray, 0); }
+    catch (InvalidDataException) { legacyUnknownCountRejected = true; }
+    Check("Legacy DX11 MESH 0xAF bounds the trailing relative-position unknown-value array",
+        legacyUnknownCountRejected);
+
     byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
     {
         var bytes = new List<byte>();
