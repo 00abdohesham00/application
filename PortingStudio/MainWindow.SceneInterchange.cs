@@ -13,6 +13,12 @@ namespace PortingStudio;
 
 public partial class MainWindow
 {
+    protected override void OnInitialized(EventArgs e)
+    {
+        base.OnInitialized(e);
+        InitializeSceneInterchangeFeature();
+    }
+
     private CancellationTokenSource? _sceneInterchangeCancellation;
     private bool _sceneInterchangeFeatureInitialized;
 
