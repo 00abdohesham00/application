@@ -467,6 +467,35 @@ try
         "aggregate readiness audit detects package-manifest hash drift after animation tampering");
     File.WriteAllBytes(animationPayload, originalAnimationPayload);
 
+    string sourceAwareAnimationTamperDirectory = Path.Combine(
+        temporaryRoot, "source-aware-animation-tamper");
+    Directory.CreateDirectory(sourceAwareAnimationTamperDirectory);
+    string animationManifestPath = Path.Combine(
+        result.AnimationStreamDirectory!,
+        Xbox360SkeletalAnimationStreamPackageWriter.ManifestFileName);
+    string copiedAnimationManifestPath = Path.Combine(
+        sourceAwareAnimationTamperDirectory,
+        Xbox360SkeletalAnimationStreamPackageWriter.ManifestFileName);
+    string copiedAnimationPayloadPath = Path.Combine(
+        sourceAwareAnimationTamperDirectory,
+        Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName);
+    File.Copy(animationManifestPath, copiedAnimationManifestPath);
+    File.Copy(animationPayload, copiedAnimationPayloadPath);
+    byte[] sourceAwareAnimationPayload = File.ReadAllBytes(copiedAnimationPayloadPath);
+    BinaryPrimitives.WriteInt32LittleEndian(
+        sourceAwareAnimationPayload.AsSpan(28, 4), BitConverter.SingleToInt32Bits(0.75f));
+    File.WriteAllBytes(copiedAnimationPayloadPath, sourceAwareAnimationPayload);
+    JsonNode animationManifestNode = JsonNode.Parse(File.ReadAllText(copiedAnimationManifestPath))!;
+    animationManifestNode["payloadSha256"] =
+        Convert.ToHexString(SHA256.HashData(sourceAwareAnimationPayload));
+    File.WriteAllText(copiedAnimationManifestPath, animationManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360SkeletalAnimationStreamPackageWriter animationVerifier = new();
+    Assert(animationVerifier.Verify(sourceAwareAnimationTamperDirectory).IsValid &&
+        !animationVerifier.Verify(
+            sourceAwareAnimationTamperDirectory, result.InterchangePath).IsValid,
+        "source-aware animation verification rejects a changed finite keyframe even when its payload and manifest hashes are recalculated");
+
     SkeletalInterchangeLoadResult roundTrip =
         new SkeletalInterchangeFileService().Load(result.InterchangePath);
     Assert(roundTrip.Document.Mesh.Joints.Count == 1, "copied skeleton can be loaded");
