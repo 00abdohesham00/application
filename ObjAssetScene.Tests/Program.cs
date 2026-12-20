@@ -735,9 +735,10 @@ f 1 2 3
         alteredBlockPayloadRejected);
 
     string originalBlockLayout = File.ReadAllText(generatedBlockLayoutPath);
-    string alteredBlockLayout = originalBlockLayout.Replace(
-        blockBatchResult.Items.Single().OutputSha256.ToLowerInvariant(),
-        new string('0', 64), StringComparison.Ordinal);
+    var alteredBlockLayoutNode = System.Text.Json.Nodes.JsonNode.Parse(originalBlockLayout)!.AsObject();
+    alteredBlockLayoutNode["packageSha256"] = new string('0', 64);
+    string alteredBlockLayout = alteredBlockLayoutNode.ToJsonString(
+        new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     bool alteredBlockLayoutRejected = false;
     if (!string.Equals(alteredBlockLayout, originalBlockLayout, StringComparison.Ordinal))
     {
@@ -799,6 +800,8 @@ f 1 2 3
             Id = $"batch-{format}",
             Name = $"Batch {format} fixture",
             Format = format,
+            Width = 8,
+            Height = 8,
             Data = data,
             Mips = mips
         };
