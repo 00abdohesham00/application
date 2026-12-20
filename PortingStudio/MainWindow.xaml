@@ -627,7 +627,7 @@
                         Click="OpenTtGamesGhGInventory_Click"
                         VerticalAlignment="Center"
                         Background="#5B526F"
-                        ToolTip="Inventory bounded RESH, 02UN, TXGH, MESH and IVL5 markers and versions; does not decode geometry or convert models"/>
+                        ToolTip="Inventory bounded RESH, 02UN, TXGH, MESH and IVL5 markers; opt in to NuRenderMesh MESH >=0xAD raw-buffer inspection and diagnostic Position/Float3 point-cloud export. No faces or native model conversion are inferred."/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
