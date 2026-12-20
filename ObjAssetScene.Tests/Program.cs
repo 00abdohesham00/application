@@ -1562,6 +1562,21 @@ f 1 2 3
     Check("NXG MESH 0xAF reader rejects per-list byte offsets that cannot map to whole vertices",
         misalignedNxgOffsetRejected);
 
+    byte[] nxgPartOffsetOverride = nxgMeshAf.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        nxgPartOffsetOverride.AsSpan(nxgRawVertexOffsetField, 4), 13);
+    int nxgPartVertexOffsetField = checked((int)(
+        nxgMeshAfSummary.IndexLists.Single().DataOffset +
+        nxgMeshAfSummary.IndexLists.Single().DataLength + 8));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        nxgPartOffsetOverride.AsSpan(nxgPartVertexOffsetField, 4), 1);
+    TtGamesNxgMeshAfSummary nxgPartOffsetOverrideSummary =
+        new TtGamesNxgMeshAfReader().Read(nxgPartOffsetOverride, 0);
+    Check("NXG part-level vertex offset overrides per-list byte offsets as in the inspected extractor",
+        nxgPartOffsetOverrideSummary.Parts.All(part =>
+            part.PartVertexOffset == 1 &&
+            part.VertexLists.Single().EffectiveVertexOffset == 1));
+
     byte[] missingNxgReference = nxgMeshAf.ToArray();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
         missingNxgReference.AsSpan(nxgVertexReferenceIdOffset, 2), 99);
