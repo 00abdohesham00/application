@@ -22,6 +22,7 @@ public sealed record TtGamesGhGChunkInventory(
 {
     public IReadOnlyList<TtGamesGhGInfoBlock> InfoBlocks { get; init; } = Array.Empty<TtGamesGhGInfoBlock>();
     public IReadOnlyList<TtGamesGhGNameTableBlock> NameTables { get; init; } = Array.Empty<TtGamesGhGNameTableBlock>();
+    public IReadOnlyList<TtGamesNuRenderMeshBlockSummary> NuRenderMeshBlocks { get; init; } = Array.Empty<TtGamesNuRenderMeshBlockSummary>();
 }
 
 /// <summary>
@@ -142,6 +143,20 @@ public sealed class TtGamesGhGChunkInventoryReader
         var metadataWarnings = new List<string>();
         List<TtGamesGhGInfoBlock> infoBlocks = ReadInfoBlocks(data, markerOffsets["INFO"], metadataWarnings, cancellationToken);
         List<TtGamesGhGNameTableBlock> nameTables = ReadNameTables(data, markerOffsets["NTBL"], metadataWarnings, cancellationToken);
+        var nuRenderMeshBlocks = new List<TtGamesNuRenderMeshBlockSummary>();
+        var nuRenderMeshReader = new TtGamesNuRenderMeshBlockReader();
+        foreach (TtGamesGhGChunkObservation meshChunk in mesh.Where(item => item.Version >= 0xAD))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                nuRenderMeshBlocks.Add(nuRenderMeshReader.Read(data, meshChunk.MarkerOffset, cancellationToken));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or OverflowException)
+            {
+                metadataWarnings.Add($"Candidate MESH 0x{meshChunk.Version:X} at 0x{meshChunk.MarkerOffset:X} was not parsed as a bounded NuRenderMesh block: {ex.Message}");
+            }
+        }
 
         var warnings = new List<string>
         {
@@ -171,7 +186,8 @@ public sealed class TtGamesGhGChunkInventoryReader
             candidateChunks.AsReadOnly(), warnings.AsReadOnly())
         {
             InfoBlocks = infoBlocks.AsReadOnly(),
-            NameTables = nameTables.AsReadOnly()
+            NameTables = nameTables.AsReadOnly(),
+            NuRenderMeshBlocks = nuRenderMeshBlocks.AsReadOnly()
         };
     }
 
