@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace PortingStudio.Services;
 
@@ -118,6 +119,103 @@ public sealed class ZipArchiveCandidateExportService
         {
             if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
         }
+    }
+
+    public ZipArchiveCandidateExportManifest VerifyExport(string exportDirectory, string sourceArchivePath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(exportDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceArchivePath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string root = Path.GetFullPath(exportDirectory);
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException("ZIP candidate export directory was not found.");
+        FileSystemPathSafety.RejectReparsePoints(root, "ZIP candidate export directory");
+        string source = Path.GetFullPath(sourceArchivePath);
+        FileSystemPathSafety.RejectReparsePoints(source, "ZIP source archive");
+
+        string manifestPath = Path.Combine(root, "candidate-export-manifest.json");
+        if (!File.Exists(manifestPath)) throw new FileNotFoundException("Candidate export manifest was not found.", manifestPath);
+        FileSystemPathSafety.RejectReparsePoints(manifestPath, "ZIP candidate export manifest");
+        using var manifestStream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (manifestStream.Length <= 0 || manifestStream.Length > 64L * 1024 * 1024)
+            throw new InvalidDataException("Candidate export manifest has an invalid size.");
+        using JsonDocument json = JsonDocument.Parse(manifestStream, new JsonDocumentOptions { MaxDepth = 64 });
+        RejectDuplicateProperties(json.RootElement);
+        manifestStream.Position = 0;
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = false,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            MaxDepth = 64
+        };
+        ZipArchiveCandidateExportManifest? manifest = JsonSerializer.Deserialize<ZipArchiveCandidateExportManifest>(manifestStream, options);
+        if (manifest is null || manifest.Schema != ManifestSchema || manifest.Files is null ||
+            manifest.ExportedFileCount != manifest.Files.Count || manifest.Files.Count > ZipArchiveInventoryService.MaximumEntries ||
+            manifest.ExportedBytes < 0 || manifest.ExportedBytes > MaximumExportBytes ||
+            manifest.SourceArchiveSha256.Length != 64 || !manifest.SourceArchiveSha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("Candidate export manifest failed schema or structural validation.");
+
+        string sourceHash = ComputeSha256(source, cancellationToken);
+        if (!string.Equals(sourceHash, manifest.SourceArchiveSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Candidate export source archive SHA-256 does not match the selected archive.");
+        string prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var expectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long verifiedBytes = 0;
+        foreach (ZipArchiveCandidateExportFile item in manifest.Files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(item.OutputPath) || item.OutputPath.Contains('\\') ||
+                Path.IsPathRooted(item.OutputPath) || item.OutputPath.Split('/').Any(part => part is "" or "." or ".." || part.Contains(':')))
+                throw new InvalidDataException("Candidate export manifest contains an unsafe output path.");
+            string fullPath = Path.GetFullPath(Path.Combine(root, item.OutputPath.Replace('/', Path.DirectorySeparatorChar)));
+            if (!fullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || !expectedPaths.Add(item.OutputPath))
+                throw new InvalidDataException("Candidate export manifest contains an escaping or duplicate output path.");
+            if (!File.Exists(fullPath)) throw new FileNotFoundException("An exported candidate file is missing.", fullPath);
+            FileSystemPathSafety.RejectReparsePoints(fullPath, "Exported ZIP candidate");
+            using var file = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
+            if (file.Length != item.Bytes || item.Bytes < 0 || item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException($"Exported candidate size or manifest hash metadata is invalid: {item.OutputPath}");
+            string actualHash = ComputeSha256(file, cancellationToken);
+            if (!string.Equals(actualHash, item.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Exported candidate SHA-256 mismatch: {item.OutputPath}");
+            verifiedBytes = checked(verifiedBytes + item.Bytes);
+        }
+        if (verifiedBytes != manifest.ExportedBytes)
+            throw new InvalidDataException("Candidate export manifest aggregate byte count does not match its file records.");
+
+        var actualPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string filePath in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            FileSystemPathSafety.RejectReparsePoints(filePath, "Candidate export file");
+            string relative = Path.GetRelativePath(root, filePath).Replace(Path.DirectorySeparatorChar, '/');
+            if (!string.Equals(relative, "candidate-export-manifest.json", StringComparison.OrdinalIgnoreCase))
+                actualPaths.Add(relative);
+        }
+        if (!actualPaths.SetEquals(expectedPaths))
+            throw new InvalidDataException("Candidate export directory contains missing or unlisted files.");
+        return manifest;
+    }
+
+    private static void RejectDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name)) throw new InvalidDataException($"Duplicate JSON property '{property.Name}' in candidate export manifest.");
+                RejectDuplicateProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement item in element.EnumerateArray()) RejectDuplicateProperties(item);
+    }
+
+    private static string ComputeSha256(string path, CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
+        return ComputeSha256(stream, cancellationToken);
     }
 
     private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
