@@ -993,6 +993,7 @@ f 1 2 3
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ghgInventoryBytes.AsSpan(60, 4), 1);
     Encoding.ASCII.GetBytes("OFNI").CopyTo(ghgInventoryBytes, 68);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(ghgInventoryBytes.AsSpan(72, 4), 1);
+    Encoding.ASCII.GetBytes("ATEM").CopyTo(ghgInventoryBytes, 76);
     string ghgInventoryPath = Path.Combine(temp, "synthetic-ghg-inventory.GHG");
     File.WriteAllBytes(ghgInventoryPath, ghgInventoryBytes);
     TtGamesGhGChunkInventory ghgInventory =
@@ -1008,6 +1009,8 @@ f 1 2 3
         !ghgInventory.Ivl5Chunks.Single().VersionKnownToCommunityTooling &&
         ghgInventory.CandidateChunks.Single(item => item.FourCc == "INFO").Version == 1 &&
         ghgInventory.CandidateChunks.Single(item => item.FourCc == "INFO").MarkerOffset == 68 &&
+        ghgInventory.CandidateChunks.All(item => item.FourCc != "META") &&
+        ghgInventory.Warnings.Any(warning => warning.Contains("candidate marker(s) were too close to end-of-file", StringComparison.OrdinalIgnoreCase)) &&
         ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)) &&
         ghgInventory.Warnings.Any(warning => warning.Contains("does not validate chunk sizes", StringComparison.OrdinalIgnoreCase)));
 
