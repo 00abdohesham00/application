@@ -1573,9 +1573,10 @@ f 1 2 3
     TtGamesNxgMeshAfSummary nxgPartOffsetOverrideSummary =
         new TtGamesNxgMeshAfReader().Read(nxgPartOffsetOverride, 0);
     Check("NXG part-level vertex offset overrides per-list byte offsets as in the inspected extractor",
-        nxgPartOffsetOverrideSummary.Parts.All(part =>
-            part.PartVertexOffset == 1 &&
-            part.VertexLists.Single().EffectiveVertexOffset == 1));
+        nxgPartOffsetOverrideSummary.Parts[0].PartVertexOffset == 1 &&
+        nxgPartOffsetOverrideSummary.Parts[0].VertexLists.Single().EffectiveVertexOffset == 1 &&
+        nxgPartOffsetOverrideSummary.Parts[1].PartVertexOffset == 0 &&
+        nxgPartOffsetOverrideSummary.Parts[1].VertexLists.Single().EffectiveVertexOffset == 1);
 
     byte[] missingNxgReference = nxgMeshAf.ToArray();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
