@@ -398,7 +398,6 @@ try
     catch (Exception ex) { rollbackFailure = ex; }
     Assert(rollbackFailure is not null &&
         !Directory.Exists(rollbackBlockOutputDirectory) &&
-        Directory.Exists(validRollbackScene) == false &&
         File.Exists(validRollbackScene) &&
         File.Exists(invalidRollbackScene) &&
         !Directory.EnumerateDirectories(rollbackPreparationDirectory,
