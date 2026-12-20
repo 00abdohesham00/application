@@ -493,6 +493,15 @@ try
             finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL"),
         "aggregate readiness audit rejects generated DDS/TGA output directories whose batch reports are missing");
 
+    string orphanMaterialShaderOutputPackage = Path.Combine(temporaryRoot, "orphan-material-shader-output");
+    Directory.CreateDirectory(Path.Combine(orphanMaterialShaderOutputPackage,
+        "Xbox360-Preparation", "MaterialShaders"));
+    Xbox360PreparedPackageReadinessReport orphanMaterialShaderReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(orphanMaterialShaderOutputPackage);
+    Assert(orphanMaterialShaderReadiness.Findings.Any(finding =>
+        finding.Category == "Material-shader batch reconciliation" && finding.Status == "FAIL"),
+        "aggregate readiness audit rejects material-shader output directories whose batch report is missing");
+
     Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
 }
 finally
