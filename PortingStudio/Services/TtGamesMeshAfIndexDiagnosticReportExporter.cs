@@ -89,8 +89,10 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Index diagnostic output directory");
         FileSystemPathSafety.RejectReparsePoints(outputFullPath, "Index diagnostic output file");
 
-        byte[] sourceBytes = ReadAndVerifySource(
-            sourceFullPath, inventory, cancellationToken);
+        using var source = new FileStream(
+            sourceFullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.RandomAccess);
+        VerifySource(source, inventory, cancellationToken);
 
         var parts = new List<PartReport>();
         var warnings = new List<string>();
@@ -118,9 +120,15 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 }
                 try
                 {
+                    if (part.IndexCount > MaximumIndexValues - analyzedValues)
+                    {
+                        warnings.Add(
+                            $"DX11 MESHAF at 0x{summary.MarkerOffset:X}, part {part.Index}: index window skipped because it would exceed the {MaximumIndexValues:N0}-value report limit.");
+                        continue;
+                    }
                     TtGamesMeshAfPartIndexWindow window =
                         TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
-                            sourceBytes, summary, part, cancellationToken);
+                            source, inventory.SourceBytes, summary, part, cancellationToken);
                     TtGamesDx11MeshAfIndexList indexList = summary.IndexLists.Single(
                         item => item.Id == window.IndexListId);
                     AddPart("LegacyDX11MESHAF", summary.MarkerOffset, part.Index,
@@ -157,9 +165,15 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 }
                 try
                 {
+                    if (part.IndexCount > MaximumIndexValues - analyzedValues)
+                    {
+                        warnings.Add(
+                            $"NXG MESHAF at 0x{summary.MarkerOffset:X}, part {part.Index}: index window skipped because it would exceed the {MaximumIndexValues:N0}-value report limit.");
+                        continue;
+                    }
                     TtGamesMeshAfPartIndexWindow window =
                         TtGamesMeshAfIndexDecoder.DecodeNxgPartWindow(
-                            sourceBytes, summary, part, cancellationToken);
+                            source, inventory.SourceBytes, summary, part, cancellationToken);
                     TtGamesNxgMeshAfIndexList indexList = summary.IndexLists.Single(
                         item => item.Id == window.IndexListId);
                     AddPart("NXGMESHAF", summary.MarkerOffset, part.Index,
@@ -189,6 +203,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
             parts.AsReadOnly(),
             warnings.AsReadOnly());
 
+        VerifySource(source, inventory, cancellationToken);
         string temporaryPath = Path.Combine(
             outputDirectory, $".{Path.GetFileName(outputFullPath)}.{Guid.NewGuid():N}.tmp");
         try
@@ -197,6 +212,7 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
                 temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 JsonSerializer.Serialize(output, document, JsonOptions);
 
+            VerifySource(source, inventory, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, outputFullPath, overwrite: true);
             return new TtGamesMeshAfIndexDiagnosticReportSummary(
@@ -265,34 +281,32 @@ public static class TtGamesMeshAfIndexDiagnosticReportExporter
         }
     }
 
-    private static byte[] ReadAndVerifySource(
-        string sourcePath,
+    private static void VerifySource(
+        Stream source,
         TtGamesGhGChunkInventory inventory,
         CancellationToken cancellationToken)
     {
-        using var source = new FileStream(
-            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-            128 * 1024, FileOptions.SequentialScan);
+        if (!source.CanRead || !source.CanSeek)
+            throw new NotSupportedException("Index diagnostic export requires a readable, seekable source.");
         if (source.Length != inventory.SourceBytes)
             throw new InvalidDataException("Source file length changed after the inventory was created.");
 
-        var bytes = new byte[checked((int)source.Length)];
-        int offset = 0;
-        while (offset < bytes.Length)
+        source.Position = 0;
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int read = source.Read(bytes, offset, Math.Min(128 * 1024, bytes.Length - offset));
-            if (read == 0)
-                throw new EndOfStreamException("Source ended while loading index diagnostic input.");
-            offset += read;
+            hash.AppendData(buffer, 0, read);
         }
 
         if (source.Length != inventory.SourceBytes)
-            throw new IOException("Source file length changed while loading index diagnostic input.");
-        string sourceHash = Convert.ToHexString(SHA256.HashData(bytes));
+            throw new IOException("Source file length changed while verifying index diagnostic input.");
+        string sourceHash = Convert.ToHexString(hash.GetHashAndReset());
         if (!sourceHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Source file SHA-256 changed after the inventory was created.");
         cancellationToken.ThrowIfCancellationRequested();
-        return bytes;
+        source.Position = 0;
     }
 }
