@@ -1572,10 +1572,11 @@ f 1 2 3
         nxgMeshAfSummary.FinalReferenceCounter == 11 &&
         nxgMeshAfSummary.ParsedEndOffset == nxgMeshAf.Length);
 
-    TtGamesDx11MeshAfSummary dx11InterpretationOfNxg =
-        new TtGamesDx11MeshAfReader().Read(nxgMeshAf, 0);
-    Check("MESH 0xAF version alone cannot choose DX11 versus NXG vertex-offset semantics",
-        dx11InterpretationOfNxg.Parts[0].VertexOffset == 0 &&
+    bool dx11RejectedNxgLayout = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(nxgMeshAf, 0); }
+    catch (InvalidDataException or NotSupportedException) { dx11RejectedNxgLayout = true; }
+    Check("DX11 MESH 0xAF reader rejects the distinct NXG vertex-list body layout",
+        dx11RejectedNxgLayout &&
         nxgMeshAfSummary.Parts[0].VertexLists.Single().EffectiveVertexOffset == 1);
     
     byte[] misalignedNxgVertexOffset = nxgMeshAf.ToArray();
