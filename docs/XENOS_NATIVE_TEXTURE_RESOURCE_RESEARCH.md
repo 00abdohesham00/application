@@ -100,14 +100,24 @@ Xenia's format metadata distinguishes block width, block height and bits per pix
 
 This is why source DDS format names should not be treated as a complete Xbox 360 GPU format descriptor. BC block-byte preservation is useful intermediate work, but native format codes, channel interpretation and title-specific usage still need evidence.
 
+## AssetScene texture batch coverage
+
+The prepared-package workflow now has two separate AssetScene texture batch paths:
+
+- Linear RGBA8/BGRA8 2D textures are normalized to RGBA8, tiled per mip, independently untile/read-back verified, and emitted as .rgba8.xenos payloads.
+- Linear BC1/BC2/BC3/BC5 2D textures retain their block-compressed format, apply the explicitly selected endian mode, tile per mip using block geometry, page-align the resulting intermediate, and independently untile/read-back verify each level. Outputs use .bc.xenos.
+
+Both paths emit schema-v1 resource-layout sidecars with package identity and per-subresource offsets, extents, pitch and SHA-256. Their prepared-package verifiers validate source AssetScenes, strictly parse reports, reconcile the source texture inventory, verify package and per-mip hashes, reproduce outputs deterministically, and check exact output-file inventories. Reparse-point/path checks and bounded payload limits are enforced. The geometry pipeline invokes both batches, and the WPF workspace exposes a separate BC batch action with explicit endian selection and skipped-item reasons.
+
+These remain surface intermediates. BC6H/BC7, arrays, cubemaps, volumes, packed mip-tail serialization, native XPR/XG container generation and target-game runtime compatibility are not supported by these AssetScene batches.
+
 ## Recommended implementation sequence
 
-1. Keep the current TGA/DDS outputs explicitly labeled as intermediate tiled surfaces/packages.
-2. Add a strict, versioned Xenos resource-layout descriptor model that requires all dimensions, format, endian, tiling, mip and array/volume fields to be supplied or verified.
-3. Add independent calculations for per-subresource extents and allocation ranges, including 2D/3D alignment and separate base/mip regions.
-4. Implement packed mip tails only from verified reference layouts and dedicated fixtures.
-5. Research XPR/XG container headers and game-specific resource registration separately; do not assume a tiled payload plus a JSON manifest is a native resource.
-6. Validate against legally obtained reference assets and, ultimately, the target Xbox 360 runtime/emulator.
+1. Continue to keep all current TGA, DDS and AssetScene outputs explicitly labeled as intermediate tiled surfaces/packages.
+2. Expand the strict schema-v1 descriptor model only when new format/dimension fields have verified evidence and fixtures.
+3. Research native XPR/XG container headers, resource allocation, texture registration and title-specific metadata independently; do not assume a tiled payload plus a JSON manifest is a native resource.
+4. Revisit packed mip tails only after the required base/mip allocation and serialization semantics are established from trusted reference layouts.
+5. Validate any future native writer against legally obtained reference assets and, ultimately, the target Xbox 360 runtime/emulator.
 
 ## Public reference implementation
 
