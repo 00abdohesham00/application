@@ -1,3 +1,9 @@
+## 2026-12-20 — Per-part raw index-window extraction
+
+- Extended the DX11/NXG index decoder to resolve each part's referenced index-list ID and slice its declared `IndexOffset` / `IndexCount` window directly from the validated source range.
+- The result retains `VertexOffset` / `PartVertexOffset` as an un-applied hint alongside the raw values. Missing references and out-of-range draw windows are rejected; no topology, restart-index, or base-vertex interpretation is introduced.
+- Added synthetic tests for nonzero DX11/NXG part windows and out-of-range rejection. This is still a draw-range extraction primitive, not triangle generation.
+
 ## 2026-12-20 — Raw-payload archive stream-lifetime fix and successful CI
 
 - The first Windows run reached the new raw-payload tests and exposed that the previous ZIP entry stream remained open when the next entry was created. Replaced method-scope using declarations with explicit nested disposal scopes for every payload entry and the manifest stream.
