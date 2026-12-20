@@ -255,8 +255,11 @@ public sealed class TtGamesGhGChunkInventoryReader
             warnings.Add("No reversed MESH marker (HSEM) was found; this may be a non-mesh resource or an unsupported layout.");
         if (mesh.Any(item => !item.VersionKnownToCommunityTooling))
             warnings.Add("At least one MESH version is not in the community extraction-tool version list.");
-        if (mesh.Any(item => item.Version == 0xAF))
-            warnings.Add("MESH version 0xAF was reported by community DX11 extraction tooling; its presence alone does not prove a valid DX11 model.");
+        bool hasAmbiguousAf = mesh.Any(item => item.Version == 0xAF);
+        if (hasAmbiguousAf)
+            warnings.Add("MESH version 0xAF appears in multiple community-described DX11, NXG and NuRenderMesh layouts; its presence alone does not identify a platform or parser.");
+        if (hasAmbiguousAf && !includeLegacyDx11MeshAf && !includeNxgMeshAf && !includeNuRenderMeshAf)
+            warnings.Add("No MESH 0xAF layout parser was selected. Ambiguous 0xAF candidates are intentionally left unparsed by default.");
 
         if (includeLegacyDx11MeshAf)
             warnings.Add("The experimental legacy DX11 MESH 0xAF parser was explicitly enabled. Version 0xAF overlaps with the newer NuRenderMesh-style layout; a successful structural parse is not proof of the correct game/platform variant or decoded geometry.");
