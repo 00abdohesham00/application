@@ -1343,6 +1343,29 @@ f 1 2 3
     Check("Legacy DX11 MESH 0xAF reader rejects missing and forward vertex-list references",
         missingLegacyReferenceRejected);
 
+    byte[] oversizedLegacyReference = legacyDx11MeshAf.ToArray();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(
+        oversizedLegacyReference.AsSpan(legacyVertexReferenceIdOffset, 2), ushort.MaxValue);
+    bool oversizedLegacyReferenceRejected = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(oversizedLegacyReference, 0); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("signed 16-bit", StringComparison.OrdinalIgnoreCase))
+    { oversizedLegacyReferenceRejected = true; }
+    Check("Legacy DX11 MESH 0xAF reader enforces the positive signed 16-bit reference-ID range",
+        oversizedLegacyReferenceRejected);
+
+    byte[] invalidLegacyIndexRange = legacyDx11MeshAf.ToArray();
+    int legacyDrawIndexOffset = checked((int)(
+        legacyDx11Summary.IndexLists.Single().DataOffset +
+        legacyDx11Summary.IndexLists.Single().DataLength));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+        invalidLegacyIndexRange.AsSpan(legacyDrawIndexOffset, 4), 2);
+    bool invalidLegacyIndexRangeRejected = false;
+    try { _ = new TtGamesDx11MeshAfReader().Read(invalidLegacyIndexRange, 0); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("index range", StringComparison.OrdinalIgnoreCase))
+    { invalidLegacyIndexRangeRejected = true; }
+    Check("Legacy DX11 MESH 0xAF reader rejects draw index ranges outside the referenced list",
+        invalidLegacyIndexRangeRejected);
+
     bool truncatedLegacyMeshRejected = false;
     try { _ = new TtGamesDx11MeshAfReader().Read(legacyDx11MeshAf.AsSpan(0, legacyDx11MeshAf.Length - 1), 0); }
     catch (InvalidDataException) { truncatedLegacyMeshRejected = true; }
