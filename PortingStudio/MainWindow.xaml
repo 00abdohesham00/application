@@ -318,6 +318,26 @@
                     Background="#526B82"
                     ToolTip="Compare two previously saved and validated PKG fingerprint JSON reports without reopening or rehashing the original packages."/>
 
+            <Button x:Name="ConvertAssetSceneBlockTexturesButton"
+                    DockPanel.Dock="Right"
+                    Content="Convert AssetScene BC Textures"
+                    Click="ConvertAssetSceneBlockTextures_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#426B64"
+                    ToolTip="Convert explicitly described AssetScene BC1/BC2/BC3/BC5 textures into verified Xenos-tiled intermediates with per-mip hashes and resource-layout sidecars; not native XPR/XG output."/>
+            <Button x:Name="CancelAssetSceneBlockTexturesButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel BC Textures"
+                    Click="CancelAssetSceneBlockTextures_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel the staged AssetScene BC block-texture batch without modifying source scenes."/>
+
             <Button x:Name="AuditPreparedPackageButton"
                     DockPanel.Dock="Right"
                     Content="Audit Prepared Package"
