@@ -77,6 +77,8 @@ public sealed class Xbox360SkeletalAnimationStreamPackageWriter
         if (!File.Exists(source))
             throw new FileNotFoundException("Skeletal animation source was not found.", source);
         FileSystemPathSafety.RejectReparsePoints(source, "Skeletal animation source");
+        if (new FileInfo(source).Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal animation source is outside the supported size limit.");
         if (Directory.Exists(output) || File.Exists(output))
             throw new IOException("Animation-stream output already exists; choose a new directory.");
         string parent = Path.GetDirectoryName(output)
