@@ -158,7 +158,7 @@ public sealed class PreparedPackageDdsTextureBatchService
                         throw new InvalidDataException(
                             $"DDS combined Xenos resource package failed final identity reconciliation: {relative}: " +
                             string.Join("; ", assembledVerification.Errors.Take(16)));
-                    _ = Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken, source);
+                    _ = Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken);
 
                     long payloadBytes = verified.Mips.Sum(mip => mip.SizeBytes);
                     items.Add(new PreparedPackageDdsTextureItem(
