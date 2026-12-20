@@ -125,6 +125,54 @@ public partial class MainWindow
             string.IsNullOrWhiteSpace(value) ? "(not declared)" : value;
     }
 
+
+    private async void VerifyPkgSourceIntakeReport_Click(object sender, RoutedEventArgs e)
+    {
+        var reportDialog = new OpenFileDialog
+        {
+            Title = "Select a saved PS4 PKG source-intake JSON report",
+            Filter = "PKG source intake reports (*.json)|*.json",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (reportDialog.ShowDialog(this) != true)
+            return;
+
+        var packageDialog = new OpenFileDialog
+        {
+            Title = "Select the original PS4 PKG to re-verify",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (packageDialog.ShowDialog(this) != true)
+            return;
+
+        StatusText.Text = "Re-inspecting source PKG and verifying saved intake evidence...";
+        FooterText.Text = "The saved inventory is compared against a fresh bounded inspection; no encrypted content is decrypted.";
+        try
+        {
+            Ps4PkgSourceIntakeReport verified = await Task.Run(() =>
+                new Ps4PkgSourceIntakeReportFileService().VerifyAgainstPackage(
+                    reportDialog.FileName, packageDialog.FileName));
+            StatusText.Text = $"PKG intake report verified: {verified.Entries.Count:N0} entries";
+            FooterText.Text = "Saved source metadata matches the selected PKG's current bounded inventory.";
+            MessageBox.Show(this,
+                $"The saved intake report matches the selected package.\\n\\n" +
+                $"Entries: {verified.Entries.Count:N0}\\n" +
+                $"Content ID: {verified.Header.ContentId}\\n" +
+                $"Title: {verified.TitleMetadata?.Title ?? "(not declared)"}\\n" +
+                $"Title ID: {verified.TitleMetadata?.TitleId ?? "(not declared)"}",
+                "PKG source-intake verification", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG source-intake report verification failed";
+            MessageBox.Show(this, ex.Message, "PKG intake verification error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void CancelPkgSourceIntake_Click(object sender, RoutedEventArgs e)
     {
         _pkgSourceIntakeCancellation?.Cancel();
