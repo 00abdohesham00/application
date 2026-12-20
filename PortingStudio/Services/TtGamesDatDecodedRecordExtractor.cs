@@ -218,7 +218,8 @@ public sealed class TtGamesDatDecodedRecordExtractor
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "TT Games decoded-record staging cleanup"); }
             catch { /* Preserve the original extraction failure. */ }
             throw;
         }
