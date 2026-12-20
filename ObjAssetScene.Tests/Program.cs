@@ -1012,7 +1012,7 @@ f 1 2 3
         ghgInventory.CandidateChunks.All(item => item.FourCc != "META") &&
         ghgInventory.Warnings.Any(warning => warning.Contains("candidate marker(s) were too close to end-of-file", StringComparison.OrdinalIgnoreCase)) &&
         ghgInventory.SourceSha256 == Convert.ToHexString(SHA256.HashData(ghgInventoryBytes)) &&
-        ghgInventory.Warnings.Any(warning => warning.Contains("does not validate chunk sizes", StringComparison.OrdinalIgnoreCase)));
+        ghgInventory.Warnings.Any(warning => warning.Contains("does not parse every chunk", StringComparison.OrdinalIgnoreCase)));
 
     byte[] unknownGhgBytes = ghgInventoryBytes.ToArray();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(unknownGhgBytes.AsSpan(44, 4), 0xDE);
