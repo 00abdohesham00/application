@@ -189,7 +189,8 @@ public sealed class PortingSampleKitService
             }
             catch
             {
-                try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+                try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Sample-kit staging cleanup"); }
                 catch { /* Preserve the original failure. */ }
                 throw;
             }
