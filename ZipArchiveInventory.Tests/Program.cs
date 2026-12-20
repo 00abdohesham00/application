@@ -46,7 +46,8 @@ try
     try { _ = inventoryFiles.Read(duplicateJsonPath); }
     catch (InvalidDataException) { duplicateJsonRejected = true; }
     Check("Rejects duplicate JSON properties in saved ZIP inventories", duplicateJsonRejected);
-\n    string hostilePath = Path.Combine(root, "hostile.zip");
+
+    string hostilePath = Path.Combine(root, "hostile.zip");
     using (var stream = File.Create(hostilePath))
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
     {
