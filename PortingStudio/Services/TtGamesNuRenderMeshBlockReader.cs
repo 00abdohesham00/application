@@ -224,7 +224,11 @@ public sealed class TtGamesNuRenderMeshBlockReader
             cursor.Position, trailingBytes, warnings.AsReadOnly());
         IReadOnlyList<TtGamesNuIndexInterpretation> interpretations =
             TtGamesNuRenderMeshIndexDiagnostics.Analyze(source, summary, cancellationToken);
-        uint diagnosticVertexCount = vertexBuffers.SingleOrDefault(item => item.VertexCount > 0)?.VertexCount ?? 0;
+        int nonEmptyIndexCount = indexBuffers.Count(item => item.DeclaredSize != 0 && item.IndexCount != 0);
+        int nonEmptyVertexCount = vertexBuffers.Count(item => item.DeclaredSize != 0 && item.VertexCount != 0);
+        uint diagnosticVertexCount = nonEmptyVertexCount == 1
+            ? vertexBuffers.First(item => item.DeclaredSize != 0 && item.VertexCount != 0).VertexCount
+            : 0;
         foreach (TtGamesNuIndexInterpretation candidate in interpretations)
         {
             warnings.Add(
@@ -235,8 +239,6 @@ public sealed class TtGamesNuRenderMeshBlockReader
                 (candidate.ReadsBeyondProvisionalExtent ? " and reads beyond the current two-byte payload extent" : "") +
                 ". No index interpretation is selected.");
         }
-        int nonEmptyIndexCount = indexBuffers.Count(item => item.DeclaredSize != 0 && item.IndexCount != 0);
-        int nonEmptyVertexCount = vertexBuffers.Count(item => item.DeclaredSize != 0 && item.VertexCount != 0);
         if (nonEmptyIndexCount > 0 && nonEmptyVertexCount > 0 &&
             (nonEmptyIndexCount != 1 || nonEmptyVertexCount != 1))
             warnings.Add("Index width diagnostics were skipped because this block has multiple non-empty vertex/index buffers; buffer association and per-buffer cursor shifts are unresolved.");
