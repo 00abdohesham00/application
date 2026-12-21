@@ -384,10 +384,21 @@ namespace PortingStudio.Services
 
         private static bool IsWithin(string directory, string candidate)
         {
-            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)) +
-                Path.DirectorySeparatorChar;
-            string full = Path.GetFullPath(candidate);
-            return full.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+            string fullDirectory = Path.GetFullPath(directory);
+            string fullCandidate = Path.GetFullPath(candidate);
+            string relative = Path.GetRelativePath(fullDirectory, fullCandidate);
+
+            if (Path.IsPathRooted(relative))
+                return false;
+
+            if (relative == ".")
+                return true;
+
+            string parentPrefix = ".." + Path.DirectorySeparatorChar;
+            string alternateParentPrefix = ".." + Path.AltDirectorySeparatorChar;
+            return relative != ".." &&
+                !relative.StartsWith(parentPrefix, StringComparison.Ordinal) &&
+                !relative.StartsWith(alternateParentPrefix, StringComparison.Ordinal);
         }
     }
 }
