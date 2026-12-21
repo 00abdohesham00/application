@@ -131,7 +131,14 @@ public sealed class PreparedPackageDependencyGraphVerifier
         // Detect newly added files as well as missing/changed inventoried files.
         // The two generated reports are excluded because they are created after inventory.
         string graphRelativePath = Path.GetRelativePath(root, path).Replace('\\', '/');
+        const string expectedPlanRelativePath =
+            "Xbox360-Preparation/Dependencies/material-shader-translation-plan.json";
         string? planRelativePath = graph.MaterialShaderPlanRelativePath;
+        if (!string.Equals(planRelativePath, expectedPlanRelativePath, StringComparison.Ordinal))
+            AddIssue("Material shader plan path does not match the generated package-relative location.");
+        if (string.Equals(graphRelativePath, planRelativePath,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            AddIssue("Dependency graph and material shader plan cannot occupy the same package path.");
         var expectedInventory = new HashSet<string>(nodes.Keys,
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var actualInventory = new HashSet<string>(
