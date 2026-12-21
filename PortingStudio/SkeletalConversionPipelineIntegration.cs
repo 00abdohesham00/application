@@ -278,8 +278,15 @@ namespace PortingStudio.Services
                     manifest.SkinnedStreamManifestSha256, StringComparison.OrdinalIgnoreCase))
                     issues.Add("Skinned stream manifest SHA-256 does not match the pipeline manifest.");
 
+                SkeletalInterchangeLoadResult converted =
+                    new SkeletalInterchangeFileService().Load(convertedPath, cancellationToken);
+                if (converted.MeshReport.VertexCount != manifest.VertexCount ||
+                    converted.MeshReport.TriangleCount != manifest.TriangleCount ||
+                    converted.MeshReport.JointCount != manifest.JointCount)
+                    issues.Add("Converted skeletal counts do not match the pipeline manifest.");
                 SkeletalPalettePartitionLoadResult palette =
-                    new SkeletalPalettePartitionFileService().Load(palettePath, cancellationToken: cancellationToken);
+                    new SkeletalPalettePartitionFileService().Load(
+                        palettePath, converted.Document.Mesh, cancellationToken);
                 if (palette.VerifiedVertices != manifest.VertexCount ||
                     palette.VerifiedTriangles != manifest.TriangleCount ||
                     palette.VerifiedBatches != manifest.PaletteBatchCount)
@@ -297,7 +304,7 @@ namespace PortingStudio.Services
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                JsonException or InvalidDataException or ArgumentException or NotSupportedException)
+                JsonException or ArgumentException or NotSupportedException)
             {
                 issues.Add(ex.Message);
                 return new(false, issues, null, null);
