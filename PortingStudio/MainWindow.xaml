@@ -474,6 +474,15 @@
                     Margin="0,0,10,0"
                     Background="#386B78"
                     ToolTip="Generate a bounded dependency graph for OBJ/MTL textures, GLB images, skeletal sidecars and TT Games texture-sheet crops; writes reports into the selected package."/>
+            <Button x:Name="VerifyPreparedPackageDependencyGraphButton"
+                    DockPanel.Dock="Right"
+                    Content="Verify Dependency Graph"
+                    Click="VerifyPreparedPackageDependencyGraph_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#426B64"
+                    ToolTip="Reopen dependency-graph.json and verify inventoried files, sizes, resolved targets and material shader plan against the current package."/>
             <Button x:Name="CancelPreparedPackageDependencyGraphButton"
                     DockPanel.Dock="Right"
                     Content="Cancel Dependency Graph"
