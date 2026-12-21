@@ -94,6 +94,16 @@ try
     Check("Detects package files whose size changes after graph generation",
         !tampered.IsValid && tampered.Issues.Any(issue => issue.Contains("size changed", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] graphBeforeTamper = File.ReadAllBytes(result.OutputPath);
+    string graphText = System.Text.Encoding.UTF8.GetString(graphBeforeTamper);
+    string tamperedGraphText = graphText.Replace("textures/albedo.png", "textures/ghost.png", StringComparison.Ordinal);
+    File.WriteAllText(result.OutputPath, tamperedGraphText);
+    PreparedPackageDependencyGraphVerificationResult tamperedEdge =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.WriteAllBytes(result.OutputPath, graphBeforeTamper);
+    Check("Detects resolved edges that point to non-inventoried targets",
+        !tamperedEdge.IsValid && tamperedEdge.Issues.Any(issue => issue.Contains("not inventoried", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphHashBeforeRepeat = SHA256.HashData(File.ReadAllBytes(result.OutputPath));
     bool existingOutputRejected = false;
     try { _ = new PreparedPackageDependencyGraphService().AnalyzeAndWrite(root); }
