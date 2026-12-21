@@ -386,6 +386,29 @@ try
     Check("zero dimension rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Width = 0 })), "TEX-DIM"));
     Check("overlapping mips rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Mips = new[] { t0.Mips[0], t0.Mips[1] with { Offset = 8 } } })), "TEX-MIP-OVERLAP"));
     Check("BC1 4x4 block math", TextureMath.MipBytes(TextureFormat.Bc1, 4, 4, 1) == 8 && TextureMath.MipBytes(TextureFormat.Bc3, 5, 5, 1) == 64);
+    Check("all declared texture formats have explicit block sizing",
+        TextureMath.MipBytes(TextureFormat.R8, 4, 4, 1) == 16 &&
+        TextureMath.MipBytes(TextureFormat.Rg8, 4, 4, 1) == 32 &&
+        TextureMath.MipBytes(TextureFormat.Rgba8, 4, 4, 1) == 64 &&
+        TextureMath.MipBytes(TextureFormat.Bgra8, 4, 4, 1) == 64 &&
+        TextureMath.MipBytes(TextureFormat.Bc1, 4, 4, 1) == 8 &&
+        TextureMath.MipBytes(TextureFormat.Bc2, 4, 4, 1) == 16 &&
+        TextureMath.MipBytes(TextureFormat.Bc3, 4, 4, 1) == 16 &&
+        TextureMath.MipBytes(TextureFormat.Bc4, 4, 4, 1) == 8 &&
+        TextureMath.MipBytes(TextureFormat.Bc5, 4, 4, 1) == 16 &&
+        TextureMath.MipBytes(TextureFormat.Bc6h, 4, 4, 1) == 16 &&
+        TextureMath.MipBytes(TextureFormat.Bc7, 4, 4, 1) == 16);
+    Check("validator accepts declared BC2, BC5, BC6H and BC7 texture formats",
+        new[] { TextureFormat.Bc2, TextureFormat.Bc5, TextureFormat.Bc6h, TextureFormat.Bc7 }.All(format =>
+        {
+            var texture = t0 with
+            {
+                Format = format,
+                Mips = new[] { new MipLevel(0, 2, 2, 1, 0, 16) },
+                Data = new byte[16]
+            };
+            return AssetSceneValidator.Validate(WithTex(texture)).IsValid;
+        }));
     Check("texture mip sizing rejects zero and negative dimensions",
         TextureMath.MipBytes(TextureFormat.Rgba8, 0, 4, 1) == -1 &&
         TextureMath.MipBytes(TextureFormat.Rgba8, 4, -1, 1) == -1 &&

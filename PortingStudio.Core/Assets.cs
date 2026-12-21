@@ -83,6 +83,8 @@ public static class TextureMath
         TextureFormat.R8 => (1, 1, 1), TextureFormat.Rg8 => (1, 1, 2),
         TextureFormat.Rgba8 or TextureFormat.Bgra8 => (1, 1, 4),
         TextureFormat.Bc1 or TextureFormat.Bc4 => (4, 4, 8),
+        TextureFormat.Bc2 or TextureFormat.Bc3 or TextureFormat.Bc5 or
+        TextureFormat.Bc6h or TextureFormat.Bc7 => (4, 4, 16),
         _ => throw new ArgumentOutOfRangeException(nameof(f), f, "Unsupported texture format."),
     };
 
