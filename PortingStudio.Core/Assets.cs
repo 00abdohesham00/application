@@ -83,19 +83,23 @@ public static class TextureMath
         TextureFormat.R8 => (1, 1, 1), TextureFormat.Rg8 => (1, 1, 2),
         TextureFormat.Rgba8 or TextureFormat.Bgra8 => (1, 1, 4),
         TextureFormat.Bc1 or TextureFormat.Bc4 => (4, 4, 8),
-        _ => (4, 4, 16),
+        _ => throw new ArgumentOutOfRangeException(nameof(f), f, "Unsupported texture format."),
     };
 
-    /// <summary>Byte length of one mip surface with checked arithmetic; -1 on overflow.</summary>
+    /// <summary>Byte length of one mip surface with checked arithmetic; -1 for invalid dimensions or overflow.</summary>
     public static long MipBytes(TextureFormat f, int w, int h, int d)
     {
-        var (bw, bh, by) = BlockInfo(f);
+        if (w <= 0 || h <= 0 || d <= 0)
+            return -1;
+
+        var (bw, bh, bytesPerBlock) = BlockInfo(f);
         try
         {
             checked
             {
-                long bx = (w + bw - 1) / bw, byy = (h + bh - 1) / bh;
-                return bx * byy * Math.Max(1, d) * by;
+                long blocksWide = ((long)w + bw - 1) / bw;
+                long blocksHigh = ((long)h + bh - 1) / bh;
+                return blocksWide * blocksHigh * d * bytesPerBlock;
             }
         }
         catch (OverflowException) { return -1; }

@@ -386,6 +386,15 @@ try
     Check("zero dimension rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Width = 0 })), "TEX-DIM"));
     Check("overlapping mips rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Mips = new[] { t0.Mips[0], t0.Mips[1] with { Offset = 8 } } })), "TEX-MIP-OVERLAP"));
     Check("BC1 4x4 block math", TextureMath.MipBytes(TextureFormat.Bc1, 4, 4, 1) == 8 && TextureMath.MipBytes(TextureFormat.Bc3, 5, 5, 1) == 64);
+    Check("texture mip sizing rejects zero and negative dimensions",
+        TextureMath.MipBytes(TextureFormat.Rgba8, 0, 4, 1) == -1 &&
+        TextureMath.MipBytes(TextureFormat.Rgba8, 4, -1, 1) == -1 &&
+        TextureMath.MipBytes(TextureFormat.Rgba8, 4, 4, 0) == -1 &&
+        TextureMath.MipBytes(TextureFormat.Rgba8, 4, 4, -1) == -1);
+    Check("texture mip sizing handles maximum dimensions without signed addition overflow",
+        TextureMath.MipBytes(TextureFormat.Bc1, int.MaxValue, 1, 1) == -1);
+    Check("unknown texture formats are rejected instead of defaulting to a 16-byte block",
+        Throws<ArgumentOutOfRangeException>(() => TextureMath.MipBytes((TextureFormat)999, 4, 4, 1)));
     Check("non-linear layout produces a warning, not an error", AssetSceneValidator.Validate(WithTex(t0 with { Layout = MemoryLayout.XenosTiled })).Has("TEX-LAYOUT"));
     Check("pre-cancelled validation throws", Throws<OperationCanceledException>(() => AssetSceneValidator.Validate(good, new CancellationToken(true))));
 
