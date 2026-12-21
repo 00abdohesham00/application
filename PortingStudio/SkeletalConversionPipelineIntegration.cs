@@ -33,6 +33,12 @@ namespace PortingStudio.Services
         Xbox360SkinnedVertexStreamPackageResult SkinnedStreams,
         SkeletalConversionPipelineManifest Manifest);
 
+    public sealed record SkeletalConversionPipelineVerification(
+        bool IsValid,
+        IReadOnlyList<string> Issues,
+        SkeletalConversionPipelineManifest? Manifest,
+        Xbox360SkinnedVertexStreamVerification? StreamVerification);
+
     /// <summary>
     /// Runs neutral skeletal conversion, palette partitioning and verified
     /// application-defined vertex/index intermediate export as one staged,
@@ -198,6 +204,138 @@ namespace PortingStudio.Services
                 catch (UnauthorizedAccessException) { }
                 throw;
             }
+        }
+
+        public SkeletalConversionPipelineVerification Verify(
+            string outputDirectory,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+            cancellationToken.ThrowIfCancellationRequested();
+            var issues = new List<string>();
+            string root = Path.GetFullPath(outputDirectory);
+            if (!Directory.Exists(root))
+                return new(false, new[] { "Pipeline output directory does not exist." }, null, null);
+
+            try
+            {
+                FileSystemPathSafety.RejectReparsePoints(root, "Skeletal pipeline verification directory");
+                string manifestPath = Path.Combine(root, ManifestFileName);
+                if (!File.Exists(manifestPath))
+                    return new(false, new[] { "Pipeline manifest is missing." }, null, null);
+                FileSystemPathSafety.RejectReparsePoints(manifestPath, "Skeletal pipeline manifest");
+                var manifestInfo = new FileInfo(manifestPath);
+                if (manifestInfo.Length is <= 0 or > 1024 * 1024)
+                    return new(false, new[] { "Pipeline manifest size is outside the 1 MiB verification limit." }, null, null);
+
+                byte[] payload = File.ReadAllBytes(manifestPath);
+                using JsonDocument json = JsonDocument.Parse(payload, new JsonDocumentOptions { MaxDepth = 32 });
+                if (json.RootElement.ValueKind != JsonValueKind.Object ||
+                    HasDuplicateProperties(json.RootElement))
+                    return new(false, new[] { "Pipeline manifest JSON is not a unique-property object." }, null, null);
+
+                SkeletalConversionPipelineManifest? manifest =
+                    json.RootElement.Deserialize<SkeletalConversionPipelineManifest>(JsonOptions);
+                if (manifest is null || manifest.Schema != CurrentSchema ||
+                    !IsSha256(manifest.SourceSha256) ||
+                    !IsSha256(manifest.ConvertedSkeletalSha256) ||
+                    !IsSha256(manifest.PalettePartitionSha256) ||
+                    !IsSha256(manifest.SkinnedStreamManifestSha256) ||
+                    manifest.MaximumPaletteJoints is < 1 or > 75 ||
+                    manifest.VertexCount <= 0 || manifest.TriangleCount <= 0 ||
+                    manifest.JointCount <= 0 || manifest.PaletteBatchCount <= 0 ||
+                    manifest.Limitations is null || manifest.Limitations.Count == 0)
+                    return new(false, new[] { "Pipeline manifest schema or required integrity metadata is invalid." }, manifest, null);
+
+                if (!IsSafeLeafName(manifest.ConvertedSkeletalFile) ||
+                    !IsSafeLeafName(manifest.PalettePartitionFile) ||
+                    manifest.SkinnedStreamDirectory != "skinned-streams")
+                    return new(false, new[] { "Pipeline manifest contains an unsafe artifact path." }, manifest, null);
+
+                cancellationToken.ThrowIfCancellationRequested();
+                string convertedPath = Path.Combine(root, manifest.ConvertedSkeletalFile);
+                string palettePath = Path.Combine(root, manifest.PalettePartitionFile);
+                string streamDirectory = Path.Combine(root, manifest.SkinnedStreamDirectory);
+                string streamManifestPath = Path.Combine(
+                    streamDirectory, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
+                foreach (string file in new[] { convertedPath, palettePath, streamManifestPath })
+                {
+                    if (!File.Exists(file))
+                        issues.Add($"Required pipeline artifact is missing: {Path.GetFileName(file)}");
+                    else
+                        FileSystemPathSafety.RejectReparsePoints(file, "Skeletal pipeline artifact");
+                }
+
+                if (issues.Count > 0)
+                    return new(false, issues, manifest, null);
+                if (!string.Equals(HashFile(convertedPath, cancellationToken),
+                    manifest.ConvertedSkeletalSha256, StringComparison.OrdinalIgnoreCase))
+                    issues.Add("Converted skeletal interchange SHA-256 does not match the pipeline manifest.");
+                if (!string.Equals(HashFile(palettePath, cancellationToken),
+                    manifest.PalettePartitionSha256, StringComparison.OrdinalIgnoreCase))
+                    issues.Add("Palette partition SHA-256 does not match the pipeline manifest.");
+                if (!string.Equals(HashFile(streamManifestPath, cancellationToken),
+                    manifest.SkinnedStreamManifestSha256, StringComparison.OrdinalIgnoreCase))
+                    issues.Add("Skinned stream manifest SHA-256 does not match the pipeline manifest.");
+
+                SkeletalPalettePartitionLoadResult palette =
+                    new SkeletalPalettePartitionFileService().Load(palettePath, cancellationToken: cancellationToken);
+                if (palette.VerifiedVertices != manifest.VertexCount ||
+                    palette.VerifiedTriangles != manifest.TriangleCount ||
+                    palette.VerifiedBatches != manifest.PaletteBatchCount)
+                    issues.Add("Palette partition counts do not match the pipeline manifest.");
+
+                Xbox360SkinnedVertexStreamVerification streamVerification =
+                    new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamDirectory, cancellationToken);
+                if (!streamVerification.IsValid)
+                    issues.AddRange(streamVerification.Issues.Take(12));
+                if (streamVerification.VerticesVerified != manifest.VertexCount ||
+                    streamVerification.TrianglesVerified != manifest.TriangleCount)
+                    issues.Add("Skinned stream counts do not match the pipeline manifest.");
+
+                return new(issues.Count == 0, issues, manifest, streamVerification);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                JsonException or InvalidDataException or ArgumentException or NotSupportedException)
+            {
+                issues.Add(ex.Message);
+                return new(false, issues, null, null);
+            }
+        }
+
+        private static bool IsSafeLeafName(string value) =>
+            !string.IsNullOrWhiteSpace(value) &&
+            string.Equals(value, Path.GetFileName(value), StringComparison.Ordinal) &&
+            value is not "." and not "..";
+
+        private static bool IsSha256(string value) =>
+            value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+        private static bool HasDuplicateProperties(JsonElement root)
+        {
+            var pending = new Stack<JsonElement>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                JsonElement current = pending.Pop();
+                if (current.ValueKind == JsonValueKind.Object)
+                {
+                    var names = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (JsonProperty property in current.EnumerateObject())
+                    {
+                        if (!names.Add(property.Name))
+                            return true;
+                        pending.Push(property.Value);
+                    }
+                }
+                else if (current.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in current.EnumerateArray())
+                        pending.Push(item);
+                }
+            }
+            return false;
         }
 
         private static string HashFile(string path, CancellationToken cancellationToken)
