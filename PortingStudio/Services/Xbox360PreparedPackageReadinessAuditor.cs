@@ -81,6 +81,23 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
         }, "OBJ, MTL, texture references and supported skeletal sidecars passed semantic validation.");
 
+        string dependencyGraphPath = Path.Combine(root, "Xbox360-Preparation", "Dependencies", "dependency-graph.json");
+        if (File.Exists(dependencyGraphPath))
+        {
+            Run("Prepared-package dependency graph integrity", dependencyGraphPath, () =>
+            {
+                PreparedPackageDependencyGraphVerificationResult verification =
+                    new PreparedPackageDependencyGraphVerifier().Verify(root, cancellationToken: cancellationToken);
+                if (!verification.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, verification.Issues.Take(64)));
+            }, "Saved dependency graph nodes, current file sizes, resolved targets and shader planning metadata verified.");
+        }
+        else
+        {
+            Add("Prepared-package dependency graph integrity", dependencyGraphPath, "INFO",
+                "No saved prepared-package dependency graph was found; direct semantic validation still ran independently.");
+        }
+
         string preparedAssetSceneRoot = Path.Combine(root, "Xbox360-Preparation", "AssetScenes");
         bool preparedAssetSceneHasEmbeddedTextures = false;
         string[] assetSceneDocuments = files.Where(path =>
