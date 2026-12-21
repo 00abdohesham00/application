@@ -392,7 +392,9 @@ try
         TextureMath.MipBytes(TextureFormat.Rgba8, 4, 4, 0) == -1 &&
         TextureMath.MipBytes(TextureFormat.Rgba8, 4, 4, -1) == -1);
     Check("texture mip sizing handles maximum dimensions without signed addition overflow",
-        TextureMath.MipBytes(TextureFormat.Bc1, int.MaxValue, 1, 1) == -1);
+        TextureMath.MipBytes(TextureFormat.Bc1, int.MaxValue, 1, 1) == 4_294_967_296L);
+    Check("texture mip sizing reports long overflow for extreme volume dimensions",
+        TextureMath.MipBytes(TextureFormat.Bc7, int.MaxValue, int.MaxValue, int.MaxValue) == -1);
     Check("unknown texture formats are rejected instead of defaulting to a 16-byte block",
         Throws<ArgumentOutOfRangeException>(() => TextureMath.MipBytes((TextureFormat)999, 4, 4, 1)));
     Check("non-linear layout produces a warning, not an error", AssetSceneValidator.Validate(WithTex(t0 with { Layout = MemoryLayout.XenosTiled })).Has("TEX-LAYOUT"));
