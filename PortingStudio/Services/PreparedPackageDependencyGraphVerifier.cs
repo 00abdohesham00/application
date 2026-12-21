@@ -65,6 +65,9 @@ public sealed class PreparedPackageDependencyGraphVerifier
             if (issues.Count < MaximumIssues) issues.Add(message);
         }
 
+        if (!string.Equals(graph.PackageRootName, new DirectoryInfo(root).Name, StringComparison.Ordinal))
+            AddIssue("Graph package-root identity does not match the selected package directory.");
+
         var nodes = new Dictionary<string, PreparedPackageDependencyNode>(
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (PreparedPackageDependencyNode? node in graph.Nodes)
@@ -99,6 +102,57 @@ public sealed class PreparedPackageDependencyGraphVerifier
                 AddIssue($"Cannot safely verify node {node.RelativePath}: {ex.Message}");
             }
         }
+
+        // Detect newly added files as well as missing/changed inventoried files.
+        // The two generated reports are excluded because they are created after inventory.
+        string graphRelativePath = Path.GetRelativePath(root, path).Replace('\\', '/');
+        string? planRelativePath = graph.MaterialShaderPlanRelativePath;
+        var expectedInventory = new HashSet<string>(nodes.Keys,
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var actualInventory = new HashSet<string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(root);
+        while (pendingDirectories.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pendingDirectories.Pop();
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    AddIssue("Package inventory contains a symbolic link or reparse point.");
+                    continue;
+                }
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    pendingDirectories.Push(entry);
+                    continue;
+                }
+
+                string relative = Path.GetRelativePath(root, entry).Replace('\\', '/');
+                if (string.Equals(relative, graphRelativePath,
+                        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ||
+                    (!string.IsNullOrWhiteSpace(planRelativePath) &&
+                     string.Equals(relative, planRelativePath,
+                        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
+                    continue;
+                if (actualInventory.Count >= MaximumNodes)
+                {
+                    AddIssue("Current package inventory exceeds the 100,000-file verification limit.");
+                    pendingDirectories.Clear();
+                    break;
+                }
+                actualInventory.Add(relative);
+            }
+        }
+
+        foreach (string added in actualInventory.Except(expectedInventory))
+            AddIssue($"Package contains a file not present in the saved dependency graph: {added}");
+        foreach (string missing in expectedInventory.Except(actualInventory))
+            AddIssue($"Saved dependency graph inventories a file no longer present: {missing}");
 
         int resolved = 0, unresolved = 0;
         foreach (PreparedPackageDependencyEdge? edge in graph.Edges)
@@ -154,6 +208,21 @@ public sealed class PreparedPackageDependencyGraphVerifier
                             using JsonDocument plan = JsonDocument.Parse(File.ReadAllBytes(planPath),
                                 new JsonDocumentOptions { MaxDepth = 48 });
                             RejectDuplicateProperties(plan.RootElement, "$shaderPlan");
+                            JsonElement planRoot = plan.RootElement;
+                            if (planRoot.ValueKind != JsonValueKind.Object ||
+                                !planRoot.TryGetProperty("schema", out JsonElement planSchema) ||
+                                planSchema.GetString() != "PortingStudio.MaterialShaderTranslationPlan.v1" ||
+                                !planRoot.TryGetProperty("materialsPlanned", out JsonElement plannedCount) ||
+                                !plannedCount.TryGetInt32(out int materialsPlanned) ||
+                                !planRoot.TryGetProperty("materialsRequiringManualReview", out JsonElement reviewCount) ||
+                                !reviewCount.TryGetInt32(out int materialsRequiringReview) ||
+                                !planRoot.TryGetProperty("materials", out JsonElement materials) ||
+                                materials.ValueKind != JsonValueKind.Array ||
+                                materials.GetArrayLength() != materialsPlanned ||
+                                materialsPlanned != graph.MaterialsPlanned ||
+                                materialsRequiringReview != graph.MaterialsRequiringManualReview ||
+                                materialsRequiringReview < 0 || materialsRequiringReview > materialsPlanned)
+                                AddIssue("Material shader translation plan schema or aggregate counts do not match the dependency graph.");
                         }
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
