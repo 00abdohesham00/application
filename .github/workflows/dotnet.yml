@@ -59,6 +59,10 @@ jobs:
         run: dotnet build SkeletalPalettePartition.Tests/SkeletalPalettePartition.Tests.csproj --configuration Release
       - name: Run skeletal palette partition focused tests
         run: dotnet run --project SkeletalPalettePartition.Tests/SkeletalPalettePartition.Tests.csproj --configuration Release
+      - name: Build skeletal coordinate conversion focused tests
+        run: dotnet build SkeletalCoordinateConversion.Tests/SkeletalCoordinateConversion.Tests.csproj --configuration Release
+      - name: Run skeletal coordinate conversion focused tests
+        run: dotnet run --project SkeletalCoordinateConversion.Tests/SkeletalCoordinateConversion.Tests.csproj --configuration Release
       - name: Build prepared-package skeletal integration focused tests
         run: dotnet build PreparedPackageSkeletalIntegration.Tests/PreparedPackageSkeletalIntegration.Tests.csproj --configuration Release
       - name: Run prepared-package skeletal integration focused tests
