@@ -1,6 +1,6 @@
 # Prepared Package Dependency Graph
 
-The dependency graph is a read-only analysis of a prepared asset directory. It records file nodes and semantic edges, then writes a graph JSON file and a separate material shader translation plan under:
+The dependency graph is a read-only analysis of a prepared asset directory. The WPF **Build Dependency Graph** action selects the package folder and runs this analysis with cancellation support. It records file nodes and semantic edges, then writes a graph JSON file and a separate material shader translation plan under:
 
 - `Xbox360-Preparation/Dependencies/dependency-graph.json`
 - `Xbox360-Preparation/Dependencies/material-shader-translation-plan.json`
