@@ -228,7 +228,7 @@ namespace PortingStudio.Services
                 if (manifestInfo.Length is <= 0 or > 1024 * 1024)
                     return new(false, new[] { "Pipeline manifest size is outside the 1 MiB verification limit." }, null, null);
 
-                byte[] payload = File.ReadAllBytes(manifestPath);
+                byte[] payload = ReadBoundedManifest(manifestPath, cancellationToken);
                 using JsonDocument json = JsonDocument.Parse(payload, new JsonDocumentOptions { MaxDepth = 32 });
                 if (json.RootElement.ValueKind != JsonValueKind.Object ||
                     HasDuplicateProperties(json.RootElement))
@@ -329,6 +329,33 @@ namespace PortingStudio.Services
                 issues.Add(ex.Message);
                 return new(false, issues, null, null);
             }
+        }
+
+        private static byte[] ReadBoundedManifest(string path, CancellationToken cancellationToken)
+        {
+            const int maximumBytes = 1024 * 1024;
+            using var input = new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                32 * 1024, FileOptions.SequentialScan);
+            long initialLength = input.Length;
+            if (initialLength is <= 0 or > maximumBytes)
+                throw new InvalidDataException("Pipeline manifest size is outside the 1 MiB verification limit.");
+
+            using var output = new MemoryStream((int)initialLength);
+            byte[] buffer = new byte[32 * 1024];
+            int read;
+            while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (output.Length + read > maximumBytes)
+                    throw new InvalidDataException("Pipeline manifest exceeded the 1 MiB verification limit while being read.");
+                output.Write(buffer, 0, read);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (output.Length != initialLength)
+                throw new IOException("Pipeline manifest changed while it was being read.");
+            return output.ToArray();
         }
 
         private static bool IsSafeLeafName(string value) =>
