@@ -145,6 +145,19 @@ try
     Check("Detects resolved edges that point to non-inventoried targets",
         !tamperedEdge.IsValid && tamperedEdge.Issues.Any(issue => issue.Contains("not inventoried", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] graphBeforePlanPathTamper = File.ReadAllBytes(result.OutputPath);
+    string planPathTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforePlanPathTamper)
+        .Replace(
+            "\"MaterialShaderPlanRelativePath\": \"Xbox360-Preparation/Dependencies/material-shader-translation-plan.json\"",
+            "\"MaterialShaderPlanRelativePath\": \"textures/albedo.png\"", StringComparison.Ordinal);
+    File.WriteAllText(result.OutputPath, planPathTamperedText);
+    PreparedPackageDependencyGraphVerificationResult tamperedPlanPath =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.WriteAllBytes(result.OutputPath, graphBeforePlanPathTamper);
+    Check("Rejects a shader-plan path that could hide an inventoried package file",
+        !tamperedPlanPath.IsValid && tamperedPlanPath.Issues.Any(issue =>
+            issue.Contains("does not match the generated package-relative location", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphBeforeAuditTamper = File.ReadAllBytes(result.OutputPath);
     string auditTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforeAuditTamper)
         .Replace("textures/albedo.png", "textures/audit-missing.png", StringComparison.Ordinal);
