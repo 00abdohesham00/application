@@ -210,13 +210,13 @@ public sealed class PreparedPackageDependencyGraphVerifier
                             RejectDuplicateProperties(plan.RootElement, "$shaderPlan");
                             JsonElement planRoot = plan.RootElement;
                             if (planRoot.ValueKind != JsonValueKind.Object ||
-                                !planRoot.TryGetProperty("schema", out JsonElement planSchema) ||
+                                !planRoot.TryGetProperty("Schema", out JsonElement planSchema) ||
                                 planSchema.GetString() != "PortingStudio.MaterialShaderTranslationPlan.v1" ||
-                                !planRoot.TryGetProperty("materialsPlanned", out JsonElement plannedCount) ||
+                                !planRoot.TryGetProperty("MaterialsPlanned", out JsonElement plannedCount) ||
                                 !plannedCount.TryGetInt32(out int materialsPlanned) ||
-                                !planRoot.TryGetProperty("materialsRequiringManualReview", out JsonElement reviewCount) ||
+                                !planRoot.TryGetProperty("MaterialsRequiringManualReview", out JsonElement reviewCount) ||
                                 !reviewCount.TryGetInt32(out int materialsRequiringReview) ||
-                                !planRoot.TryGetProperty("materials", out JsonElement materials) ||
+                                !planRoot.TryGetProperty("Materials", out JsonElement materials) ||
                                 materials.ValueKind != JsonValueKind.Array ||
                                 materials.GetArrayLength() != materialsPlanned ||
                                 materialsPlanned != graph.MaterialsPlanned ||
