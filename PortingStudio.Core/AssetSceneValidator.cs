@@ -259,8 +259,14 @@ public static class AssetSceneValidator
         if (m.Streams.Count == 0) { r.Error("MSH-NO-STREAM", loc, "Mesh has no vertex streams."); return; }
         int vertexCount = m.Streams[0].VertexCount;
         bool havePos = false;
+        var streamIndices = new HashSet<int>();
+        var semanticIndices = new HashSet<(VertexSemantic Semantic, int Index)>();
         foreach (var s in m.Streams)
         {
+            if (s.Index < 0)
+                r.Error("MSH-STREAM-INDEX", $"{loc}/stream{s.Index}", "Vertex stream index must be non-negative.");
+            else if (!streamIndices.Add(s.Index))
+                r.Error("MSH-STREAM-DUP", $"{loc}/stream{s.Index}", $"Vertex stream index {s.Index} is declared more than once.");
             var sl = $"{loc}/stream{s.Index}";
             if (s.Data is null || s.Elements is null)
             {
@@ -282,6 +288,10 @@ public static class AssetSceneValidator
                     r.Error("MSH-ELEMENT-ENUM", sl, "Vertex element contains an unsupported semantic or storage format.");
                     continue;
                 }
+                if (e.SemanticIndex < 0)
+                    r.Error("MSH-SEMANTIC-INDEX", sl, $"Vertex semantic {e.Semantic} has a negative semantic index.");
+                else if (!semanticIndices.Add((e.Semantic, e.SemanticIndex)))
+                    r.Error("MSH-SEMANTIC-DUP", sl, $"Vertex semantic {e.Semantic}{e.SemanticIndex} is declared more than once across the mesh streams.");
                 bool fits = e.Offset >= 0 && (long)e.Offset + ElementFormats.SizeOf(e.Format) <= s.Stride;
                 if (!fits) r.Error("MSH-ELEMENT-RANGE", sl, $"Element {e.Semantic}{e.SemanticIndex} exceeds stride.");
                 if (e.Semantic == VertexSemantic.Position) { havePos = true; if (fits) CheckPositions(s, e, sl, r); }

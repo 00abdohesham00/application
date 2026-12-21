@@ -233,6 +233,23 @@ try
             "MSH-SUBMESH-TRI"));
     Check("stream data length mismatch rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with { Data = new byte[5] }, m0.Streams[1] } } } }), "MSH-DATA-LEN"));
     Check("element past stride rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with { Stride = 8, VertexCount = 3, Data = new byte[24] }, m0.Streams[1] } } } }), "MSH-ELEMENT-RANGE"));
+    Check("negative vertex stream index rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with { Index = -1 }, m0.Streams[1] } } }), "MSH-STREAM-INDEX"));
+    Check("duplicate vertex stream indices rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0], m0.Streams[1] with { Index = 0 } } } }), "MSH-STREAM-DUP"));
+    Check("negative vertex semantic index rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with
+        {
+            Elements = new[] { m0.Streams[0].Elements[0] with { SemanticIndex = -1 } }
+        }, m0.Streams[1] } } }), "MSH-SEMANTIC-INDEX"));
+    Check("duplicate vertex semantic/index across streams rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0], m0.Streams[1] with
+        {
+            Elements = new[] { new VertexElement(VertexSemantic.Position, 0, ElementFormat.Float3, 0) }
+        } } } }), "MSH-SEMANTIC-DUP"));
+    Check("distinct texture-coordinate semantic sets remain valid",
+        AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0], m0.Streams[1],
+            new VertexStream(2, 8, 3, new[] { new VertexElement(VertexSemantic.TexCoord, 1, ElementFormat.Float2, 0) }, new byte[24]) } } } }).IsValid);
     Check("mesh without position rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[1] }, SkeletonId = null } }, Clips = Array.Empty<AnimationClip>() }), "MSH-NO-POSITION"));
     var nan = (byte[])m0.Streams[0].Data.Clone(); BitConverter.GetBytes(float.NaN).CopyTo(nan, 0);
     Check("non-finite position rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with { Data = nan }, m0.Streams[1] } } } }), "MSH-NONFINITE"));
