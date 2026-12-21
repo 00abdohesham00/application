@@ -87,8 +87,8 @@ try
 
     byte[] graphBeforeDuplicate = File.ReadAllBytes(result.OutputPath);
     string duplicatePropertyText = System.Text.Encoding.UTF8.GetString(graphBeforeDuplicate)
-        .Replace("\\"Schema\\": \\"PortingStudio.PreparedPackageDependencyGraph.v1\\"",
-            "\\"Schema\\": \\"PortingStudio.PreparedPackageDependencyGraph.v1\\", \\"Schema\\": \\"PortingStudio.PreparedPackageDependencyGraph.v1\\"",
+        .Replace("\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\"",
+            "\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\", \"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\"",
             StringComparison.Ordinal);
     File.WriteAllText(result.OutputPath, duplicatePropertyText);
     bool duplicatePropertyRejected = false;
