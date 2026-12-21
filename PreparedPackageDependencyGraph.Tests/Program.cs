@@ -104,6 +104,18 @@ try
     Check("Detects resolved edges that point to non-inventoried targets",
         !tamperedEdge.IsValid && tamperedEdge.Issues.Any(issue => issue.Contains("not inventoried", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] graphBeforeAuditTamper = File.ReadAllBytes(result.OutputPath);
+    string auditTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforeAuditTamper)
+        .Replace("textures/albedo.png", "textures/audit-missing.png", StringComparison.Ordinal);
+    File.WriteAllText(result.OutputPath, auditTamperedText);
+    Xbox360PreparedPackageReadinessReport audit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(root);
+    File.WriteAllBytes(result.OutputPath, graphBeforeAuditTamper);
+    Check("Prepared-package readiness audit detects a stale dependency graph",
+        audit.Findings.Any(finding =>
+            finding.Category == "Prepared-package dependency graph integrity" &&
+            finding.Status == "FAIL"));
+
     byte[] graphHashBeforeRepeat = SHA256.HashData(File.ReadAllBytes(result.OutputPath));
     bool existingOutputRejected = false;
     try { _ = new PreparedPackageDependencyGraphService().AnalyzeAndWrite(root); }
