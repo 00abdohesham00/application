@@ -104,7 +104,9 @@ try
 
     byte[] graphBeforeTamper = File.ReadAllBytes(result.OutputPath);
     string graphText = System.Text.Encoding.UTF8.GetString(graphBeforeTamper);
-    string tamperedGraphText = graphText.Replace("textures/albedo.png", "textures/ghost.png", StringComparison.Ordinal);
+    string tamperedGraphText = graphText.Replace(
+        "\\"ResolvedTargetPath\\": \\"textures/albedo.png\\"",
+        "\\"ResolvedTargetPath\\": \\"textures/ghost.png\\"", StringComparison.Ordinal);
     File.WriteAllText(result.OutputPath, tamperedGraphText);
     PreparedPackageDependencyGraphVerificationResult tamperedEdge =
         new PreparedPackageDependencyGraphVerifier().Verify(root);
