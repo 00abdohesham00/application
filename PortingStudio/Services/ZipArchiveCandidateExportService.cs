@@ -163,7 +163,11 @@ public sealed class ZipArchiveCandidateExportService
             !manifest.SourceArchiveSha256.All(Uri.IsHexDigit))
             throw new InvalidDataException("Candidate export manifest failed schema or structural validation.");
 
-        string sourceHash = ComputeSha256(source, cancellationToken);
+        // Keep a read-only handle open for the entire source-to-export comparison.
+        // FileShare.Read prevents concurrent writers or replacement while verification runs.
+        using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            1024 * 1024, FileOptions.RandomAccess);
+        string sourceHash = ComputeSha256(sourceStream, cancellationToken);
         if (!string.Equals(sourceHash, manifest.SourceArchiveSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Candidate export source archive SHA-256 does not match the selected archive.");
 
@@ -180,8 +184,6 @@ public sealed class ZipArchiveCandidateExportService
         if (sourceCandidates.Count != manifest.Files.Count)
             throw new InvalidDataException("Candidate export manifest does not contain exactly the source archive's inventoried asset candidates.");
 
-        using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
-            1024 * 1024, FileOptions.RandomAccess);
         using var sourceZip = new ZipArchive(sourceStream, ZipArchiveMode.Read, leaveOpen: true);
         var sourceEntries = sourceZip.Entries.ToDictionary(
             item => item.FullName.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
