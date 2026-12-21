@@ -51,6 +51,7 @@ public partial class MainWindow
                 _skeletalInterchangeButton.Click += SkeletalInterchangeButton_Click;
                 AddNormalizeSkeletalInterchangeButton(toolbar);
                 AddSkeletalCoordinateConversionButton(toolbar);
+                AddSkeletalConversionPipelineButton(toolbar);
                 AddSkinnedGlbImportButton(toolbar);
                 AddAssetSceneExportButton(toolbar);
                 AddCancelAssetSceneExportButton(toolbar);
@@ -76,6 +77,7 @@ public partial class MainWindow
         toolbar.Children.Add(_skeletalInterchangeButton);
         AddNormalizeSkeletalInterchangeButton(toolbar);
         AddSkeletalCoordinateConversionButton(toolbar);
+                AddSkeletalConversionPipelineButton(toolbar);
         AddSkinnedGlbImportButton(toolbar);
         AddAssetSceneExportButton(toolbar);
         AddCancelAssetSceneExportButton(toolbar);
