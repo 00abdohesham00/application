@@ -164,22 +164,25 @@ f 1/1/1 2/2/1 3/3/1
             .Append(' ').Append(point.Z.ToString(System.Globalization.CultureInfo.InvariantCulture)).AppendLine();
     nonPlanarText.AppendLine("f 1 2 3 4");
     File.WriteAllText(nonPlanarPath, nonPlanarText.ToString());
-    ObjMeshData nonPlanarImport = new ObjMeshLoader().Load(nonPlanarPath);
+    bool nonPlanarRejected = false;
+    try { _ = new ObjMeshLoader().Load(nonPlanarPath); }
+    catch (InvalidDataException) { nonPlanarRejected = true; }
     Check("materially non-planar OBJ polygon is rejected rather than flattened during projection",
-        nonPlanarImport.Parts.Count == 0 &&
-        nonPlanarImport.Warnings.Any(w =>
-            w.Contains("could not be triangulated safely", StringComparison.OrdinalIgnoreCase)));
+        nonPlanarRejected);
 
     var selfIntersectingPolygon = new (double X, double Y)[]
     {
         (0, 0), (2, 2), (0, 2), (2, 0)
     };
-    ObjMeshData selfIntersectingImport = new ObjMeshLoader().Load(
-        WritePolygon("self-intersecting", selfIntersectingPolygon));
-    Check("self-intersecting OBJ polygon is rejected with a warning",
-        selfIntersectingImport.Parts.Count == 0 &&
-        selfIntersectingImport.Warnings.Any(w =>
-            w.Contains("could not be triangulated safely", StringComparison.OrdinalIgnoreCase)));
+    bool selfIntersectingRejected = false;
+    try
+    {
+        _ = new ObjMeshLoader().Load(
+            WritePolygon("self-intersecting", selfIntersectingPolygon));
+    }
+    catch (InvalidDataException) { selfIntersectingRejected = true; }
+    Check("self-intersecting OBJ polygon is rejected instead of producing partial geometry",
+        selfIntersectingRejected);
 
     bool interchangeRoundTrip = false;
     try
