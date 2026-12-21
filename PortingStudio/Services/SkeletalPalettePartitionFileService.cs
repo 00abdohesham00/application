@@ -46,8 +46,17 @@ public sealed class SkeletalPalettePartitionFileService
         SkeletalPalettePartitionDocument? document;
         try
         {
-            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            document = JsonSerializer.Deserialize<SkeletalPalettePartitionDocument>(stream, Options);
+            byte[] payload = ReadBounded(fullPath, cancellationToken);
+            using JsonDocument json = JsonDocument.Parse(payload, new JsonDocumentOptions
+            {
+                MaxDepth = 64,
+                CommentHandling = JsonCommentHandling.Disallow,
+                AllowTrailingCommas = false
+            });
+            if (json.RootElement.ValueKind != JsonValueKind.Object ||
+                HasDuplicateProperties(json.RootElement))
+                throw new InvalidDataException("Skeletal palette partition JSON must be an object with unique property names.");
+            document = json.RootElement.Deserialize<SkeletalPalettePartitionDocument>(Options);
         }
         catch (JsonException ex)
         {
@@ -282,6 +291,53 @@ public sealed class SkeletalPalettePartitionFileService
             catch (UnauthorizedAccessException) { }
         }
     }
+    private static byte[] ReadBounded(string path, CancellationToken cancellationToken)
+    {
+        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (input.Length is <= 0 or > MaximumFileBytes)
+            throw new InvalidDataException($"Skeletal palette partition must be between 1 byte and {MaximumFileBytes / (1024 * 1024)} MiB.");
+
+        using var output = new MemoryStream((int)Math.Min(input.Length, 4 * 1024 * 1024));
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (output.Length + read > MaximumFileBytes)
+                throw new InvalidDataException("Skeletal palette partition exceeded its maximum size while being read.");
+            output.Write(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return output.ToArray();
+    }
+
+    private static bool HasDuplicateProperties(JsonElement root)
+    {
+        var pending = new Stack<JsonElement>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            JsonElement current = pending.Pop();
+            if (current.ValueKind == JsonValueKind.Object)
+            {
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (JsonProperty property in current.EnumerateObject())
+                {
+                    if (!names.Add(property.Name))
+                        return true;
+                    pending.Push(property.Value);
+                }
+            }
+            else if (current.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in current.EnumerateArray())
+                    pending.Push(item);
+            }
+        }
+        return false;
+    }
+
     private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     private static bool IsFinite(Vector4 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z) && float.IsFinite(value.W);
     private static bool IsFinite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);
