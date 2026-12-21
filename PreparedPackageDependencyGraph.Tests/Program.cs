@@ -85,6 +85,14 @@ try
         verification.IsValid && verification.NodesVerified == 6 &&
         verification.ResolvedEdgesVerified == 3 && verification.UnresolvedEdgesVerified == 3);
 
+    string unexpectedPath = Path.Combine(root, "textures", "added-after-graph.png");
+    File.WriteAllBytes(unexpectedPath, new byte[] { 1, 2, 3 });
+    PreparedPackageDependencyGraphVerificationResult addedFile =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.Delete(unexpectedPath);
+    Check("Detects package files added after graph generation",
+        !addedFile.IsValid && addedFile.Issues.Any(issue => issue.Contains("not present in the saved dependency graph", StringComparison.OrdinalIgnoreCase)));
+
     string albedoPath = Path.Combine(textures, "albedo.png");
     byte[] originalAlbedo = File.ReadAllBytes(albedoPath);
     File.AppendAllText(albedoPath, "tamper");
