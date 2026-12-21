@@ -37,8 +37,8 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          # Scheduled runs are defined on the default branch, but validate the active development branch.
-          ref: ${{ github.event_name == 'schedule' && 'claude-code-development' || github.ref }}
+          # Scheduled runs are defined on the default branch, but validate the active integration branch.
+          ref: ${{ github.event_name == 'schedule' && 'claude/core-asset-model-integration' || github.ref }}
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -93,7 +93,7 @@ jobs:
         run: dotnet run --project Ps4PkgFingerprint.Tests/Ps4PkgFingerprint.Tests.csproj --configuration Release
       - name: Run regression tests
         id: full_regression
-        if: github.event_name == 'schedule' || github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude-code-development' || inputs.run_full_regression == true
+        if: github.event_name == 'schedule' || github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude-code-development' || github.ref == 'refs/heads/claude/core-asset-model-integration' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
       - name: Run semantic validation tests
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
