@@ -101,6 +101,10 @@ jobs:
         run: dotnet build PreparedPackageTgaTextureBatch.Tests/PreparedPackageTgaTextureBatch.Tests.csproj --configuration Release
       - name: Run prepared-package TGA texture batch tests
         run: dotnet run --project PreparedPackageTgaTextureBatch.Tests/PreparedPackageTgaTextureBatch.Tests.csproj --configuration Release
+      - name: Build prepared-package dependency graph tests
+        run: dotnet build PreparedPackageDependencyGraph.Tests/PreparedPackageDependencyGraph.Tests.csproj --configuration Release
+      - name: Run prepared-package dependency graph tests
+        run: dotnet run --project PreparedPackageDependencyGraph.Tests/PreparedPackageDependencyGraph.Tests.csproj --configuration Release
       - name: Run source asset cancellation tests
         run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
       - name: Publish commit-to-evidence summary
