@@ -145,6 +145,15 @@ try
     Check("Detects resolved edges that point to non-inventoried targets",
         !tamperedEdge.IsValid && tamperedEdge.Issues.Any(issue => issue.Contains("not inventoried", StringComparison.OrdinalIgnoreCase)));
 
+    string alternateGraphPath = Path.Combine(textures, "alternate-graph.json");
+    File.Copy(result.OutputPath, alternateGraphPath);
+    PreparedPackageDependencyGraphVerificationResult alternateGraphLocation =
+        new PreparedPackageDependencyGraphVerifier().Verify(root, alternateGraphPath);
+    File.Delete(alternateGraphPath);
+    Check("Rejects dependency graph reports outside the generated package-relative location",
+        !alternateGraphLocation.IsValid && alternateGraphLocation.Issues.Any(issue =>
+            issue.Contains("Dependency graph path does not match", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphBeforePlanPathTamper = File.ReadAllBytes(result.OutputPath);
     string planPathTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforePlanPathTamper)
         .Replace(
