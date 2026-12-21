@@ -225,7 +225,7 @@ public sealed class PreparedPackageDependencyGraphService
             $"Material shader translation plan written to {Path.GetRelativePath(root, shaderPlan.OutputPath).Replace('\\', '/')} for {shaderPlan.Plan.MaterialsPlanned:N0} materials; this is planning metadata, not native shader bytecode.");
 
         var graph = new PreparedPackageDependencyGraph(
-            "PortingStudio.PreparedPackageDependencyGraph.v1",
+            "PortingStudio.PreparedPackageDependencyGraph.v2",
             DateTimeOffset.UtcNow,
             new DirectoryInfo(root).Name,
             unresolved == 0,
