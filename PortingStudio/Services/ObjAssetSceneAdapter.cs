@@ -303,7 +303,7 @@ public sealed class ObjAssetSceneAdapter
         const long maximumDecodedBytes = 128L * 1024 * 1024;
         var info = new FileInfo(path);
         if (!info.Exists || info.Length <= 0 || info.Length > maximumSourceBytes)
-            throw new InvalidDataException("OBJ diffuse image is empty or exceeds the 256 MiB source limit.");
+            throw new InvalidDataException("OBJ material image is empty or exceeds the 256 MiB source limit.");
         byte[] sourceBytes = File.ReadAllBytes(path);
         cancellationToken.ThrowIfCancellationRequested();
         if (sourceBytes.LongLength != info.Length)
@@ -312,12 +312,12 @@ public sealed class ObjAssetSceneAdapter
         using var stream = new MemoryStream(sourceBytes, writable: false);
         BitmapDecoder decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         if (decoder.Frames.Count == 0)
-            throw new InvalidDataException("OBJ diffuse image contains no decodable frames.");
+            throw new InvalidDataException("OBJ material image contains no decodable frames.");
         BitmapSource frame = decoder.Frames[0];
         if (frame.PixelWidth <= 0 || frame.PixelHeight <= 0 ||
             (long)frame.PixelWidth * frame.PixelHeight > 33_554_432 ||
             (long)frame.PixelWidth * frame.PixelHeight * 4 > maximumDecodedBytes)
-            throw new InvalidDataException("OBJ diffuse image exceeds the 32-Mi-pixel / 128 MiB decoded-image limit.");
+            throw new InvalidDataException("OBJ material image exceeds the 32-Mi-pixel / 128 MiB decoded-image limit.");
         var decodeWarnings = decoder.Frames.Count > 1
             ? new[] { new AssetWarning("OBJ-TEXTURE-MULTIFRAME",
                 $"Image '{Path.GetFileName(path)}' contains {decoder.Frames.Count} frames; only the first frame was embedded.") }
@@ -341,7 +341,7 @@ public sealed class ObjAssetSceneAdapter
             Warnings = decodeWarnings,
             Steps = new[]
             {
-                new ConversionStep("decode-diffuse-image-to-bgra8",
+                new ConversionStep("decode-mtl-image-to-bgra8",
                     new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["sourceExtension"] = Path.GetExtension(path).ToLowerInvariant(),
@@ -353,7 +353,7 @@ public sealed class ObjAssetSceneAdapter
             }
         };
         return new TextureAsset(
-            AssetIds.Create("texture", logicalSourcePath, hash),
+            AssetIds.Create("texture", logicalSourcePath + "#" + colorSpace.ToString(), hash),
             Path.GetFileName(path), provenance, SurfaceKind.Texture2D, TextureFormat.Bgra8,
             colorSpace, alphaMode, MemoryLayout.Linear,
             converted.PixelWidth, converted.PixelHeight, 1, 1,
