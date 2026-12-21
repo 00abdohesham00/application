@@ -350,6 +350,8 @@ public static class AssetSceneValidator
             {
                 if (sm.JointPalette.Count == 0)
                     r.Error("MSH-PALETTE-EMPTY", sl, "A declared joint palette must contain at least one skeleton joint.");
+                if (m.SkeletonId is null)
+                    r.Error("MSH-PALETTE-SKL-REF", sl, "A joint palette requires the mesh to reference a skeleton.");
                 if (sk != null && sm.JointPalette.Any(j => j < 0 || j >= sk.Joints.Count))
                     r.Error("MSH-PALETTE", sl, "Joint palette references a joint outside the skeleton.");
             }

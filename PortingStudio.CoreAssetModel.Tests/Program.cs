@@ -263,6 +263,26 @@ try
         {
             SubMeshes = new[] { new SubMesh("palette-empty", "material:m", 0, 3, 0, Array.Empty<int>()) }
         } } }), "MSH-PALETTE-EMPTY"));
+    Check("joint palette without a mesh skeleton reference is rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            SkeletonId = null,
+            SubMeshes = new[] { new SubMesh("palette-no-skeleton", "material:m", 0, 3, 0, new[] { 0 }) }
+        } } }), "MSH-PALETTE-SKL-REF"));
+    var ushortBlendBytes = new byte[3 * 8];
+    var ushortBlend = new VertexStream(1, 8, 3,
+        new[] { new VertexElement(VertexSemantic.BlendIndices, 0, ElementFormat.UShort4, 0) }, ushortBlendBytes);
+    Check("ushort4 blend indices are accepted when inside the skeleton",
+        AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            Streams = new[] { m0.Streams[0], ushortBlend }
+        } } }).IsValid);
+    BitConverter.GetBytes((ushort)2).CopyTo(ushortBlendBytes, 0);
+    Check("ushort4 blend indices outside the skeleton are rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            Streams = new[] { m0.Streams[0], ushortBlend with { Data = ushortBlendBytes } }
+        } } }), "MSH-BLEND-RANGE"));
     Check("base vertex beyond vertex stream reports established diagnostic",
         Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
         {
