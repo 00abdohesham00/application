@@ -879,13 +879,30 @@ public sealed class ObjMeshLoader
         // the polygon's projected area. This guards against regressions that
         // could otherwise emit overlapping triangles or leave gaps in concave
         // source faces while still producing the expected triangle count.
+        int FindCornerIndex(FaceCorner corner)
+        {
+            for (int i = 0; i < corners.Count; i++)
+                if (corners[i].Equals(corner))
+                    return i;
+            return -1;
+        }
+
         double triangulatedAreaTwice = 0;
         foreach ((FaceCorner aCorner, FaceCorner bCorner, FaceCorner cCorner) in triangles)
         {
+            int aIndex = FindCornerIndex(aCorner);
+            int bIndex = FindCornerIndex(bCorner);
+            int cIndex = FindCornerIndex(cCorner);
+            if (aIndex < 0 || bIndex < 0 || cIndex < 0)
+            {
+                triangles.Clear();
+                return false;
+            }
+
             double triangleAreaTwice = Cross2D(
-                projected[corners.IndexOf(aCorner)],
-                projected[corners.IndexOf(bCorner)],
-                projected[corners.IndexOf(cCorner)]);
+                projected[aIndex],
+                projected[bIndex],
+                projected[cIndex]);
             if (!double.IsFinite(triangleAreaTwice) ||
                 orientation * triangleAreaTwice <= areaEpsilon)
             {
