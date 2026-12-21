@@ -290,7 +290,10 @@ try
     var zr = SceneConverter.ToScene(zeroIdx);
     Check("boundary: zero indices convert and round trip", zr.Success && SceneConverter.FromScene(zr.Scene!, zr.Sidecar!, zr.Buffers!).Complete);
     var badBase = Triangle() with { Meshes = new[] { Triangle().Meshes[0] with { SubMeshes = new[] { new SubMesh("s", null, 0, 3, 9) } } } };
-    Check("base vertex beyond vertex count is an error", SceneConverter.ToScene(badBase).Report.Has("MSH-BASEVERTEX") || SceneConverter.ToScene(badBase).Report.Has("SRC-MSH-SUBMESH-RANGE"));
+    var badBaseReport = SceneConverter.ToScene(badBase).Report;
+    Check("base vertex beyond vertex count is an error",
+        badBaseReport.Has("MSH-BASEVERTEX") || badBaseReport.Has("SRC-MSH-BASEVERTEX") ||
+        badBaseReport.Has("SRC-MSH-SUBMESH-RANGE"));
     var dupIds = rich with { Meshes = new[] { rich.Meshes[0], rich.Meshes[0] } };
     Check("duplicate ids in the AssetScene are rejected", !SceneConverter.ToScene(dupIds).Success);
     Check("null arguments throw", Throws<ArgumentNullException>(() => SceneConverter.ToScene(null!)) && Throws<ArgumentNullException>(() => SceneConverter.FromScene(null!, null, null)));
