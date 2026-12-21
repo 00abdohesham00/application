@@ -183,6 +183,10 @@ public sealed class ZipArchiveCandidateExportService
             item => item.ArchivePath, StringComparer.OrdinalIgnoreCase);
         if (sourceCandidates.Count != manifest.Files.Count)
             throw new InvalidDataException("Candidate export manifest does not contain exactly the source archive's inventoried asset candidates.");
+        long sourceCandidateBytes = sourceCandidates.Values.Aggregate(
+            0L, (total, item) => checked(total + item.DeclaredBytes));
+        if (sourceCandidateBytes > MaximumExportBytes)
+            throw new InvalidDataException($"Source archive candidate payloads exceed the {MaximumExportBytes:N0}-byte verification limit.");
 
         using var sourceZip = new ZipArchive(sourceStream, ZipArchiveMode.Read, leaveOpen: true);
         var sourceEntries = sourceZip.Entries.ToDictionary(
