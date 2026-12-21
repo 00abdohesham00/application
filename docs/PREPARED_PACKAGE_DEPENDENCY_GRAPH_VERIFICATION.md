@@ -1,9 +1,9 @@
 # Prepared-package dependency graph verification
 
-The dependency graph workflow has two distinct operations:
+The dependency graph uses schema `PortingStudio.PreparedPackageDependencyGraph.v2`; v1 reports do not carry the shader-plan fingerprint and must be regenerated. The workflow has two distinct operations:
 
 1. **Build Dependency Graph** inventories the selected prepared package and records dependency relationships discovered by the implemented OBJ/MTL, GLB material/image, skeletal sidecar and TT Games crop analyzers. It also writes a material shader translation planning report.
-2. **Verify Dependency Graph** reopens the saved graph and checks that the package file inventory has not gained or lost files (excluding the two generated reports), every inventoried node still exists at the same relative path, size and SHA-256 content hash, every resolved edge points to an inventoried node, the saved unresolved-edge total exactly matches the unresolved edge records, and the shader planning report has the expected schema and aggregate counts.
+2. **Verify Dependency Graph** reopens the saved graph and checks that the package file inventory has not gained or lost files (excluding the two generated reports), every inventoried node still exists at the same relative path, size and SHA-256 content hash, every resolved edge points to an inventoried node, the saved unresolved-edge total exactly matches the unresolved edge records, and the shader planning report matches its recorded SHA-256 fingerprint, expected schema and aggregate counts.
 
 Verification is intentionally a consistency check against the current package, not a second dependency discovery pass. It cannot detect undocumented dependency families that the graph builder does not understand. A successful result does not prove that every game dependency has been discovered, that source assets are semantically valid, or that any asset is natively serialized for Xbox 360.
 
