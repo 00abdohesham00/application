@@ -102,6 +102,14 @@ try
     Check("Detects package files whose size changes after graph generation",
         !tampered.IsValid && tampered.Issues.Any(issue => issue.Contains("size changed", StringComparison.OrdinalIgnoreCase)));
 
+    File.WriteAllBytes(albedoPath, originalAlbedo.Select(value => (byte)(value ^ 0x01)).ToArray());
+    PreparedPackageDependencyGraphVerificationResult sameSizeTamper =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.WriteAllBytes(albedoPath, originalAlbedo);
+    Check("Detects same-size package content changes with SHA-256",
+        !sameSizeTamper.IsValid && sameSizeTamper.Issues.Any(issue =>
+            issue.Contains("content hash changed", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphBeforeTamper = File.ReadAllBytes(result.OutputPath);
     string graphText = System.Text.Encoding.UTF8.GetString(graphBeforeTamper);
     string tamperedGraphText = graphText.Replace(
