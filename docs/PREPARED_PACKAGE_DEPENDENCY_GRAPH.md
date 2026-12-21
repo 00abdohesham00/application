@@ -18,7 +18,7 @@ Each edge reports the source path, relationship, literal reference, resolved tar
 
 ## Safety and interpretation
 
-- Package traversal rejects reparse points and applies file-count, aggregate-size, per-format, edge-count and warning-count limits.
+- Package traversal rejects reparse points and applies file-count, aggregate-size, per-format, edge-count and warning-count limits. Every inventoried file receives a SHA-256 digest so verification can detect same-size content changes.
 - Relative references are resolved within the selected package root. Path traversal and reparse-point targets are rejected.
 - GLB extracted images and TT Games crop payloads are checked against manifest byte counts and SHA-256 evidence.
 - OBJ/MTL parsing is bounded and preserves quoted paths containing spaces.
@@ -35,5 +35,8 @@ Each edge reports the source path, relationship, literal reference, resolved tar
 - Rejection of OBJ material-library path traversal.
 - Material shader translation-plan publication.
 - JSON read-back and graph record consistency.
+- Verification of exact package inventory, file sizes and SHA-256 content hashes.
+- Detection of added files, same-size tampering and stale resolved dependency targets.
+- Integration of dependency-graph integrity into the overall prepared-package readiness audit.
 
 The full regression suite remains separate from these focused checks and is not always run on ordinary feature-branch pushes.
