@@ -3,6 +3,7 @@ namespace PortingStudio.Services;
 public sealed record PreparedPackageGeometryPipelineResult(
     string PackageRoot,
     PreparedPackageMeshConversionResult MeshConversion,
+    PreparedPackageMeshQualityResult MeshQuality,
     PreparedPackageAssetSceneBatchResult AssetScenes,
     PreparedPackageAssetSceneXenosTextureResult AssetSceneXenosTextures,
     PreparedPackageAssetSceneXenosBlockTextureResult AssetSceneXenosBlockTextures,
@@ -67,6 +68,7 @@ public sealed class PreparedPackageGeometryPipelineService
 
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
+        string meshQualityOutput = Path.Combine(preparationRoot, "MeshQuality");
         string assetSceneOutput = Path.Combine(preparationRoot, "AssetScenes");
         string assetSceneXenosTextureOutput = Path.Combine(preparationRoot, "AssetSceneXenosTextures");
         string assetSceneXenosBlockTextureOutput = Path.Combine(preparationRoot, "AssetSceneXenosBlockTextures");
@@ -102,6 +104,7 @@ public sealed class PreparedPackageGeometryPipelineService
             throw new ArgumentOutOfRangeException(nameof(tgaEndianMode));
 
         bool meshPublished = false;
+        bool meshQualityPublished = false;
         bool assetScenesPublished = false;
         bool assetSceneXenosTexturesPublished = false;
         bool assetSceneXenosBlockTexturesPublished = false;
@@ -185,6 +188,11 @@ public sealed class PreparedPackageGeometryPipelineService
                 throw new InvalidDataException(
                     "The PSMB batch did not pass independent report verification: " +
                     string.Join("; ", meshVerification.Issues.Take(32)));
+
+            cancellationToken.ThrowIfCancellationRequested();
+            PreparedPackageMeshQualityResult meshQuality =
+                new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(root, meshes, cancellationToken);
+            meshQualityPublished = Directory.Exists(meshQualityOutput);
 
             PreparedPackageMaterialShaderBatchResult materialShaders =
                 await new PreparedPackageMaterialShaderBatchService()
@@ -273,7 +281,7 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, assetScenes, assetSceneXenosTextures, assetSceneXenosBlockTextures, materialShaders, textures, tgaTextures, streams, skeletalAssets,
+                root, meshes, meshQuality, assetScenes, assetSceneXenosTextures, assetSceneXenosBlockTextures, materialShaders, textures, tgaTextures, streams, skeletalAssets,
                 readiness, DateTimeOffset.UtcNow);
         }
         catch
@@ -358,6 +366,15 @@ public sealed class PreparedPackageGeometryPipelineService
                         FileSystemPathSafety.RejectReparsePoints(skeletalOutput, "Geometry pipeline rollback output");
                         Directory.Delete(skeletalOutput, true);
                     }
+                }
+                catch { }
+            }
+            if (meshQualityPublished && Directory.Exists(meshQualityOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(meshQualityOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(meshQualityOutput, true);
                 }
                 catch { }
             }

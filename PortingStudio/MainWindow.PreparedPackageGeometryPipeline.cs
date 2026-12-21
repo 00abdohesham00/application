@@ -101,6 +101,8 @@ public partial class MainWindow
                 $"AssetScene Xenos endian mode: {(result.AssetSceneXenosTextures.TexturesConverted > 0 ? result.AssetSceneXenosTextures.Items[0].EndianMode.ToString() : "not applicable")}\\n" +
                 $"AssetScene BC Xenos block textures: {result.AssetSceneXenosBlockTextures.TexturesConverted:N0} converted / {result.AssetSceneXenosBlockTextures.UnsupportedTexturesSkipped:N0} skipped ({result.AssetSceneXenosBlockTextures.OutputBytes:N0} bytes)\\n" +
                 $"PSMB submeshes / vertices / triangles: {result.MeshConversion.TotalSubmeshes:N0} / {result.MeshConversion.TotalVertices:N0} / {result.MeshConversion.TotalTriangles:N0}\n" +
+                $"Mesh quality: {result.MeshQuality.Report.TotalSubmeshes:N0} submeshes / {result.MeshQuality.Report.DegenerateTriangles:N0} degenerate / {result.MeshQuality.Report.RepeatedIndexTriangles:N0} repeated-index / {result.MeshQuality.Report.OppositeNormalTriangles:N0} opposite-winding triangles\n" +
+                $"Mesh quality report: {result.MeshQuality.OutputPath}\n" +
                 $"Material shader packages: {result.MaterialShaders.PackagesGenerated:N0}\n" +
                 $"Matched material submeshes: {result.MaterialShaders.Items.Sum(item => item.MatchedSubmeshes):N0}\n" +
                 $"DDS texture packages: {result.Textures.PackagesGenerated:N0} / {result.Textures.SourcesDiscovered:N0} discovered\n" +
