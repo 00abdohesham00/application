@@ -58,10 +58,6 @@ public sealed class SkeletalInterchangeFileService
             FileSystemPathSafety.RejectReparsePoints(fullPath, "Skeletal interchange output file");
 
         var document = new SkeletalInterchangeDocument(CurrentSchema, mesh, animation);
-        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(document, JsonOptions);
-        if (payload.Length == 0 || payload.LongLength > MaximumFileBytes)
-            throw new InvalidDataException($"Skeletal interchange output exceeds the {MaximumFileBytes / (1024 * 1024)} MiB file limit.");
-
         string temporaryPath = Path.Combine(directory,
             "." + Path.GetFileName(fullPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
@@ -71,7 +67,10 @@ public sealed class SkeletalInterchangeFileService
                 temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 64 * 1024, FileOptions.WriteThrough))
             {
-                stream.Write(payload);
+                using (var bounded = new BoundedWriteStream(stream, MaximumFileBytes, cancellationToken))
+                    JsonSerializer.Serialize(bounded, document, JsonOptions);
+                if (stream.Length == 0)
+                    throw new InvalidDataException("Skeletal interchange serialization produced an empty file.");
                 stream.Flush(true);
             }
 
@@ -161,6 +160,45 @@ public sealed class SkeletalInterchangeFileService
                 document.Animation, document.Mesh.Joints.Count, cancellationToken);
 
         return new SkeletalInterchangeLoadResult(document, meshReport, animationReport);
+    }
+
+
+    private sealed class BoundedWriteStream(Stream inner, long maximumBytes, CancellationToken cancellationToken) : Stream
+    {
+        private long _written;
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => _written;
+        public override long Position { get => _written; set => throw new NotSupportedException(); }
+        public override void Flush() { cancellationToken.ThrowIfCancellationRequested(); inner.Flush(); }
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count < 0 || _written > maximumBytes - count)
+                throw new InvalidDataException($"Serialized skeletal output exceeds the {maximumBytes / (1024 * 1024)} MiB file limit.");
+            inner.Write(buffer, offset, count);
+            _written += count;
+        }
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_written > maximumBytes - buffer.Length)
+                throw new InvalidDataException($"Serialized skeletal output exceeds the {maximumBytes / (1024 * 1024)} MiB file limit.");
+            inner.Write(buffer);
+            _written += buffer.Length;
+        }
+        public override void WriteByte(byte value)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_written >= maximumBytes)
+                throw new InvalidDataException($"Serialized skeletal output exceeds the {maximumBytes / (1024 * 1024)} MiB file limit.");
+            inner.WriteByte(value);
+            _written++;
+        }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     private static bool HasDuplicateProperties(JsonElement root)
