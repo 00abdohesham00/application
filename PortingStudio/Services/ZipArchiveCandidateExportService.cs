@@ -166,13 +166,41 @@ public sealed class ZipArchiveCandidateExportService
         string sourceHash = ComputeSha256(source, cancellationToken);
         if (!string.Equals(sourceHash, manifest.SourceArchiveSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Candidate export source archive SHA-256 does not match the selected archive.");
+
+        // The manifest and its per-file hashes are integrity metadata, not a
+        // signature. Rebind every exported file to the actual entry bytes in
+        // the fingerprinted source archive so a rewritten manifest cannot
+        // bless substituted candidate content.
+        ZipArchiveInventoryReport sourceInventory =
+            new ZipArchiveInventoryService().Inspect(source, cancellationToken);
+        if (!sourceInventory.IsSafeToExtractAsListed)
+            throw new InvalidDataException("Source archive no longer passes conservative inventory checks.");
+        var sourceCandidates = sourceInventory.AssetCandidates.ToDictionary(
+            item => item.ArchivePath, StringComparer.OrdinalIgnoreCase);
+        if (sourceCandidates.Count != manifest.Files.Count)
+            throw new InvalidDataException("Candidate export manifest does not contain exactly the source archive's inventoried asset candidates.");
+
+        using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            1024 * 1024, FileOptions.RandomAccess);
+        using var sourceZip = new ZipArchive(sourceStream, ZipArchiveMode.Read, leaveOpen: true);
+        var sourceEntries = sourceZip.Entries.ToDictionary(
+            item => item.FullName.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
         string prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var expectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var verifiedArchivePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long verifiedBytes = 0;
         foreach (ZipArchiveCandidateExportFile item in manifest.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (item is null) throw new InvalidDataException("Candidate export manifest contains a null file record.");
+            if (string.IsNullOrWhiteSpace(item.ArchivePath) ||
+                !sourceCandidates.TryGetValue(item.ArchivePath, out ZipArchiveAssetCandidate? sourceCandidate) ||
+                !string.Equals(item.OutputPath, sourceCandidate.ArchivePath, StringComparison.Ordinal))
+                throw new InvalidDataException("Candidate export manifest contains an unrecognized source path or a remapped output path.");
+            if (!verifiedArchivePaths.Add(item.ArchivePath))
+                throw new InvalidDataException("Candidate export manifest contains duplicate source archive paths.");
+            if (item.Bytes != sourceCandidate.DeclaredBytes)
+                throw new InvalidDataException($"Candidate export byte count does not match the source archive declaration: {item.ArchivePath}");
             if (string.IsNullOrWhiteSpace(item.OutputPath) || item.OutputPath.Contains('\\') ||
                 Path.IsPathRooted(item.OutputPath) || item.OutputPath.Split('/').Any(part => part is "" or "." or ".." || part.Contains(':')))
                 throw new InvalidDataException("Candidate export manifest contains an unsafe output path.");
@@ -188,10 +216,17 @@ public sealed class ZipArchiveCandidateExportService
             string actualHash = ComputeSha256(file, cancellationToken);
             if (!string.Equals(actualHash, item.Sha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Exported candidate SHA-256 mismatch: {item.OutputPath}");
+            if (!sourceEntries.TryGetValue(item.ArchivePath, out ZipArchiveEntry? sourceEntry))
+                throw new InvalidDataException($"Source archive candidate entry is missing: {item.ArchivePath}");
+            using Stream entryStream = sourceEntry.Open();
+            string sourceEntryHash = ComputeSha256Forward(entryStream, cancellationToken);
+            if (!string.Equals(actualHash, sourceEntryHash, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Exported candidate bytes do not match the fingerprinted source archive entry: {item.ArchivePath}");
             verifiedBytes = checked(verifiedBytes + item.Bytes);
         }
-        if (verifiedBytes != manifest.ExportedBytes)
-            throw new InvalidDataException("Candidate export manifest aggregate byte count does not match its file records.");
+        if (verifiedArchivePaths.Count != sourceCandidates.Count ||
+            verifiedBytes != manifest.ExportedBytes)
+            throw new InvalidDataException("Candidate export manifest aggregate paths or byte count do not match the source archive.");
 
         var actualPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pendingDirectories = new Stack<string>();
@@ -216,6 +251,19 @@ public sealed class ZipArchiveCandidateExportService
         if (!actualPaths.SetEquals(expectedPaths))
             throw new InvalidDataException("Candidate export directory contains missing or unlisted files.");
         return manifest;
+    }
+
+    private static string ComputeSha256Forward(Stream stream, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static void RejectDuplicateProperties(JsonElement element)
