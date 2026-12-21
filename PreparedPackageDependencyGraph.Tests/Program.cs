@@ -84,7 +84,7 @@ try
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(generatedShaderPlanPath))),
             StringComparison.OrdinalIgnoreCase));
     Check("Reopens dependency graph JSON with bounded graph records",
-        graph.Schema == "PortingStudio.PreparedPackageDependencyGraph.v1" &&
+        graph.Schema == "PortingStudio.PreparedPackageDependencyGraph.v2" &&
         graph.Edges.Count == result.EdgesAnalyzed && graph.Warnings.Count > 0);
 
     PreparedPackageDependencyGraphVerificationResult verification =
@@ -106,8 +106,8 @@ try
 
     byte[] graphBeforeDuplicate = File.ReadAllBytes(result.OutputPath);
     string duplicatePropertyText = System.Text.Encoding.UTF8.GetString(graphBeforeDuplicate)
-        .Replace("\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\"",
-            "\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\", \"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\"",
+        .Replace("\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v2\"",
+            "\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v2\", \"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v2\"",
             StringComparison.Ordinal);
     File.WriteAllText(result.OutputPath, duplicatePropertyText);
     bool duplicatePropertyRejected = false;
