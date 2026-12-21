@@ -199,5 +199,121 @@ Check("conversion rejects invalid source mesh data", () =>
     catch (InvalidDataException) { }
 });
 
+Check("reflection conjugation reverses a quarter-turn around the reflected basis", () =>
+{
+    SkeletalAnimationClip source = MakeAnimation();
+    var result = new CoordinateSystemConversionService().Convert(
+        MakeMesh(), new MeshCoordinateTransform(FlipX: true), source);
+    Quaternion converted = result.Animation!.Tracks[0].Keyframes[0].Rotation;
+    Near(Vector3.Transform(Vector3.UnitX, converted), -Vector3.UnitY,
+        "reflected quarter-turn");
+    if (result.Animation.Tracks[0].Keyframes[0].Scale != Vector3.One)
+        throw new Exception("Dimensionless local animation scale must remain unchanged.");
+});
+
+Check("skeletal interchange round-trip preserves mesh and animation", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalInterchange.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string path = Path.Combine(directory, "roundtrip.psskel.json");
+        var service = new SkeletalInterchangeFileService();
+        service.Save(path, MakeMesh(), MakeAnimation());
+        SkeletalInterchangeLoadResult loaded = service.Load(path);
+        Near(loaded.Document.Mesh.Positions[0], MakeMesh().Positions[0], "roundtrip position");
+        if (loaded.Document.Animation?.Tracks.Count != 1 ||
+            loaded.Document.Animation.Tracks[0].Keyframes.Count != 1)
+            throw new Exception("Animation track/keyframe data was not preserved.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
+Check("skeletal interchange rejects duplicate root JSON properties", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalDuplicate.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string path = Path.Combine(directory, "duplicate-root.psskel.json");
+        var service = new SkeletalInterchangeFileService();
+        service.Save(path, MakeMesh());
+        string json = File.ReadAllText(path);
+        const string property = "\"schema\": \"PortingStudio.SkeletalInterchange.v2\"";
+        if (!json.Contains(property, StringComparison.Ordinal))
+            throw new Exception("Expected schema property was not serialized.");
+        File.WriteAllText(path, json.Replace(property,
+            property + ", " + property, StringComparison.Ordinal));
+        try
+        {
+            service.Load(path);
+            throw new Exception("Duplicate root property was accepted.");
+        }
+        catch (InvalidDataException) { }
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
+Check("skeletal interchange rejects duplicate nested JSON properties", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalNestedDuplicate.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string path = Path.Combine(directory, "duplicate-nested.psskel.json");
+        var service = new SkeletalInterchangeFileService();
+        service.Save(path, MakeMesh());
+        string json = File.ReadAllText(path);
+        const string property = "\"name\": \"root\"";
+        if (!json.Contains(property, StringComparison.Ordinal))
+            throw new Exception("Expected joint name property was not serialized.");
+        File.WriteAllText(path, json.Replace(property,
+            property + ", " + property, StringComparison.Ordinal));
+        try
+        {
+            service.Load(path);
+            throw new Exception("Duplicate nested property was accepted.");
+        }
+        catch (InvalidDataException) { }
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
+Check("cancelled skeletal interchange save does not create an output", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalCancel.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string path = Path.Combine(directory, "cancelled.psskel.json");
+        try
+        {
+            new SkeletalInterchangeFileService().Save(path, MakeMesh(),
+                cancellationToken: new CancellationToken(true));
+            throw new Exception("Expected OperationCanceledException.");
+        }
+        catch (OperationCanceledException) { }
+        if (File.Exists(path))
+            throw new Exception("Cancelled save left a published output.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
 Console.WriteLine($"Skeletal coordinate conversion checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
