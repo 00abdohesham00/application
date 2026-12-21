@@ -248,6 +248,9 @@
                 <Button Content="Export HTML Report"
                         Click="ExportHtml_Click"
                         Background="#285B50"/>
+                <Button Content="Export Issues CSV"
+                        Click="ExportCsv_Click"
+                        Background="#285B50"/>
                 <Button Content="Close"
                         Click="Close_Click"
                         Background="#33415F"

@@ -24,6 +24,7 @@ public sealed record ObjMaterialDefinition(
 public sealed class ObjMaterialLoader
 {
     private const long MaxMaterialFileSize = 16 * 1024 * 1024;
+    private const int MaxMaterialLibraries = 256;
     private const int MaxLineLength = 65_536;
     private const int MaxLinesPerLibrary = 500_000;
     private const int MaxMaterials = 100_000;
@@ -37,9 +38,14 @@ public sealed class ObjMaterialLoader
         if (materialLibraryPaths == null)
             return materials;
 
+        StringComparer pathComparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+
         foreach (string libraryPath in materialLibraryPaths
                      .Where(path => !string.IsNullOrWhiteSpace(path))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
+                     .Distinct(pathComparer)
+                     .Take(MaxMaterialLibraries))
         {
             if (materials.Count >= MaxMaterials)
                 break;
@@ -81,10 +87,12 @@ public sealed class ObjMaterialLoader
         if (IsReparsePoint(fullLibraryPath))
             return;
 
-        var fileInfo = new FileInfo(fullLibraryPath);
-
-        if (fileInfo.Length > MaxMaterialFileSize)
+        using var sourceStream = new FileStream(
+            fullLibraryPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaxMaterialFileSize)
             return;
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
 
         string libraryDirectory =
             Path.GetDirectoryName(fullLibraryPath)!;
@@ -92,7 +100,8 @@ public sealed class ObjMaterialLoader
         ObjMaterialDefinition? current = null;
         int lineCount = 0;
 
-        foreach (string rawLine in File.ReadLines(fullLibraryPath))
+        string? rawLine;
+        while ((rawLine = reader.ReadLine()) is not null)
         {
             lineCount++;
 
@@ -220,8 +229,17 @@ public sealed class ObjMaterialLoader
                     if (current == null)
                         break;
 
-                    string? textureName =
-                        ExtractTextureFilename(value);
+                    string? textureName;
+                    try
+                    {
+                        textureName = ExtractTextureFilename(value);
+                    }
+                    catch (FormatException)
+                    {
+                        // A malformed quoted map declaration should not discard
+                        // other valid materials in the same library.
+                        break;
+                    }
 
                     if (string.IsNullOrWhiteSpace(textureName))
                         break;
@@ -347,7 +365,9 @@ public sealed class ObjMaterialLoader
 
             index++;
 
-            int argumentsToSkip = token.ToLowerInvariant() switch
+            string normalizedOption = token.ToLowerInvariant();
+            bool vectorOption = normalizedOption is "-o" or "-s" or "-t";
+            int argumentsToSkip = normalizedOption switch
             {
                 "-o" or "-s" or "-t" => 3,
                 "-mm" => 2,
@@ -368,16 +388,14 @@ public sealed class ObjMaterialLoader
             while (index < tokens.Count &&
                    skipped < argumentsToSkip)
             {
-                if (tokens[index].StartsWith(
-                        "-", StringComparison.Ordinal))
+                // Vector map options accept negative numeric components.
+                // Do not mistake values such as -1.0 for another option.
+                if (vectorOption)
                 {
-                    break;
+                    if (!TryFloat(tokens[index], out _))
+                        break;
                 }
-
-                if ((token.Equals("-o", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-s", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-t", StringComparison.OrdinalIgnoreCase)) &&
-                    !TryFloat(tokens[index], out _))
+                else if (tokens[index].StartsWith("-", StringComparison.Ordinal))
                 {
                     break;
                 }
@@ -425,6 +443,9 @@ public sealed class ObjMaterialLoader
 
             current.Append(character);
         }
+
+        if (insideQuotes)
+            throw new FormatException("Material texture map contains an unterminated quoted filename.");
 
         if (current.Length > 0)
             tokens.Add(current.ToString());

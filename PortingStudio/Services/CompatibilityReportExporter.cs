@@ -26,6 +26,38 @@ public static class CompatibilityReportExporter
         WriteAtomically(path, json);
     }
 
+    /// <summary>
+    /// Exports issue rows as spreadsheet-friendly CSV. Text cells are quoted and
+    /// formula-leading characters are neutralized to reduce CSV injection risk.
+    /// </summary>
+    public static void ExportIssuesCsv(CompatibilityReport report, string path)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ValidatePath(path);
+
+        var csv = new StringBuilder();
+        csv.AppendLine("Severity,Category,Asset,Finding,Recommendation,CheckStatus");
+        foreach (CompatibilityIssue issue in report.Issues ?? [])
+        {
+            csv.Append(CsvCell(issue.Severity)).Append(',')
+                .Append(CsvCell(issue.Category)).Append(',')
+                .Append(CsvCell(issue.Asset)).Append(',')
+                .Append(CsvCell(issue.Message)).Append(',')
+                .Append(CsvCell(issue.Recommendation)).Append(',')
+                .Append(CsvCell(issue.CheckStatus)).AppendLine();
+        }
+
+        WriteAtomically(path, csv.ToString());
+    }
+
+    private static string CsvCell(string? value)
+    {
+        string safe = value ?? string.Empty;
+        if (safe.Length > 0 && safe[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+            safe = "'" + safe;
+        return "\"" + safe.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+    }
+
     public static void ExportHtml(CompatibilityReport report, string path)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -160,7 +192,13 @@ public static class CompatibilityReportExporter
         h.AppendLine("<h2>Memory estimates</h2>");
         h.AppendLine($"<p>Decoded texture RGBA base: {report.EstimatedTextureRgbaBytes:N0} bytes</p>");
         h.AppendLine($"<p>Decoded texture full mip chains: {report.EstimatedTextureMipChainBytes:N0} bytes</p>");
-        h.AppendLine("<p class=\"muted\">Memory estimates assume uncompressed RGBA8 and exact floor-halved mip dimensions through 1×1. Actual platform allocation is unverified.</p>");
+        h.AppendLine("<h3>Alternative block-compressed planning totals</h3>");
+        h.AppendLine($"<p>BC1: {report.EstimatedTextureBc1MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC2/DXT3: {report.EstimatedTextureBc2MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC3: {report.EstimatedTextureBc3MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC4: {report.EstimatedTextureBc4MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC5: {report.EstimatedTextureBc5MipChainBytes:N0} bytes</p>");
+        h.AppendLine("<p class=\"muted\">RGBA estimates assume uncompressed RGBA8. BC1/BC2/BC3/BC4/BC5 values are logical block-compressed mip-chain comparisons; they do not model Xbox 360 Xenos tiling/swizzling, pitch, alignment, metadata or runtime allocation. Actual platform allocation is unverified.</p>");
         h.AppendLine("</section>");
 
         h.AppendLine("<section>");
@@ -254,6 +292,30 @@ public static class CompatibilityReportExporter
         {
             details.Add($"Mip-chain estimate: {asset.EstimatedMipChainBytes:N0} bytes");
         }
+        if (asset.EstimatedBc1MipChainBytes.HasValue)
+        {
+            details.Add($"BC1 alternative mip-chain estimate: {asset.EstimatedBc1MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc2MipChainBytes.HasValue)
+        {
+            details.Add($"BC2/DXT3 alternative mip-chain estimate: {asset.EstimatedBc2MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc3MipChainBytes.HasValue)
+        {
+            details.Add($"BC3 alternative mip-chain estimate: {asset.EstimatedBc3MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc4MipChainBytes.HasValue)
+        {
+            details.Add($"BC4 alternative mip-chain estimate: {asset.EstimatedBc4MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc5MipChainBytes.HasValue)
+        {
+            details.Add($"BC5 alternative mip-chain estimate: {asset.EstimatedBc5MipChainBytes:N0} bytes");
+        }
 
         if (asset.Notes is not null)
         {
@@ -292,6 +354,12 @@ public static class CompatibilityReportExporter
                 "The export path must include a file name.",
                 nameof(path));
         }
+
+        if (HasReparsePointInPath(fullPath))
+        {
+            throw new IOException(
+                "The report export path cannot pass through a symbolic link or reparse point.");
+        }
     }
 
     private static void WriteAtomically(string path, string content)
@@ -304,22 +372,77 @@ public static class CompatibilityReportExporter
             throw new ArgumentException("The export directory is invalid.", nameof(path));
         }
 
+        if (HasReparsePointInPath(directory))
+            throw new IOException("The report export directory cannot pass through a symbolic link or reparse point.");
+
         Directory.CreateDirectory(directory);
+        if (HasReparsePointInPath(directory) || HasReparsePointInPath(fullPath))
+            throw new IOException("The report export path changed to a symbolic link or reparse point.");
 
         string temporaryPath =
-            fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
 
         try
         {
-            File.WriteAllText(temporaryPath, content, Utf8WithBom);
+            using (var stream = new FileStream(
+                temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, Utf8WithBom))
+            {
+                writer.Write(content);
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+
+            if (HasReparsePointInPath(temporaryPath) || HasReparsePointInPath(directory))
+                throw new IOException("The report export path changed during writing.");
+
             File.Move(temporaryPath, fullPath, overwrite: true);
         }
         finally
         {
             if (File.Exists(temporaryPath))
-            {
                 File.Delete(temporaryPath);
-            }
         }
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+        if (PathExists(current) && IsReparsePoint(current))
+            return true;
+
+        foreach (string segment in fullPath[root.Length..].Split(
+                     new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (PathExists(current) && IsReparsePoint(current))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool PathExists(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch { return true; }
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
     }
 }

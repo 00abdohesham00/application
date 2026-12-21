@@ -34,6 +34,16 @@ public sealed class AssetValidationResult
     public bool? FanTriangulationStructurallyPossible { get; init; }
     public long? EstimatedRgbaBytes { get; init; }
     public long? EstimatedMipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC1 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc1MipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC2/DXT3 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc2MipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC3 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc3MipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC4 single-channel blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc4MipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC5 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc5MipChainBytes { get; init; }
     public List<string> Notes { get; init; } = [];
 }
 
@@ -70,14 +80,31 @@ public sealed class CompatibilityReport
     public long EstimatedPpmRgbaWithMipmapsBytes { get; set; }
     public long EstimatedTextureRgbaBytes { get; set; }
     public long EstimatedTextureMipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC1 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc1MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC2/DXT3 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc2MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC3 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc3MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC4 single-channel mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc4MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC5 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc5MipChainBytes { get; set; }
     public int MaterialLibraryCount { get; set; }
     public int MissingMaterialLibraries { get; set; }
     public int MissingMaterialTextures { get; set; }
     public int MissingMaterialDefinitions { get; set; }
-    public int WarningCount => Issues.Count(i => i.Severity == "Warning");
-    public int CriticalCount => Issues.Count(i => i.Severity == "Critical");
-    public int InfoCount => Issues.Count(i => i.Severity == "Info");
-    public int UnknownCount => Issues.Count(i => i.Severity == "Unknown");
+    public int WarningCount => Issues.Count(i => i.Severity == "Warning") + SuppressedWarningIssueCount;
+    public int CriticalCount => Issues.Count(i => i.Severity == "Critical") + SuppressedCriticalIssueCount;
+    public int InfoCount => Issues.Count(i => i.Severity == "Info") + SuppressedInfoIssueCount;
+    public int UnknownCount => Issues.Count(i => i.Severity == "Unknown") + SuppressedUnknownIssueCount;
+    public int TotalIssueCount => Issues.Count + SuppressedIssueCount;
+    internal HashSet<string> IssueKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal int SuppressedIssueCount { get; set; }
+    internal int SuppressedCriticalIssueCount { get; set; }
+    internal int SuppressedWarningIssueCount { get; set; }
+    internal int SuppressedInfoIssueCount { get; set; }
+    internal int SuppressedUnknownIssueCount { get; set; }
     public List<CompatibilityIssue> Issues { get; init; } = [];
     public List<AssetValidationResult> Assets { get; init; } = [];
     public List<string> ConversionRecommendations { get; init; } = [];

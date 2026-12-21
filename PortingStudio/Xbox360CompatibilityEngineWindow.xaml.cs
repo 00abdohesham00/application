@@ -16,6 +16,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
     private readonly ObjPreparationService _objPreparer = new();
     private readonly PreparedAssetPackageBuilder _packageBuilder = new();
     private CompatibilityReport? _report;
+    private CancellationTokenSource? _packageManifestCancellation;
 
     public Xbox360CompatibilityEngineWindow(ScanReport scan)
     {
@@ -72,7 +73,9 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 $"\nModels: {_report.ObjModelCount:N0} | valid: {_report.ValidObjModelCount:N0} | triangles: {_report.TotalTriangles:N0}" +
                 $"\nMesh quality: {_report.TotalDuplicatePositions:N0} duplicate positions | {_report.TotalDegenerateTriangles:N0} degenerate triangles | {_report.TotalInconsistentWindingEdges:N0} inconsistent winding edges" +
                 $"\nPPM textures: {_report.PpmTextureCount:N0} | all decoded textures RGBA base: {FormatBytes(_report.EstimatedTextureRgbaBytes)} | mip chains: {FormatBytes(_report.EstimatedTextureMipChainBytes)}" +
-                $"\nMTL libraries: {_report.MaterialLibraryCount:N0} | missing libraries: {_report.MissingMaterialLibraries:N0} | missing definitions: {_report.MissingMaterialDefinitions:N0} | missing textures: {_report.MissingMaterialTextures:N0}";
+                $"\nAlternative compressed mip-chain planning totals — BC1: {FormatBytes(_report.EstimatedTextureBc1MipChainBytes)} | BC2/DXT3: {FormatBytes(_report.EstimatedTextureBc2MipChainBytes)} | BC3: {FormatBytes(_report.EstimatedTextureBc3MipChainBytes)} | BC4: {FormatBytes(_report.EstimatedTextureBc4MipChainBytes)} | BC5: {FormatBytes(_report.EstimatedTextureBc5MipChainBytes)} (logical estimates only; not Xenos layouts)" +
+                $"\nMTL libraries: {_report.MaterialLibraryCount:N0} | missing libraries: {_report.MissingMaterialLibraries:N0} | missing definitions: {_report.MissingMaterialDefinitions:N0} | missing textures: {_report.MissingMaterialTextures:N0}" +
+                $"\nGeometry buffer planning: {BuildGeometryBufferSummary(_report)}";
 
             AssetGrid.ItemsSource = _report.Assets;
 
@@ -201,6 +204,93 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             (asset.Notes.Count > 0
                 ? "\n" + string.Join("; ", asset.Notes)
                 : "");
+    }
+
+    private static string BuildGeometryBufferSummary(CompatibilityReport report)
+    {
+        var meshAssets = report.Assets
+            .Where(asset => asset.VertexCount.HasValue && asset.TriangleCount.HasValue)
+            .ToList();
+        long vertices = meshAssets.Sum(asset => (long)asset.VertexCount!.Value);
+        long triangles = meshAssets.Sum(asset => (long)asset.TriangleCount!.Value);
+        long indices = checked(triangles * 3);
+
+        long geometryBytes = 0;
+        string geometrySummary;
+
+        if (vertices == 0)
+        {
+            geometrySummary = "no mesh geometry was available";
+        }
+        else if (vertices > 20_000_000 || indices < 1 || indices > 120_000_000)
+        {
+            geometrySummary = "not estimated (aggregate exceeds planner limits)";
+        }
+        else
+        {
+            int indexBits = Xbox360ResourcePlanner.RecommendIndexElementBits((int)vertices, (int)vertices - 1);
+            Xbox360ResourcePlanner.GeometryBufferEstimate estimate =
+                Xbox360ResourcePlanner.EstimateGeometryBuffers(
+                    (int)vertices, vertexStrideBytes: 32, indexCount: (int)indices,
+                    indexElementBits: indexBits);
+            geometryBytes = estimate.AlignedAllocationBytes;
+            geometrySummary =
+                $"{vertices:N0} vertices / {indices:N0} indices at an assumed 32-byte vertex stride, {indexBits}-bit indices: {FormatBytes(geometryBytes)} aligned logical buffer allocation";
+        }
+
+        // DDS assets carry format-aware BC1/BC2/BC3/BC4/BC5 alternatives from
+        // structural inspection. Keep each as a separate scenario instead of adding
+        // compressed estimates to RGBA (which would double-count the same DDS assets).
+        long ddsRgbaMipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedMipChainBytes ?? 0);
+        long ddsBc1MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc1MipChainBytes ?? 0);
+        long ddsBc2MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc2MipChainBytes ?? 0);
+        long ddsBc3MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc3MipChainBytes ?? 0);
+        long ddsBc4MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc4MipChainBytes ?? 0);
+        long ddsBc5MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc5MipChainBytes ?? 0);
+        long nonDdsTextureMipBytes = Math.Max(
+            0, report.EstimatedTextureMipChainBytes - ddsRgbaMipBytes);
+
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate combined =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                report.EstimatedTextureMipChainBytes, geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc1Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc1MipBytes), geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc2Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc2MipBytes), geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc3Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc3MipBytes), geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc4Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc4MipBytes), geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc5Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc5MipBytes), geometryBytes);
+
+        return $"{geometrySummary}. Combined RGBA texture mip payload + geometry allocation: {FormatBytes(combined.TotalPlannedBytes)} / {FormatBytes(combined.BudgetBytes)} nominal planning budget ({combined.BudgetUtilizationPercent:0.##}%). " +
+            (combined.ExceedsBudget ? "The RGBA estimate exceeds the nominal budget. " : "") +
+            $"DDS-only alternative scenarios (not combined with the RGBA DDS payload): BC1 {FormatBytes(bc1Scenario.TotalPlannedBytes)} ({bc1Scenario.BudgetUtilizationPercent:0.##}%), BC2/DXT3 {FormatBytes(bc2Scenario.TotalPlannedBytes)} ({bc2Scenario.BudgetUtilizationPercent:0.##}%), BC3 {FormatBytes(bc3Scenario.TotalPlannedBytes)} ({bc3Scenario.BudgetUtilizationPercent:0.##}%), BC4 {FormatBytes(bc4Scenario.TotalPlannedBytes)} ({bc4Scenario.BudgetUtilizationPercent:0.##}%), BC5 {FormatBytes(bc5Scenario.TotalPlannedBytes)} ({bc5Scenario.BudgetUtilizationPercent:0.##}%). " +
+            "Planning only: compressed DDS figures are logical block-payload alternatives, vertex stride is assumed, and code/audio/animation/render-target/runtime reservations are not inferred. Not a Xenos layout, untile result or residency measurement.";
     }
 
     private static string FormatBytes(long bytes)
@@ -369,19 +459,70 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         }
     }
 
-    private void CreatePackageManifest_Click(object sender, RoutedEventArgs e)
+    private async void CreatePackageManifest_Click(object sender, RoutedEventArgs e)
     {
         string? folder = ChooseOutputFolder("Select the prepared asset package folder");
         if (folder == null) return;
         if (ProfileCombo.SelectedItem is not CompatibilityProfile profile) return;
+
+        var cancellation = new CancellationTokenSource();
+        _packageManifestCancellation = cancellation;
+        SetBusy(true, "Creating and verifying the prepared-package manifest...");
         try
         {
             string manifestPath = Path.Combine(folder, "portingstudio-package-manifest.json");
-            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(folder, manifestPath, _scan.RootPath, profile.Name);
-            OperationStatusText.Text = $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. This is an inventory/checksum manifest, not an Xbox 360 executable.";
-            MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath, "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (File.Exists(manifestPath) || Directory.Exists(manifestPath))
+                throw new IOException("The package manifest already exists. Existing package files will not be overwritten.");
+            var result = await Task.Run(() =>
+            {
+                PreparedPackageSemanticValidationResult semantic =
+                    new PreparedPackageSemanticValidator().Validate(folder, cancellation.Token);
+                string semanticReportPath =
+                    new PreparedPackageSemanticValidationReportExporter().Write(
+                        folder, semantic, cancellation.Token);
+                var manifestService = new PreparedPackageManifestService();
+                PreparedPackageManifest manifest = manifestService.Create(
+                    folder, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
+                PreparedPackageVerificationResult verification =
+                    manifestService.Verify(folder, manifestPath, cancellation.Token);
+                return (Manifest: manifest, Verification: verification, Semantic: semantic,
+                    SemanticReportPath: semanticReportPath);
+            }, cancellation.Token);
+
+            PreparedPackageManifest manifest = result.Manifest;
+            PreparedPackageVerificationResult verification = result.Verification;
+            PreparedPackageSemanticValidationResult semantic = result.Semantic;
+            OperationStatusText.Text =
+                $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). Semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s)). Machine-readable validation report: {Path.GetFileName(result.SemanticReportPath)}. This is an inventory/checksum manifest, not an Xbox 360 executable." +
+                (verification.Issues.Count > 0
+                    ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues)
+                    : string.Empty) +
+                (semantic.Issues.Count > 0
+                    ? Environment.NewLine + string.Join(Environment.NewLine, semantic.Issues)
+                    : string.Empty);
+            MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath,
+                "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        catch (Exception ex) { ShowError("Package manifest creation failed", ex); }
+        catch (OperationCanceledException)
+        {
+            OperationStatusText.Text = "Prepared-package manifest creation/verification was cancelled. Existing package files were not modified.";
+        }
+        catch (Exception ex)
+        {
+            ShowError("Package manifest creation failed", ex);
+        }
+        finally
+        {
+            _packageManifestCancellation = null;
+            cancellation.Dispose();
+            SetBusy(false);
+        }
+    }
+
+    private void CancelPackageManifest_Click(object sender, RoutedEventArgs e)
+    {
+        _packageManifestCancellation?.Cancel();
+        OperationStatusText.Text = "Cancelling the active package build or manifest operation...";
     }
 
     private void ConvertMaterial_Click(object sender, RoutedEventArgs e)
@@ -396,7 +537,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            MaterialConversionResult result = new MtlMaterialConversionService().Convert(source, dialog.FileName);
+            MaterialConversionResult result = new MtlMaterialConversionService().Convert(source, dialog.FileName, _scan.RootPath);
             OperationStatusText.Text = $"Material manifest exported: {result.Materials} materials, {result.TextureReferences} texture references, {result.UnsupportedProperties} unrecognized properties. Xbox shader conversion is not performed." + (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty);
             MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + result.OutputPath, "Material export complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -475,25 +616,48 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         string? output = ChooseOutputFolder("Choose a new or empty folder for the prepared asset package");
         if (output == null) return;
 
+        var cancellation = new CancellationTokenSource();
+        _packageManifestCancellation = cancellation;
         SetBusy(true, $"Preparing {selectedModels.Count} selected model(s) and resolving all referenced dependencies...");
+        bool packagePrepared = false;
         try
         {
             string[] sources = selectedModels
                 .Select(model => Path.GetFullPath(Path.Combine(_scan.RootPath, model.RelativePath)))
                 .ToArray();
             PreparedAssetPackageResult result = await _packageBuilder.BuildAsync(
-                sources, _scan.RootPath, output);
+                sources, _scan.RootPath, output, cancellation.Token);
 
+            cancellation.Token.ThrowIfCancellationRequested();
             string manifestPath = Path.Combine(output, "portingstudio-package-manifest.json");
-            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
-                output, manifestPath, _scan.RootPath, profile.Name);
+            var manifestService = new PreparedPackageManifestService();
+            PreparedPackageSemanticValidationResult semantic = await Task.Run(
+                () => new PreparedPackageSemanticValidator().Validate(output, cancellation.Token),
+                cancellation.Token);
+            string semanticReportPath =
+                new PreparedPackageSemanticValidationReportExporter().Write(
+                    output, semantic, cancellation.Token);
+            PreparedPackageManifest manifest = manifestService.Create(
+                output, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
+            PreparedPackageVerificationResult verification = manifestService.Verify(
+                output, manifestPath, cancellation.Token);
 
             string summary =
-                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files." +
+                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)); semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s)); saved report: {Path.GetFileName(semanticReportPath)}." +
+                (verification.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues) : string.Empty) +
+                (semantic.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, semantic.Issues) : string.Empty) +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
                 Environment.NewLine + "This is a dependency-prepared asset folder, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
-            await RevalidateOutputFolderAsync(output, "Prepared asset package", summary);
+            packagePrepared = true;
+            await RevalidateOutputFolderAsync(
+                output, "Prepared asset package", summary, cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            OperationStatusText.Text = packagePrepared
+                ? "Prepared package and manifest were created, but final output revalidation was cancelled. The prepared folder remains available; its structural revalidation is incomplete."
+                : "Prepared-package build was cancelled. Any files committed by an interrupted package-copy phase were rolled back; if preparation had already completed, the prepared folder may remain without its manifest.";
         }
         catch (Exception ex)
         {
@@ -501,6 +665,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         }
         finally
         {
+            _packageManifestCancellation = null;
+            cancellation.Dispose();
             SetBusy(false);
         }
     }
@@ -508,7 +674,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
     private async Task RevalidateOutputFolderAsync(
         string outputFolder,
         string operationName,
-        string? operationDetails = null)
+        string? operationDetails = null,
+        CancellationToken cancellationToken = default)
     {
         if (ProfileCombo.SelectedItem is not CompatibilityProfile profile)
         {
@@ -525,11 +692,13 @@ public partial class Xbox360CompatibilityEngineWindow : Window
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ScanReport outputScan =
-                await new DirectoryAnalyzer().AnalyzeAsync(outputFolder);
+                await new DirectoryAnalyzer().AnalyzeAsync(outputFolder, cancellationToken);
 
             CompatibilityReport outputReport = await Task.Run(
-                () => _analyzer.Analyze(outputScan, profile));
+                () => _analyzer.Analyze(outputScan, profile, cancellationToken),
+                cancellationToken);
 
             string summary =
                 $"{operationName} revalidation complete." +
@@ -555,6 +724,10 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 outputReport.CriticalCount > 0 || outputReport.WarningCount > 0
                     ? MessageBoxImage.Warning
                     : MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -594,6 +767,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         ConvertTexturesButton.IsEnabled = !busy;
         PrepareObjButton.IsEnabled = !busy;
         BuildPackageButton.IsEnabled = !busy;
+        CreateManifestButton.IsEnabled = !busy;
+        CancelManifestButton.IsEnabled = busy && _packageManifestCancellation != null;
 
         ProfileCombo.IsEnabled = !busy;
         IssueFilterCombo.IsEnabled = !busy;

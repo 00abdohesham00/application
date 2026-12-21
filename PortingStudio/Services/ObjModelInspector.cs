@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using PortingStudio.Models;
 
 namespace PortingStudio.Services;
@@ -21,11 +22,13 @@ public sealed class ObjModelInspector
     private const int MaxFaces = 2_000_000;
     private const int MaxFaceVertices = 100_000;
     private const int MaxWarnings = 10_000;
+    private const int MaxLines = 5_000_000;
 
-    public ObjInspectionReport Inspect(string filePath)
+    public ObjInspectionReport Inspect(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
+        cancellationToken.ThrowIfCancellationRequested();
         string fullPath = Path.GetFullPath(filePath);
 
         if (!File.Exists(fullPath))
@@ -50,13 +53,15 @@ public sealed class ObjModelInspector
                 "Symbolic links and reparse-point paths cannot be inspected.");
         }
 
-        var fileInfo = new FileInfo(fullPath);
-
-        if (fileInfo.Length > MaxFileSizeBytes)
+        using var sourceStream = new FileStream(
+            fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaxFileSizeBytes)
         {
             throw new IOException(
                 $"OBJ file exceeds the maximum supported size of {MaxFileSizeBytes / (1024 * 1024)} MB.");
         }
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
 
         var report = new ObjInspectionReport
         {
@@ -80,9 +85,13 @@ public sealed class ObjModelInspector
         double maxY = double.NegativeInfinity;
         double maxZ = double.NegativeInfinity;
 
-        foreach (string raw in File.ReadLines(fullPath))
+        string? raw;
+        while ((raw = reader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
+            if (lineNumber > MaxLines)
+                throw new InvalidDataException("OBJ exceeds the 5,000,000-line inspection limit.");
 
             if (raw.Length > MaxLineLength)
             {
@@ -199,6 +208,7 @@ public sealed class ObjModelInspector
                 "vertex");
 
             if (parts.Length < 4 ||
+                parts.Skip(1).Any(value => !Number(value, out _)) ||
                 !Number(parts[1], out double x) ||
                 !Number(parts[2], out double y) ||
                 !Number(parts[3], out double z))
@@ -263,7 +273,7 @@ public sealed class ObjModelInspector
                 normalDeclarations,
                 "normal");
 
-            if (parts.Length < 4 ||
+            if (parts.Length != 4 ||
                 !Number(parts[1], out _) ||
                 !Number(parts[2], out _) ||
                 !Number(parts[3], out _))
@@ -391,9 +401,10 @@ public sealed class ObjModelInspector
 
             if (indices.Length == 3)
             {
+                // v//vn and v/vt/vn are valid; a trailing empty normal
+                // field (v/vt/) is not a complete OBJ corner tuple.
                 return indices[0].Length > 0 &&
-                       (indices[1].Length > 0 ||
-                        indices[2].Length > 0);
+                       indices[2].Length > 0;
             }
 
             return false;

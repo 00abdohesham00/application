@@ -358,7 +358,8 @@
                             </WrapPanel>
                         </StackPanel>
                         <WrapPanel Margin="0,8,0,0">
-                            <Button Content="Create prepared-package manifest" Click="CreatePackageManifest_Click" Background="#405B82"/>
+                            <Button x:Name="CreateManifestButton" Content="Create prepared-package manifest" Click="CreatePackageManifest_Click" Background="#405B82"/>
+                            <Button x:Name="CancelManifestButton" Content="Cancel package operation" Click="CancelPackageManifest_Click" Background="#70434A" IsEnabled="False" Margin="8,0,0,0"/>
                         </WrapPanel>
 
                         <WrapPanel Margin="0,8,0,0">
