@@ -72,8 +72,10 @@ try
     Check("Rejects OBJ material-library path traversal",
         graph.Edges.Any(edge => edge.SourcePath == "models/unsafe.obj" &&
             edge.Relationship == "mtllib" && edge.Reference == "../../outside.mtl" && !edge.Resolved));
+    string shaderPlanRelativePath = graph.MaterialShaderPlanRelativePath
+        ?? throw new InvalidDataException("Generated graph omitted its shader-plan path.");
     string generatedShaderPlanPath = Path.Combine(root,
-        graph.MaterialShaderPlanRelativePath!.Replace('/', Path.DirectorySeparatorChar));
+        shaderPlanRelativePath.Replace('/', Path.DirectorySeparatorChar));
     Check("Writes material shader translation planning metadata with a SHA-256 fingerprint",
         graph.MaterialShaderPlanRelativePath == "Xbox360-Preparation/Dependencies/material-shader-translation-plan.json" &&
         File.Exists(generatedShaderPlanPath) &&
