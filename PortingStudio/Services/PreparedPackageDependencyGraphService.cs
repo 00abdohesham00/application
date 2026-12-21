@@ -28,7 +28,8 @@ public sealed record PreparedPackageDependencyGraph(
     IReadOnlyList<string> Warnings,
     string? MaterialShaderPlanRelativePath = null,
     int MaterialsPlanned = 0,
-    int MaterialsRequiringManualReview = 0);
+    int MaterialsRequiringManualReview = 0,
+    string? MaterialShaderPlanSha256 = null);
 
 public sealed record PreparedPackageDependencyGraphResult(
     string OutputPath,
@@ -234,7 +235,8 @@ public sealed class PreparedPackageDependencyGraphService
             warnings,
             Path.GetRelativePath(root, shaderPlan.OutputPath).Replace('\\', '/'),
             shaderPlan.Plan.MaterialsPlanned,
-            shaderPlan.Plan.MaterialsRequiringManualReview);
+            shaderPlan.Plan.MaterialsRequiringManualReview,
+            HashFile(shaderPlan.OutputPath, cancellationToken));
 
         string temporaryPath = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
