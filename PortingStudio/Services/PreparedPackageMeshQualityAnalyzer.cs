@@ -78,6 +78,17 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
         FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
 
+        // Bind analysis to the exact PSMB files produced by the conversion
+        // report. Matching only vertex/triangle counts would allow a replaced
+        // intermediate with different geometry to be analyzed as if it were
+        // the original conversion output.
+        PreparedPackageMeshConversionVerificationResult initialVerification =
+            new PreparedPackageMeshConversionReportVerifier().Verify(root, cancellationToken);
+        if (!initialVerification.IsValid)
+            throw new InvalidDataException(
+                "Mesh quality analysis requires an intact, independently verified mesh-conversion report: " +
+                string.Join("; ", initialVerification.Issues.Take(8)));
+
         if (conversion.Items.Count is < 1 or > MaximumModels)
             throw new InvalidDataException($"Mesh quality analysis requires between 1 and {MaximumModels} converted models.");
 
@@ -169,6 +180,13 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             ]);
 
         cancellationToken.ThrowIfCancellationRequested();
+        PreparedPackageMeshConversionVerificationResult finalVerification =
+            new PreparedPackageMeshConversionReportVerifier().Verify(root, cancellationToken);
+        if (!finalVerification.IsValid)
+            throw new InvalidDataException(
+                "Mesh conversion inputs changed during quality analysis: " +
+                string.Join("; ", finalVerification.Issues.Take(8)));
+
         string preparationDirectory = Path.GetDirectoryName(outputDirectory)!;
         FileSystemPathSafety.RejectReparsePoints(preparationDirectory, "Mesh quality preparation directory");
         Directory.CreateDirectory(preparationDirectory);

@@ -107,6 +107,33 @@ try
         [sourceObj, sourceObj2], sourceProject, integratedPackage);
     PreparedPackageMeshConversionResult converted =
         await new PreparedPackageMeshConversionService().ConvertAsync(integratedPackage);
+
+    string tamperedQualityPackage = Path.Combine(root, "tampered-quality-package");
+    DirectoryCopy(integratedPackage, tamperedQualityPackage);
+    string tamperedMeshPath = Path.Combine(tamperedQualityPackage,
+        converted.Items[0].OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    byte[] tamperedMesh = File.ReadAllBytes(tamperedMeshPath);
+    tamperedMesh[^1] ^= 0x01;
+    File.WriteAllBytes(tamperedMeshPath, tamperedMesh);
+    bool tamperedQualityInputRejected = false;
+    try
+    {
+        _ = new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(
+            tamperedQualityPackage, converted);
+    }
+    catch (InvalidDataException) { tamperedQualityInputRejected = true; }
+    Check("mesh quality analysis rejects PSMB inputs whose conversion-report hash no longer matches",
+        tamperedQualityInputRejected &&
+        !Directory.Exists(Path.Combine(tamperedQualityPackage, "Xbox360-Preparation", "MeshQuality")));
+
+    PreparedPackageMeshQualityResult quality =
+        new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(integratedPackage, converted);
+    Check("mesh quality report is generated only from independently verified conversion outputs",
+        File.Exists(quality.OutputPath) &&
+        quality.Report.ModelsInspected == converted.ModelsConverted &&
+        quality.Report.TotalVertices == converted.TotalVertices &&
+        quality.Report.TotalTriangles == converted.TotalTriangles);
+
     using (var cancellation = new CancellationTokenSource())
     {
         cancellation.Cancel();
