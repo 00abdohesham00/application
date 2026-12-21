@@ -85,7 +85,7 @@ public sealed class PreparedPackageDependencyGraphService
                 totalBytes = checked(totalBytes + size);
                 if (totalBytes > MaximumPackageBytes)
                     throw new InvalidDataException("Prepared package exceeds the 4 GiB dependency-analysis limit.");
-                sha256 = Convert.ToHexString(SHA256.HashData(stream));
+                sha256 = ComputeSha256(stream, cancellationToken);
             }
             nodes.Add(new(relative, extension.Length > 0 ? extension[1..] : "file", size, sha256));
         }
@@ -767,6 +767,21 @@ public sealed class PreparedPackageDependencyGraphService
         unresolved++;
         AddEdge(edges, new(relativeManifest, relationship, reference, null, false));
         AddWarning(warnings, $"{relativeManifest}: {relationship} '{reference}' is unresolved: {reason}");
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[1024 * 1024];
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = stream.Read(buffer, 0, buffer.Length);
+            if (read == 0) break;
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static List<string> EnumerateFilesSafely(string root, CancellationToken cancellationToken)
