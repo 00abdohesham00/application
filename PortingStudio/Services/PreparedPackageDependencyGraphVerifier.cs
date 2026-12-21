@@ -116,7 +116,7 @@ public sealed class PreparedPackageDependencyGraphVerifier
                         AddIssue($"Inventoried file size changed while opening for hash verification: {node.RelativePath}");
                         continue;
                     }
-                    string actualHash = Convert.ToHexString(SHA256.HashData(contentStream));
+                    string actualHash = ComputeSha256(contentStream, cancellationToken);
                     if (!string.Equals(actualHash, node.Sha256, StringComparison.OrdinalIgnoreCase))
                         AddIssue($"Inventoried file content hash changed: {node.RelativePath}");
                 }
@@ -258,6 +258,21 @@ public sealed class PreparedPackageDependencyGraphVerifier
         }
 
         return new(issues.Count == 0, nodes.Count, resolved, unresolved, issues);
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[1024 * 1024];
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = stream.Read(buffer, 0, buffer.Length);
+            if (read == 0) break;
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static bool IsSafeRelative(string value) =>
