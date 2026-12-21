@@ -178,6 +178,17 @@ try
     Check("Rejects dependency graph warning metadata exceeding the per-field bound",
         oversizedWarningRejected);
 
+    string shaderPlanPath = Path.Combine(root,
+        graph.MaterialShaderPlanRelativePath!.Replace('/', Path.DirectorySeparatorChar));
+    byte[] shaderPlanBeforeTamper = File.ReadAllBytes(shaderPlanPath);
+    File.AppendAllText(shaderPlanPath, " ");
+    PreparedPackageDependencyGraphVerificationResult tamperedShaderPlan =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.WriteAllBytes(shaderPlanPath, shaderPlanBeforeTamper);
+    Check("Detects shader-plan content changes even when its JSON remains valid",
+        !tamperedShaderPlan.IsValid && tamperedShaderPlan.Issues.Any(issue =>
+            issue.Contains("content hash changed", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphBeforeAuditTamper = File.ReadAllBytes(result.OutputPath);
     string auditTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforeAuditTamper)
         .Replace("textures/albedo.png", "textures/audit-missing.png", StringComparison.Ordinal);
