@@ -7,7 +7,8 @@ namespace PortingStudio.Services;
 public sealed record PreparedPackageDependencyNode(
     string RelativePath,
     string Kind,
-    long SizeBytes);
+    long SizeBytes,
+    string? Sha256 = null);
 
 public sealed record PreparedPackageDependencyEdge(
     string SourcePath,
