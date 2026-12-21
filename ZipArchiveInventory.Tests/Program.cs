@@ -521,6 +521,17 @@ try
 
     string exportManifestPath = Path.Combine(candidateExportPath, "candidate-export-manifest.json");
     string originalExportManifest = File.ReadAllText(exportManifestPath);
+    string originalFixtureHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("fixture")));
+    string forgedFixtureHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("forgery")));
+    File.WriteAllText(tamperTarget, "forgery");
+    File.WriteAllText(exportManifestPath,
+        originalExportManifest.Replace(originalFixtureHash, forgedFixtureHash, StringComparison.Ordinal));
+    bool forgedManifestRejected = false;
+    try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
+    catch (InvalidDataException) { forgedManifestRejected = true; }
+    File.WriteAllText(tamperTarget, "fixture");
+    File.WriteAllText(exportManifestPath, originalExportManifest);
+    Check("Rejects substituted candidate bytes even when an attacker rewrites the manifest SHA-256", forgedManifestRejected);
     File.WriteAllText(exportManifestPath, originalExportManifest.Replace("\"schema\":", "\"schema\":\"tampered\",\"schema\":", StringComparison.Ordinal));
     bool duplicateExportJsonRejected = false;
     try { _ = exportService.VerifyExport(candidateExportPath, safePath); }
