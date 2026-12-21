@@ -72,9 +72,15 @@ try
     Check("Rejects OBJ material-library path traversal",
         graph.Edges.Any(edge => edge.SourcePath == "models/unsafe.obj" &&
             edge.Relationship == "mtllib" && edge.Reference == "../../outside.mtl" && !edge.Resolved));
-    Check("Writes material shader translation planning metadata",
+    string generatedShaderPlanPath = Path.Combine(root,
+        graph.MaterialShaderPlanRelativePath!.Replace('/', Path.DirectorySeparatorChar));
+    Check("Writes material shader translation planning metadata with a SHA-256 fingerprint",
         graph.MaterialShaderPlanRelativePath == "Xbox360-Preparation/Dependencies/material-shader-translation-plan.json" &&
-        File.Exists(Path.Combine(root, graph.MaterialShaderPlanRelativePath.Replace('/', Path.DirectorySeparatorChar))));
+        File.Exists(generatedShaderPlanPath) &&
+        graph.MaterialShaderPlanSha256 is { Length: 64 } &&
+        string.Equals(graph.MaterialShaderPlanSha256,
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(generatedShaderPlanPath))),
+            StringComparison.OrdinalIgnoreCase));
     Check("Reopens dependency graph JSON with bounded graph records",
         graph.Schema == "PortingStudio.PreparedPackageDependencyGraph.v1" &&
         graph.Edges.Count == result.EdgesAnalyzed && graph.Warnings.Count > 0);
