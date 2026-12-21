@@ -55,6 +55,36 @@ try
         loadedPartition.VerifiedTriangles == result.OutputTriangleCount,
         "palette sidecar read-back validates local weights, global mappings and source topology");
 
+    string duplicateRootPath = Path.Combine(outputDirectory, "duplicate-root.pspalette.json");
+    string originalPaletteJson = File.ReadAllText(outputPath);
+    const string schemaProperty = "\\"schema\\": \\"PortingStudio.SkeletalPalettePartition.v2\\"";
+    Assert(originalPaletteJson.Contains(schemaProperty, StringComparison.Ordinal),
+        "palette fixture contains its schema property");
+    File.WriteAllText(duplicateRootPath, originalPaletteJson.Replace(
+        schemaProperty, schemaProperty + ", " + schemaProperty, StringComparison.Ordinal));
+    ExpectInvalidData(() => new SkeletalPalettePartitionFileService().Load(duplicateRootPath, mesh),
+        "duplicate root JSON properties are rejected");
+
+    string duplicateNestedPath = Path.Combine(outputDirectory, "duplicate-nested.pspalette.json");
+    const string batchIndexProperty = "\\"batchIndex\\": 0";
+    Assert(originalPaletteJson.Contains(batchIndexProperty, StringComparison.Ordinal),
+        "palette fixture contains its batch index property");
+    File.WriteAllText(duplicateNestedPath, originalPaletteJson.Replace(
+        batchIndexProperty, batchIndexProperty + ", " + batchIndexProperty, StringComparison.Ordinal));
+    ExpectInvalidData(() => new SkeletalPalettePartitionFileService().Load(duplicateNestedPath, mesh),
+        "duplicate nested JSON properties are rejected");
+
+    using (var cancelledPaletteLoad = new CancellationTokenSource())
+    {
+        cancelledPaletteLoad.Cancel();
+        try
+        {
+            new SkeletalPalettePartitionFileService().Load(outputPath, mesh, cancelledPaletteLoad.Token);
+            throw new Exception("pre-cancelled palette sidecar load should throw");
+        }
+        catch (OperationCanceledException) { }
+    }
+
     string corruptedPath = Path.Combine(outputDirectory, "corrupted.pspalette.json");
     string corrupted = File.ReadAllText(outputPath).Replace(
         "\"jointIndex\": 0", "\"jointIndex\": 99", StringComparison.Ordinal);
