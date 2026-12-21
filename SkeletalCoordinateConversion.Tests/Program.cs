@@ -380,6 +380,35 @@ Check("end-to-end skeletal intermediate pipeline stages and verifies every outpu
     }
 });
 
+Check("skeletal pipeline refuses an output directory that contains its source", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalPipelineContainment.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string sourcePath = Path.Combine(directory, "source.psskel.json");
+        new SkeletalInterchangeFileService().Save(sourcePath, MakeMesh());
+        try
+        {
+            new SkeletalConversionPipelineService().Build(
+                sourcePath, directory, new MeshCoordinateTransform());
+            throw new Exception("Pipeline accepted an output directory containing its source file.");
+        }
+        catch (InvalidOperationException ex) when (
+            ex.Message.Contains("cannot contain the source", StringComparison.Ordinal))
+        {
+        }
+
+        if (!File.Exists(sourcePath))
+            throw new Exception("Containment rejection modified or removed the source file.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
 Check("skeletal pipeline refuses to overwrite an existing output directory", () =>
 {
     string directory = Path.Combine(Path.GetTempPath(),
