@@ -90,7 +90,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     new PreparedPackageDependencyGraphVerifier().Verify(root, cancellationToken: cancellationToken);
                 if (!verification.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, verification.Issues.Take(64)));
-            }, "Saved dependency graph nodes, current file sizes, resolved targets and shader planning metadata verified.");
+            }, "Saved dependency graph inventory, per-file SHA-256 fingerprints, exact resolved/unresolved edge counts and shader planning metadata verified.");
         }
         else
         {
