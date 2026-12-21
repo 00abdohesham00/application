@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using PortingStudio.Services;
 
 string root = Path.Combine(Path.GetTempPath(), "PortingStudioDependencyGraph_" + Guid.NewGuid().ToString("N"));
@@ -76,6 +77,14 @@ try
     Check("Reopens dependency graph JSON with bounded graph records",
         graph.Schema == "PortingStudio.PreparedPackageDependencyGraph.v1" &&
         graph.Edges.Count == result.EdgesAnalyzed && graph.Warnings.Count > 0);
+
+    byte[] graphHashBeforeRepeat = SHA256.HashData(File.ReadAllBytes(result.OutputPath));
+    bool existingOutputRejected = false;
+    try { _ = new PreparedPackageDependencyGraphService().AnalyzeAndWrite(root); }
+    catch (IOException) { existingOutputRejected = true; }
+    Check("Refuses to overwrite an existing dependency graph and shader plan",
+        existingOutputRejected &&
+        graphHashBeforeRepeat.SequenceEqual(SHA256.HashData(File.ReadAllBytes(result.OutputPath))));
 
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     if (failed != 0) Environment.ExitCode = 1;
