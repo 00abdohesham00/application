@@ -358,6 +358,12 @@ try
     Check("short texture payload rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Data = new byte[10] })), "TEX-DATA-SHORT"));
     Check("wrong mip length rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Mips = new[] { t0.Mips[0] with { Length = 15 }, t0.Mips[1] } })), "TEX-MIP-SIZE"));
     Check("wrong mip dimensions rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Mips = new[] { t0.Mips[0], t0.Mips[1] with { Width = 2 } } })), "TEX-MIP-DIM"));
+    Check("mip chain longer than the texture dimensions permit is rejected",
+        Has(AssetSceneValidator.Validate(WithTex(t0 with
+        {
+            Mips = t0.Mips.Concat(new[] { new MipLevel(2, 1, 1, 1, 20, 4) }).ToArray(),
+            Data = new byte[24]
+        })), "TEX-MIPS-COUNT"));
     Check("cube with 4 faces rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Kind = SurfaceKind.Cube, ArraySize = 4 })), "TEX-CUBE"));
     Check("zero dimension rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Width = 0 })), "TEX-DIM"));
     Check("overlapping mips rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Mips = new[] { t0.Mips[0], t0.Mips[1] with { Offset = 8 } } })), "TEX-MIP-OVERLAP"));

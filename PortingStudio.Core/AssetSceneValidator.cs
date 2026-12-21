@@ -213,6 +213,21 @@ public static class AssetSceneValidator
         if (t.Kind == SurfaceKind.Cube && t.ArraySize % 6 != 0) r.Error("TEX-CUBE", loc, "Cube textures need a multiple of six faces.");
         if (t.Kind != SurfaceKind.Volume && t.Depth != 1) r.Error("TEX-DEPTH", loc, "Only volume textures may have depth > 1.");
         if (t.Mips.Count == 0) { r.Error("TEX-MIPS-EMPTY", loc, "At least one mip level required."); return; }
+        int largestMipDimension = t.Kind == SurfaceKind.Volume
+            ? Math.Max(t.Width, Math.Max(t.Height, t.Depth))
+            : Math.Max(t.Width, t.Height);
+        int maximumMipLevels = 1;
+        while (largestMipDimension > 1)
+        {
+            largestMipDimension >>= 1;
+            maximumMipLevels++;
+        }
+        if (t.Mips.Count > maximumMipLevels)
+        {
+            r.Error("TEX-MIPS-COUNT", loc,
+                $"Texture declares {t.Mips.Count} mip levels, but its dimensions allow at most {maximumMipLevels}.");
+            return;
+        }
         if (t.Mips.Any(mip => mip is null))
         {
             r.Error("TEX-MIP-NULL", loc, "Texture contains a null mip descriptor.");
