@@ -57,7 +57,7 @@ try
 
     string duplicateRootPath = Path.Combine(outputDirectory, "duplicate-root.pspalette.json");
     string originalPaletteJson = File.ReadAllText(outputPath);
-    const string schemaProperty = "\\"schema\\": \\"PortingStudio.SkeletalPalettePartition.v2\\"";
+    const string schemaProperty = "\"schema\": \"PortingStudio.SkeletalPalettePartition.v2\"";
     Assert(originalPaletteJson.Contains(schemaProperty, StringComparison.Ordinal),
         "palette fixture contains its schema property");
     File.WriteAllText(duplicateRootPath, originalPaletteJson.Replace(
@@ -66,7 +66,7 @@ try
         "duplicate root JSON properties are rejected");
 
     string duplicateNestedPath = Path.Combine(outputDirectory, "duplicate-nested.pspalette.json");
-    const string batchIndexProperty = "\\"batchIndex\\": 0";
+    const string batchIndexProperty = "\"batchIndex\": 0";
     Assert(originalPaletteJson.Contains(batchIndexProperty, StringComparison.Ordinal),
         "palette fixture contains its batch index property");
     File.WriteAllText(duplicateNestedPath, originalPaletteJson.Replace(
