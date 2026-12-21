@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json;\nusing System.Security.Cryptography;
 
 namespace PortingStudio.Services;
 
@@ -96,6 +96,17 @@ public sealed class PreparedPackageDependencyGraphVerifier
                 current.Refresh();
                 if (!current.Exists || current.Length != node.SizeBytes)
                     AddIssue($"Inventoried file size changed: {node.RelativePath}");
+                if (string.IsNullOrWhiteSpace(node.Sha256) || node.Sha256.Length != 64 ||
+                    node.Sha256.Any(character => !Uri.IsHexDigit(character)))
+                    AddIssue($"Inventoried file SHA-256 is missing or malformed: {node.RelativePath}");
+                else
+                {
+                    using var contentStream = new FileStream(fullPath, FileMode.Open, FileAccess.Read,
+                        FileShare.Read, bufferSize: 1024 * 1024, FileOptions.SequentialScan);
+                    string actualHash = Convert.ToHexString(SHA256.HashData(contentStream));
+                    if (!string.Equals(actualHash, node.Sha256, StringComparison.OrdinalIgnoreCase))
+                        AddIssue($"Inventoried file content hash changed: {node.RelativePath}");
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
