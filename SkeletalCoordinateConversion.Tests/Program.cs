@@ -315,5 +315,97 @@ Check("cancelled skeletal interchange save does not create an output", () =>
     }
 });
 
+Check("end-to-end skeletal intermediate pipeline stages and verifies every output", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalPipeline.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string sourcePath = Path.Combine(directory, "source.psskel.json");
+        string outputPath = Path.Combine(directory, "converted-package");
+        var interchange = new SkeletalInterchangeFileService();
+        interchange.Save(sourcePath, MakeMesh(), MakeAnimation());
+        SkeletalConversionPipelineResult result =
+            new SkeletalConversionPipelineService().Build(
+                sourcePath, outputPath,
+                new MeshCoordinateTransform(Scale: 2, FlipX: true));
+        if (!Directory.Exists(result.OutputDirectory) ||
+            !File.Exists(result.ManifestPath) ||
+            !File.Exists(result.ConvertedSkeletalPath) ||
+            !File.Exists(result.PalettePartitionPath))
+            throw new Exception("Pipeline did not publish all expected output artifacts.");
+        if (!result.SkinnedStreams.Verification.IsValid ||
+            result.Manifest.VertexCount != 3 ||
+            result.Manifest.TriangleCount != 1 ||
+            result.Manifest.JointCount != 2 ||
+            result.Manifest.PaletteBatchCount != 1)
+            throw new Exception("Pipeline summary or stream verification is inconsistent.");
+        SkeletalInterchangeLoadResult converted = interchange.Load(result.ConvertedSkeletalPath);
+        Near(converted.Document.Mesh.Positions[0], new Vector3(-2, 4, 6),
+            "pipeline converted position");
+        Near(interchange.Load(sourcePath).Document.Mesh.Positions[0],
+            new Vector3(1, 2, 3), "pipeline preserves source");
+        if (!File.Exists(result.SkinnedStreams.ManifestPath))
+            throw new Exception("Final stream manifest path was not relocated after staging publish.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
+Check("skeletal pipeline refuses to overwrite an existing output directory", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalPipelineExisting.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string sourcePath = Path.Combine(directory, "source.psskel.json");
+        string outputPath = Path.Combine(directory, "existing-output");
+        Directory.CreateDirectory(outputPath);
+        new SkeletalInterchangeFileService().Save(sourcePath, MakeMesh());
+        try
+        {
+            new SkeletalConversionPipelineService().Build(
+                sourcePath, outputPath, new MeshCoordinateTransform());
+            throw new Exception("Existing output directory was overwritten.");
+        }
+        catch (IOException) { }
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
+Check("pre-cancelled skeletal pipeline creates no output", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(),
+        "PortingStudio.SkeletalPipelineCancel.Tests." + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string sourcePath = Path.Combine(directory, "source.psskel.json");
+        string outputPath = Path.Combine(directory, "cancelled-output");
+        new SkeletalInterchangeFileService().Save(sourcePath, MakeMesh());
+        try
+        {
+            new SkeletalConversionPipelineService().Build(
+                sourcePath, outputPath, new MeshCoordinateTransform(),
+                cancellationToken: new CancellationToken(true));
+            throw new Exception("Expected OperationCanceledException.");
+        }
+        catch (OperationCanceledException) { }
+        if (Directory.Exists(outputPath))
+            throw new Exception("Cancelled pipeline published an output directory.");
+    }
+    finally
+    {
+        try { Directory.Delete(directory, true); } catch { }
+    }
+});
+
 Console.WriteLine($"Skeletal coordinate conversion checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
