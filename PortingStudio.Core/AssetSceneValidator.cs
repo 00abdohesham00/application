@@ -295,8 +295,6 @@ public static class AssetSceneValidator
                 bool fits = e.Offset >= 0 && (long)e.Offset + ElementFormats.SizeOf(e.Format) <= s.Stride;
                 if (!fits) r.Error("MSH-ELEMENT-RANGE", sl, $"Element {e.Semantic}{e.SemanticIndex} exceeds stride.");
                 if (e.Semantic == VertexSemantic.Position) { havePos = true; if (fits) CheckPositions(s, e, sl, r); }
-                if (fits && e.Semantic == VertexSemantic.BlendIndices && e.Format == ElementFormat.UByte4 && sk != null)
-                    CheckBlendIndices(m, s, e, sk, sl, r, ct);
             }
         }
         if (!havePos) r.Error("MSH-NO-POSITION", loc, "Mesh has no position element.");
@@ -348,8 +346,21 @@ public static class AssetSceneValidator
                     }
                 }
             }
-            if (sm.JointPalette != null && sk != null && sm.JointPalette.Any(j => j < 0 || j >= sk.Joints.Count))
-                r.Error("MSH-PALETTE", sl, "Joint palette references a joint outside the skeleton.");
+            if (sm.JointPalette != null)
+            {
+                if (sm.JointPalette.Count == 0)
+                    r.Error("MSH-PALETTE-EMPTY", sl, "A declared joint palette must contain at least one skeleton joint.");
+                if (sk != null && sm.JointPalette.Any(j => j < 0 || j >= sk.Joints.Count))
+                    r.Error("MSH-PALETTE", sl, "Joint palette references a joint outside the skeleton.");
+            }
+
+            // Blend indices are palette-local when a submesh declares a palette. Validate the
+            // vertices actually referenced by that submesh; a palette on one submesh must not
+            // disable skeleton-range checks for the other submeshes in the same mesh.
+            if (validIndexRange && sm.BaseVertex >= 0)
+                foreach (var stream in m.Streams)
+                    foreach (var element in stream.Elements.Where(e => e.Semantic == VertexSemantic.BlendIndices))
+                        CheckBlendIndicesForSubMesh(m, sm, stream, element, sk, sl, r, ct, vertexCount);
         }
         if (m.SubMeshes.Count == 0) r.Warn("MSH-NO-SUBMESH", loc, "Mesh has no submeshes.");
     }
@@ -362,16 +373,61 @@ public static class AssetSceneValidator
                 if (!Finite(BitConverter.ToSingle(s.Data, v * s.Stride + e.Offset + c * 4))) { r.Error("MSH-NONFINITE", loc, $"Vertex {v} has a non-finite position."); return; }
     }
 
-    private static void CheckBlendIndices(MeshAsset m, VertexStream s, VertexElement e, SkeletonAsset sk, string loc, ValidationReport r, CancellationToken ct)
+    private static void CheckBlendIndicesForSubMesh(
+        MeshAsset mesh, SubMesh subMesh, VertexStream stream, VertexElement element,
+        SkeletonAsset? skeleton, string location, ValidationReport report,
+        CancellationToken ct, int vertexCount)
     {
-        if ((long)s.Stride * s.VertexCount != s.Data.Length || e.Offset + 4 > s.Stride) return;
-        bool palette = m.SubMeshes.Any(x => x.JointPalette != null);
-        if (palette) return; // indices are palette-local; palette range is checked per submesh
-        for (int v = 0; v < s.VertexCount; v++)
+        if (stream.Data is null || stream.Stride <= 0 ||
+            (long)stream.Stride * stream.VertexCount != stream.Data.Length ||
+            element.Offset < 0)
+            return;
+
+        int componentSize = element.Format switch
         {
-            if ((v & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
-            for (int k = 0; k < 4; k++)
-                if (s.Data[v * s.Stride + e.Offset + k] >= sk.Joints.Count) { r.Error("MSH-BLEND-RANGE", loc, $"Vertex {v} references joint {s.Data[v * s.Stride + e.Offset + k]} outside the skeleton."); return; }
+            ElementFormat.UByte4 => 1,
+            ElementFormat.UShort4 => 2,
+            _ => 0
+        };
+        if (componentSize == 0)
+        {
+            report.Error("MSH-BLEND-FORMAT", location,
+                $"Blend-index format {element.Format} is unsupported; use UByte4 or UShort4.");
+            return;
+        }
+        if ((long)element.Offset + componentSize * 4 > stream.Stride)
+            return; // MSH-ELEMENT-RANGE is already reported by the stream validator.
+
+        int targetCount = subMesh.JointPalette?.Count ?? skeleton?.Joints.Count ?? 0;
+        if (targetCount == 0)
+            return; // Missing skeleton references and empty palettes have their own diagnostics.
+
+        for (int i = 0; i < subMesh.IndexCount; i++)
+        {
+            if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+            uint rawVertex = mesh.Indices.Read(subMesh.FirstIndex + i);
+            if (mesh.Indices.Primitive == PrimitiveType.TriangleStrip &&
+                mesh.Indices.Format == IndexFormat.UInt16 && rawVertex == ushort.MaxValue)
+                continue;
+            long effectiveVertex = (long)rawVertex + subMesh.BaseVertex;
+            if (effectiveVertex < 0 || effectiveVertex >= vertexCount ||
+                effectiveVertex >= stream.VertexCount)
+                continue; // The effective index range has already been diagnosed.
+
+            int vertexOffset = checked((int)effectiveVertex * stream.Stride + element.Offset);
+            for (int influence = 0; influence < 4; influence++)
+            {
+                int joint = componentSize == 1
+                    ? stream.Data[vertexOffset + influence]
+                    : BitConverter.ToUInt16(stream.Data, vertexOffset + influence * 2);
+                if (joint >= targetCount)
+                {
+                    string addressSpace = subMesh.JointPalette is null ? "skeleton" : "joint palette";
+                    report.Error("MSH-BLEND-RANGE", location,
+                        $"Vertex {effectiveVertex} blend index {joint} is outside the {addressSpace} range [0, {targetCount}).");
+                    return;
+                }
+            }
         }
     }
 }

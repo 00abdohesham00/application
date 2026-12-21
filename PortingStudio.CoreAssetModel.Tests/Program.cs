@@ -223,6 +223,40 @@ try
             Indices = m0.Indices with { Data = baseValidIndices },
             SubMeshes = new[] { new SubMesh("base-valid", "material:m", 0, 3, 1) }
         } } }).IsValid);
+    var paletteStream = m0.Streams[1];
+    var paletteBadBytes = (byte[])paletteStream.Data.Clone();
+    paletteBadBytes[0] = 1; // local joint 1, but the submesh palette contains only one entry
+    Check("palette-local blend index outside its submesh palette is rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            Streams = new[] { m0.Streams[0], paletteStream with { Data = paletteBadBytes } },
+            SubMeshes = new[] { new SubMesh("palette-bad", "material:m", 0, 3, 0, new[] { 1 }) }
+        } } }), "MSH-BLEND-RANGE"));
+    Check("palette-local blend index is accepted when inside its submesh palette",
+        AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            SubMeshes = new[] { new SubMesh("palette-good", "material:m", 0, 3, 0, new[] { 1 }) }
+        } } }).IsValid);
+    var mixedPalette = good with { Meshes = new[] { m0 with
+    {
+        SubMeshes = new[]
+        {
+            new SubMesh("palette", "material:m", 0, 3, 0, new[] { 1 }),
+            new SubMesh("global", "material:m", 0, 3, 0)
+        }
+    } } };
+    var globalBadBytes = (byte[])paletteStream.Data.Clone();
+    globalBadBytes[0] = 2; // outside the two-joint skeleton
+    Check("a palette on one submesh does not suppress skeleton checks on another",
+        Has(AssetSceneValidator.Validate(mixedPalette with { Meshes = new[] { mixedPalette.Meshes[0] with
+        {
+            Streams = new[] { mixedPalette.Meshes[0].Streams[0], paletteStream with { Data = globalBadBytes } }
+        } } }), "MSH-BLEND-RANGE"));
+    Check("empty declared joint palette is rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            SubMeshes = new[] { new SubMesh("palette-empty", "material:m", 0, 3, 0, Array.Empty<int>()) }
+        } } }), "MSH-PALETTE-EMPTY"));
     Check("base vertex beyond vertex stream reports established diagnostic",
         Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
         {
