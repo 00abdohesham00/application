@@ -170,6 +170,18 @@ f 1/1/1 2/2/1 3/3/1
     Check("materially non-planar OBJ polygon is rejected rather than flattened during projection",
         nonPlanarRejected);
 
+    string nearPlanarPath = Path.Combine(temp, "near-planar.obj");
+    File.WriteAllText(nearPlanarPath,
+        "v 0 0 0\n" +
+        "v 2 0 0\n" +
+        "v 2 2 0\n" +
+        "v 0 2 0.0000000001\n" +
+        "f 1 2 3 4\n");
+    ObjMeshData nearPlanarImport = new ObjMeshLoader().Load(nearPlanarPath);
+    Check("floating-point-scale planarity deviations remain importable",
+        nearPlanarImport.Parts.Count == 1 &&
+        nearPlanarImport.Parts[0].Mesh.TriangleIndices.Count == 6);
+
     var selfIntersectingPolygon = new (double X, double Y)[]
     {
         (0, 0), (2, 2), (0, 2), (2, 0)
