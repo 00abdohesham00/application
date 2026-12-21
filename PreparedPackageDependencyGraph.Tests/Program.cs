@@ -167,6 +167,17 @@ try
         !tamperedPlanPath.IsValid && tamperedPlanPath.Issues.Any(issue =>
             issue.Contains("does not match the generated package-relative location", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] graphBeforeWarningTamper = File.ReadAllBytes(result.OutputPath);
+    string oversizedWarningText = System.Text.Encoding.UTF8.GetString(graphBeforeWarningTamper)
+        .Replace("\"Warnings\": [", "\"Warnings\": [\"" + new string('x', 4097) + "\",", StringComparison.Ordinal);
+    File.WriteAllText(result.OutputPath, oversizedWarningText);
+    bool oversizedWarningRejected = false;
+    try { _ = new PreparedPackageDependencyGraphVerifier().Verify(root); }
+    catch (InvalidDataException) { oversizedWarningRejected = true; }
+    File.WriteAllBytes(result.OutputPath, graphBeforeWarningTamper);
+    Check("Rejects dependency graph warning metadata exceeding the per-field bound",
+        oversizedWarningRejected);
+
     byte[] graphBeforeAuditTamper = File.ReadAllBytes(result.OutputPath);
     string auditTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforeAuditTamper)
         .Replace("textures/albedo.png", "textures/audit-missing.png", StringComparison.Ordinal);
