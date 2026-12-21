@@ -85,6 +85,17 @@ try
         verification.IsValid && verification.NodesVerified == 6 &&
         verification.ResolvedEdgesVerified == 3 && verification.UnresolvedEdgesVerified == 3);
 
+    byte[] graphBeforeCountTamper = File.ReadAllBytes(result.OutputPath);
+    string countTamperedText = System.Text.Encoding.UTF8.GetString(graphBeforeCountTamper)
+        .Replace("\"UnresolvedReferenceCount\": 3", "\"UnresolvedReferenceCount\": 4", StringComparison.Ordinal);
+    File.WriteAllText(result.OutputPath, countTamperedText);
+    PreparedPackageDependencyGraphVerificationResult tamperedCount =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.WriteAllBytes(result.OutputPath, graphBeforeCountTamper);
+    Check("Rejects dependency graphs whose unresolved count overstates unresolved edges",
+        !tamperedCount.IsValid && tamperedCount.Issues.Any(issue =>
+            issue.Contains("does not exactly match", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphBeforeDuplicate = File.ReadAllBytes(result.OutputPath);
     string duplicatePropertyText = System.Text.Encoding.UTF8.GetString(graphBeforeDuplicate)
         .Replace("\"Schema\": \"PortingStudio.PreparedPackageDependencyGraph.v1\"",
