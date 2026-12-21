@@ -1,6 +1,6 @@
 # Prepared Package Dependency Graph
 
-The dependency graph is a read-only analysis of a prepared asset directory. The WPF **Build Dependency Graph** action selects the package folder and runs this analysis with cancellation support. It records file nodes and semantic edges, then writes a graph JSON file and a separate material shader translation plan under:
+The dependency graph uses schema `PortingStudio.PreparedPackageDependencyGraph.v2` and is a read-only analysis of a prepared asset directory. Version 2 records the material shader translation plan's SHA-256 fingerprint; older v1 reports must be regenerated before verification. The WPF **Build Dependency Graph** action selects the package folder and runs this analysis with cancellation support. It records file nodes and semantic edges, then writes a graph JSON file and a separate material shader translation plan under:
 
 - `Xbox360-Preparation/Dependencies/dependency-graph.json`
 - `Xbox360-Preparation/Dependencies/material-shader-translation-plan.json`
@@ -18,7 +18,7 @@ Each edge reports the source path, relationship, literal reference, resolved tar
 
 ## Safety and interpretation
 
-- Package traversal rejects reparse points and applies file-count, aggregate-size, per-format, edge-count and warning-count limits. Every inventoried file receives a SHA-256 digest so verification can detect same-size content changes.
+- Package traversal rejects reparse points and applies file-count, aggregate-size, per-format, edge-count and warning-count limits. Every inventoried file receives a SHA-256 digest so verification can detect same-size content changes. The graph also fingerprints the shader-plan report, so valid-JSON edits are detected.
 - Relative references are resolved within the selected package root. Path traversal and reparse-point targets are rejected.
 - GLB extracted images and TT Games crop payloads are checked against manifest byte counts and SHA-256 evidence.
 - OBJ/MTL parsing is bounded and preserves quoted paths containing spaces.
