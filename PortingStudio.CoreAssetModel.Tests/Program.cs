@@ -237,21 +237,27 @@ try
         {
             SubMeshes = new[] { new SubMesh("palette-good", "material:m", 0, 3, 0, new[] { 1 }) }
         } } }).IsValid);
-    var mixedPalette = good with { Meshes = new[] { m0 with
+    var mixedPosition = new byte[6 * 12];
+    var mixedBlend = new byte[6 * 4];
+    mixedBlend[3 * 4] = 2; // vertex 3 is used only by the non-palette submesh
+    var mixedIndices = new byte[6 * 2];
+    for (ushort i = 0; i < 6; i++) BitConverter.GetBytes(i).CopyTo(mixedIndices, i * 2);
+    var mixedMesh = m0 with
     {
+        Streams = new[]
+        {
+            m0.Streams[0] with { VertexCount = 6, Data = mixedPosition },
+            paletteStream with { VertexCount = 6, Data = mixedBlend }
+        },
+        Indices = new IndexBuffer(IndexFormat.UInt16, PrimitiveType.TriangleList, 6, mixedIndices),
         SubMeshes = new[]
         {
             new SubMesh("palette", "material:m", 0, 3, 0, new[] { 1 }),
-            new SubMesh("global", "material:m", 0, 3, 0)
+            new SubMesh("global", "material:m", 3, 3, 0)
         }
-    } } };
-    var globalBadBytes = (byte[])paletteStream.Data.Clone();
-    globalBadBytes[0] = 2; // outside the two-joint skeleton
+    };
     Check("a palette on one submesh does not suppress skeleton checks on another",
-        Has(AssetSceneValidator.Validate(mixedPalette with { Meshes = new[] { mixedPalette.Meshes[0] with
-        {
-            Streams = new[] { mixedPalette.Meshes[0].Streams[0], paletteStream with { Data = globalBadBytes } }
-        } } }), "MSH-BLEND-RANGE"));
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { mixedMesh } }), "MSH-BLEND-RANGE"));
     Check("empty declared joint palette is rejected",
         Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
         {
