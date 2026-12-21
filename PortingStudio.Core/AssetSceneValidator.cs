@@ -302,11 +302,42 @@ public static class AssetSceneValidator
         }
         foreach (var sm in m.SubMeshes)
         {
+            ct.ThrowIfCancellationRequested();
             var sl = $"{loc}/submesh:{sm.Name}";
-            if (sm.FirstIndex < 0 || sm.IndexCount < 0 || (long)sm.FirstIndex + sm.IndexCount > ib.Count) r.Error("MSH-SUBMESH-RANGE", sl, "Submesh index range exceeds the index buffer.");
-            if (sm.MaterialId != null && !materials.Contains(sm.MaterialId)) r.Error("MSH-MAT-REF", sl, $"Material '{sm.MaterialId}' not found.");
-            if (sm.BaseVertex < 0) r.Error("MSH-BASEVERTEX", sl, "Negative base vertex.");
-            if (sm.JointPalette != null && sk != null && sm.JointPalette.Any(j => j < 0 || j >= sk.Joints.Count)) r.Error("MSH-PALETTE", sl, "Joint palette references a joint outside the skeleton.");
+            bool validIndexRange = sm.FirstIndex >= 0 && sm.IndexCount >= 0 &&
+                (long)sm.FirstIndex + sm.IndexCount <= ib.Count;
+            if (!validIndexRange)
+                r.Error("MSH-SUBMESH-RANGE", sl, "Submesh index range exceeds the index buffer.");
+            if (sm.MaterialId != null && !materials.Contains(sm.MaterialId))
+                r.Error("MSH-MAT-REF", sl, $"Material '{sm.MaterialId}' not found.");
+            if (sm.BaseVertex < 0)
+                r.Error("MSH-BASEVERTEX", sl, "Negative base vertex.");
+            if (ib.Primitive == PrimitiveType.TriangleList && sm.IndexCount % 3 != 0)
+                r.Error("MSH-SUBMESH-TRI", sl, "Triangle-list submesh index count must be a multiple of three.");
+
+            // A valid raw index can still become invalid after the submesh's base-vertex
+            // adjustment. Check the effective vertex address before any adapter/exporter
+            // applies that offset. UInt16 0xFFFF remains the supported strip restart marker.
+            if (validIndexRange && sm.BaseVertex >= 0)
+            {
+                for (int i = 0; i < sm.IndexCount; i++)
+                {
+                    if ((i & 0xFFFF) == 0) ct.ThrowIfCancellationRequested();
+                    uint raw = ib.Read(sm.FirstIndex + i);
+                    if (ib.Primitive == PrimitiveType.TriangleStrip &&
+                        ib.Format == IndexFormat.UInt16 && raw == ushort.MaxValue)
+                        continue;
+                    long effectiveVertex = (long)raw + sm.BaseVertex;
+                    if (effectiveVertex < 0 || effectiveVertex >= vertexCount)
+                    {
+                        r.Error("MSH-SUBMESH-INDEX-RANGE", sl,
+                            $"Submesh index {i} resolves to vertex {effectiveVertex}, but the mesh has {vertexCount} vertices.");
+                        break;
+                    }
+                }
+            }
+            if (sm.JointPalette != null && sk != null && sm.JointPalette.Any(j => j < 0 || j >= sk.Joints.Count))
+                r.Error("MSH-PALETTE", sl, "Joint palette references a joint outside the skeleton.");
         }
         if (m.SubMeshes.Count == 0) r.Warn("MSH-NO-SUBMESH", loc, "Mesh has no submeshes.");
     }

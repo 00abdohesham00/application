@@ -212,6 +212,14 @@ try
     Check("index data length mismatch rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Indices = m0.Indices with { Count = 6 } } } }), "MSH-INDEX-LEN"));
     Check("triangle list not multiple of 3 rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Indices = new IndexBuffer(IndexFormat.UInt16, PrimitiveType.TriangleList, 2, new byte[4]) } } }), "MSH-INDEX-TRI"));
     Check("submesh range beyond index buffer rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("x", "material:m", 0, 9, 0) } } } }), "MSH-SUBMESH-RANGE"));
+    Check("base-vertex-adjusted submesh index outside vertex stream rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("base-overflow", "material:m", 0, 3, 1) } } } }),
+            "MSH-SUBMESH-INDEX-RANGE"));
+    Check("base-vertex-adjusted submesh indices inside vertex stream accepted",
+        AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("base-valid", "material:m", 0, 3, 0) } } } }).IsValid);
+    Check("triangle-list submesh with partial triangle rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("partial", "material:m", 0, 2, 0) } } } }),
+            "MSH-SUBMESH-TRI"));
     Check("stream data length mismatch rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with { Data = new byte[5] }, m0.Streams[1] } } } }), "MSH-DATA-LEN"));
     Check("element past stride rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[0] with { Stride = 8, VertexCount = 3, Data = new byte[24] }, m0.Streams[1] } } } }), "MSH-ELEMENT-RANGE"));
     Check("mesh without position rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { Streams = new[] { m0.Streams[1] }, SkeletonId = null } }, Clips = Array.Empty<AnimationClip>() }), "MSH-NO-POSITION"));
