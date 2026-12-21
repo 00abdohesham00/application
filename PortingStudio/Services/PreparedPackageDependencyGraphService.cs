@@ -80,7 +80,11 @@ public sealed class PreparedPackageDependencyGraphService
                 throw new InvalidDataException("Prepared package exceeds the 4 GiB dependency-analysis limit.");
             string relative = ToRelative(root, file);
             string extension = Path.GetExtension(file).ToLowerInvariant();
-            nodes.Add(new(relative, extension.Length > 0 ? extension[1..] : "file", size));
+            string sha256;
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 1024 * 1024, FileOptions.SequentialScan))
+                sha256 = Convert.ToHexString(SHA256.HashData(stream));
+            nodes.Add(new(relative, extension.Length > 0 ? extension[1..] : "file", size, sha256));
         }
 
         var objFileList = new List<string>();
