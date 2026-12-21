@@ -74,16 +74,19 @@ public sealed class PreparedPackageDependencyGraphService
         foreach (string file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            long size = new FileInfo(file).Length;
-            totalBytes = checked(totalBytes + size);
-            if (totalBytes > MaximumPackageBytes)
-                throw new InvalidDataException("Prepared package exceeds the 4 GiB dependency-analysis limit.");
             string relative = ToRelative(root, file);
             string extension = Path.GetExtension(file).ToLowerInvariant();
+            long size;
             string sha256;
             using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
                 bufferSize: 1024 * 1024, FileOptions.SequentialScan))
+            {
+                size = stream.Length;
+                totalBytes = checked(totalBytes + size);
+                if (totalBytes > MaximumPackageBytes)
+                    throw new InvalidDataException("Prepared package exceeds the 4 GiB dependency-analysis limit.");
                 sha256 = Convert.ToHexString(SHA256.HashData(stream));
+            }
             nodes.Add(new(relative, extension.Length > 0 ? extension[1..] : "file", size, sha256));
         }
 
