@@ -205,8 +205,8 @@ public sealed class PreparedPackageDependencyGraphVerifier
             }
         }
 
-        if (graph.UnresolvedReferenceCount < unresolved)
-            AddIssue("Graph unresolved-reference total is smaller than its unresolved edge count.");
+        if (graph.UnresolvedReferenceCount != unresolved)
+            AddIssue("Graph unresolved-reference total does not exactly match its unresolved edge count.");
         if (graph.IsDependencyClosed != (graph.UnresolvedReferenceCount == 0))
             AddIssue("Graph dependency-closure flag disagrees with its unresolved-reference total.");
 
