@@ -31,10 +31,11 @@ try
     File.WriteAllText(Path.Combine(models, "hero.obj"),
         "# deterministic dependency fixture\nmtllib ../materials/hero.mtl\no hero\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl Body\nf 1 2 3\n");
     File.WriteAllText(Path.Combine(materials, "hero.mtl"),
-        "newmtl Body\nKd 1 1 1\nmap_Kd ../textures/albedo.png\n" +
+        "newmtl Body\nKd 1 1 1\nmap_Kd ../textures/albedo.png\nmap_Ke \"../textures/emissive map.png\"\n" +
         "newmtl MissingMap\nKd 0.5 0.5 0.5\nmap_Kd ../textures/missing.png\n");
     // Dependency graph analysis checks path resolution and existence; it does not decode image payloads.
     File.WriteAllBytes(Path.Combine(textures, "albedo.png"), new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+    File.WriteAllBytes(Path.Combine(textures, "emissive map.png"), new byte[] { 0x89, 0x50, 0x4E, 0x47 });
 
     PreparedPackageDependencyGraphResult result =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(root);
@@ -43,7 +44,7 @@ try
         ?? throw new InvalidDataException("Dependency graph JSON could not be reopened.");
 
     Check("Inventories model, material and texture files",
-        result.FilesInventoried == 3 && graph.Nodes.Count == 3);
+        result.FilesInventoried == 4 && graph.Nodes.Count == 4);
     Check("Resolves OBJ-to-MTL dependency",
         graph.Edges.Any(edge => edge.SourcePath == "models/hero.obj" &&
             edge.Relationship == "mtllib" && edge.ResolvedTargetPath == "materials/hero.mtl" && edge.Resolved));
@@ -51,6 +52,10 @@ try
         graph.Edges.Any(edge => edge.SourcePath == "materials/hero.mtl" &&
             edge.Relationship.Equals("map_Kd", StringComparison.OrdinalIgnoreCase) &&
             edge.ResolvedTargetPath == "textures/albedo.png" && edge.Resolved));
+    Check("Resolves quoted texture paths containing spaces",
+        graph.Edges.Any(edge => edge.SourcePath == "materials/hero.mtl" &&
+            edge.Relationship.Equals("map_Ke", StringComparison.OrdinalIgnoreCase) &&
+            edge.ResolvedTargetPath == "textures/emissive map.png" && edge.Resolved));
     Check("Reports missing material texture as unresolved",
         graph.Edges.Any(edge => edge.SourcePath == "materials/hero.mtl" &&
             edge.Reference == "../textures/missing.png" && !edge.Resolved) &&
