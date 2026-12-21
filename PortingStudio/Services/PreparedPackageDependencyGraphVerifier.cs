@@ -248,6 +248,7 @@ public sealed class PreparedPackageDependencyGraphVerifier
                             AddIssue("Material shader translation plan is empty or exceeds the 64 MiB verification limit.");
                         else
                         {
+                            byte[] planBytes = File.ReadAllBytes(planPath);
                             if (string.IsNullOrWhiteSpace(graph.MaterialShaderPlanSha256) ||
                                 graph.MaterialShaderPlanSha256.Length != 64 ||
                                 graph.MaterialShaderPlanSha256.Any(character => !Uri.IsHexDigit(character)))
@@ -256,15 +257,13 @@ public sealed class PreparedPackageDependencyGraphVerifier
                             }
                             else
                             {
-                                using var planHashStream = new FileStream(planPath, FileMode.Open, FileAccess.Read,
-                                    FileShare.Read, bufferSize: 1024 * 1024, FileOptions.SequentialScan);
-                                string actualPlanHash = ComputeSha256(planHashStream, cancellationToken);
+                                string actualPlanHash = Convert.ToHexString(SHA256.HashData(planBytes));
                                 if (!string.Equals(actualPlanHash, graph.MaterialShaderPlanSha256,
                                         StringComparison.OrdinalIgnoreCase))
                                     AddIssue("Material shader translation plan content hash changed.");
                             }
 
-                            using JsonDocument plan = JsonDocument.Parse(File.ReadAllBytes(planPath),
+                            using JsonDocument plan = JsonDocument.Parse(planBytes,
                                 new JsonDocumentOptions { MaxDepth = 48 });
                             RejectDuplicateProperties(plan.RootElement, "$shaderPlan");
                             JsonElement planRoot = plan.RootElement;
