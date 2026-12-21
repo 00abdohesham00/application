@@ -373,6 +373,28 @@ Check("end-to-end skeletal intermediate pipeline stages and verifies every outpu
         if (extraFile.IsValid || !extraFile.Issues.Any(issue =>
             issue.Contains("unmanifested", StringComparison.OrdinalIgnoreCase)))
             throw new Exception("Pipeline verifier did not reject an unmanifested package file.");
+
+        string manifestPath = result.ManifestPath;
+        string originalManifest = File.ReadAllText(manifestPath);
+        const string schemaProperty = "\"schema\": \"PortingStudio.SkeletalConversionPipeline.v1\"";
+        if (!originalManifest.Contains(schemaProperty, StringComparison.Ordinal))
+            throw new Exception("Pipeline manifest fixture did not contain its schema property.");
+        File.WriteAllText(manifestPath, originalManifest.Replace(
+            schemaProperty, schemaProperty + ", " + schemaProperty, StringComparison.Ordinal));
+        SkeletalConversionPipelineVerification duplicateManifest =
+            new SkeletalConversionPipelineService().Verify(result.OutputDirectory);
+        if (duplicateManifest.IsValid || !duplicateManifest.Issues.Any(issue =>
+            issue.Contains("unique-property", StringComparison.OrdinalIgnoreCase)))
+            throw new Exception("Pipeline verifier did not reject duplicate manifest properties.");
+
+        File.WriteAllText(manifestPath, originalManifest);
+        File.WriteAllText(manifestPath, new string(' ', 1024 * 1024 + 1));
+        SkeletalConversionPipelineVerification oversizedManifest =
+            new SkeletalConversionPipelineService().Verify(result.OutputDirectory);
+        if (oversizedManifest.IsValid || !oversizedManifest.Issues.Any(issue =>
+            issue.Contains("1 MiB", StringComparison.OrdinalIgnoreCase)))
+            throw new Exception("Pipeline verifier did not reject an oversized manifest.");
+        File.WriteAllText(manifestPath, originalManifest);
     }
     finally
     {
