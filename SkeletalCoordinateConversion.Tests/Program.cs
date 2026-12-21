@@ -353,6 +353,19 @@ Check("end-to-end skeletal intermediate pipeline stages and verifies every outpu
             new Vector3(1, 2, 3), "pipeline preserves source");
         if (!File.Exists(result.SkinnedStreams.ManifestPath))
             throw new Exception("Final stream manifest path was not relocated after staging publish.");
+        SkeletalConversionPipelineVerification verified =
+            new SkeletalConversionPipelineService().Verify(result.OutputDirectory);
+        if (!verified.IsValid || verified.Manifest?.Schema != SkeletalConversionPipelineService.CurrentSchema ||
+            verified.StreamVerification?.IsValid != true)
+            throw new Exception("Published skeletal pipeline package failed independent integrity verification: " +
+                string.Join("; ", verified.Issues));
+
+        File.AppendAllText(result.ConvertedSkeletalPath, " ");
+        SkeletalConversionPipelineVerification tampered =
+            new SkeletalConversionPipelineService().Verify(result.OutputDirectory);
+        if (tampered.IsValid || !tampered.Issues.Any(issue =>
+            issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)))
+            throw new Exception("Pipeline verifier did not detect a tampered converted skeletal artifact.");
     }
     finally
     {
