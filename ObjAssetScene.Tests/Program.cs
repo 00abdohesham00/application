@@ -145,6 +145,20 @@ f 1/1/1 2/2/1 3/3/1
         concaveImport.Parts[0].Mesh.TriangleIndices.Count == 9 &&
         Math.Abs(SignedMeshArea(concaveImport.Parts[0]) - 3.0) < 1e-8);
 
+    string concaveAssetScenePath = WritePolygon("concave-assetscene", concavePolygon);
+    ObjAssetSceneImportResult concaveAssetScene =
+        new ObjAssetSceneAdapter().ImportToAssetScene(
+            concaveAssetScenePath, CoordinateSystem.GltfLike);
+    string concavePsmbPath = Path.Combine(temp, "concave-assetscene.psmb");
+    AssetScenePsmBExportResult concavePsmb =
+        new AssetScenePsmBExporter().ExportWithReadBackValidation(
+            concaveAssetScene.Scene, concavePsmbPath);
+    Check("concave OBJ survives AssetScene validation and production PSMB read-back with three triangles",
+        AssetSceneValidator.Validate(concaveAssetScene.Scene).IsValid &&
+        concavePsmb.VerifiedExport.IsValid &&
+        concavePsmb.VerifiedExport.ReadBack.TriangleCount == 3 &&
+        concavePsmb.VerifiedExport.ReadBack.Submeshes.Single().Indices.Count == 9);
+
     ObjMeshData reversedConcaveImport = new ObjMeshLoader().Load(
         WritePolygon("concave-cw", concavePolygon.Reverse().ToArray()));
     Check("concave OBJ polygon preserves reversed source winding and area",
