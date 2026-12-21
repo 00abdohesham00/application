@@ -53,7 +53,7 @@ public sealed class PreparedPackageDependencyGraphVerifier
                 ?? throw new InvalidDataException("Dependency graph JSON is null.");
         }
 
-        if (graph.Schema != "PortingStudio.PreparedPackageDependencyGraph.v1" ||
+        if (graph.Schema != "PortingStudio.PreparedPackageDependencyGraph.v2" ||
             string.IsNullOrWhiteSpace(graph.PackageRootName) ||
             graph.Nodes is null || graph.Edges is null || graph.Warnings is null ||
             graph.Nodes.Count > MaximumNodes || graph.Edges.Count > MaximumEdges ||
