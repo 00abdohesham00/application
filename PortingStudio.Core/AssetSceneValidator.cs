@@ -359,7 +359,8 @@ public static class AssetSceneValidator
             // disable skeleton-range checks for the other submeshes in the same mesh.
             if (validIndexRange && sm.BaseVertex >= 0)
                 foreach (var stream in m.Streams)
-                    foreach (var element in stream.Elements.Where(e => e.Semantic == VertexSemantic.BlendIndices))
+                    foreach (var element in stream.Elements?.Where(e => e is not null && e.Semantic == VertexSemantic.BlendIndices)
+                                 ?? Enumerable.Empty<VertexElement>())
                         CheckBlendIndicesForSubMesh(m, sm, stream, element, sk, sl, r, ct, vertexCount);
         }
         if (m.SubMeshes.Count == 0) r.Warn("MSH-NO-SUBMESH", loc, "Mesh has no submeshes.");
