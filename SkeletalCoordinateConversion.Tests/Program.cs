@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
 using System.Numerics;
 using PortingStudio.Services;
 
@@ -25,7 +30,7 @@ static void Near(float actual, float expected, string label, float epsilon = 1e-
         throw new Exception($"{label}: expected {expected:R}, got {actual:R}.");
 }
 
-static void Near(Vector3 actual, Vector3 expected, string label, float epsilon = 1e-5f)
+static void NearVector(Vector3 actual, Vector3 expected, string label, float epsilon = 1e-5f)
 {
     Near(actual.X, expected.X, label + ".X", epsilon);
     Near(actual.Y, expected.Y, label + ".Y", epsilon);
@@ -70,9 +75,9 @@ Check("uniform scale converts positions but leaves normalized directions normali
 {
     var result = new CoordinateSystemConversionService().Convert(
         MakeMesh(), new MeshCoordinateTransform(Scale: 2));
-    Near(result.Mesh.Positions[0], new Vector3(2, 4, 6), "scaled position");
-    Near(result.Mesh.Normals![0], Vector3.UnitZ, "normal");
-    Near(new Vector3(result.Mesh.Tangents![0].X, result.Mesh.Tangents[0].Y, result.Mesh.Tangents[0].Z),
+    NearVector(result.Mesh.Positions[0], new Vector3(2, 4, 6), "scaled position");
+    NearVector(result.Mesh.Normals![0], Vector3.UnitZ, "normal");
+    NearVector(new Vector3(result.Mesh.Tangents![0].X, result.Mesh.Tangents[0].Y, result.Mesh.Tangents[0].Z),
         Vector3.UnitX, "tangent");
 });
 
@@ -82,7 +87,7 @@ Check("single-axis reflection reverses triangle winding and tangent handedness",
         MakeMesh(), new MeshCoordinateTransform(FlipX: true));
     if (!result.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }))
         throw new Exception("Expected the second and third triangle indices to be swapped.");
-    Near(result.Mesh.Positions[0], new Vector3(-1, 2, 3), "reflected position");
+    NearVector(result.Mesh.Positions[0], new Vector3(-1, 2, 3), "reflected position");
     Near(result.Mesh.Tangents![0].W, -1, "reflected tangent handedness");
     if (!result.Warnings.Any(w => w.Contains("reverses handedness", StringComparison.OrdinalIgnoreCase)))
         throw new Exception("Missing handedness warning.");
@@ -136,7 +141,7 @@ Check("animation translation and rotation are converted with the mesh basis", ()
         sourceMesh, transform, sourceAnimation);
     SkeletalAnimationClip converted = result.Animation
         ?? throw new Exception("Animation was not returned.");
-    Near(converted.Tracks[0].Keyframes[0].Translation, new Vector3(-2, 4, 6),
+    NearVector(converted.Tracks[0].Keyframes[0].Translation, new Vector3(-2, 4, 6),
         "animation translation");
     Matrix4x4 basis = Matrix4x4.CreateScale(-2, 2, 2);
     Matrix4x4.Invert(basis, out Matrix4x4 inverse);
@@ -205,7 +210,7 @@ Check("reflection conjugation reverses a quarter-turn around the reflected basis
     var result = new CoordinateSystemConversionService().Convert(
         MakeMesh(), new MeshCoordinateTransform(FlipX: true), source);
     Quaternion converted = result.Animation!.Tracks[0].Keyframes[0].Rotation;
-    Near(Vector3.Transform(Vector3.UnitX, converted), -Vector3.UnitY,
+    NearVector(Vector3.Transform(Vector3.UnitX, converted), -Vector3.UnitY,
         "reflected quarter-turn");
     if (result.Animation.Tracks[0].Keyframes[0].Scale != Vector3.One)
         throw new Exception("Dimensionless local animation scale must remain unchanged.");
@@ -222,7 +227,7 @@ Check("skeletal interchange round-trip preserves mesh and animation", () =>
         var service = new SkeletalInterchangeFileService();
         service.Save(path, MakeMesh(), MakeAnimation());
         SkeletalInterchangeLoadResult loaded = service.Load(path);
-        Near(loaded.Document.Mesh.Positions[0], MakeMesh().Positions[0], "roundtrip position");
+        NearVector(loaded.Document.Mesh.Positions[0], MakeMesh().Positions[0], "roundtrip position");
         if (loaded.Document.Animation?.Tracks.Count != 1 ||
             loaded.Document.Animation.Tracks[0].Keyframes.Count != 1)
             throw new Exception("Animation track/keyframe data was not preserved.");
@@ -342,9 +347,9 @@ Check("end-to-end skeletal intermediate pipeline stages and verifies every outpu
             result.Manifest.PaletteBatchCount != 1)
             throw new Exception("Pipeline summary or stream verification is inconsistent.");
         SkeletalInterchangeLoadResult converted = interchange.Load(result.ConvertedSkeletalPath);
-        Near(converted.Document.Mesh.Positions[0], new Vector3(-2, 4, 6),
+        NearVector(converted.Document.Mesh.Positions[0], new Vector3(-2, 4, 6),
             "pipeline converted position");
-        Near(interchange.Load(sourcePath).Document.Mesh.Positions[0],
+        NearVector(interchange.Load(sourcePath).Document.Mesh.Positions[0],
             new Vector3(1, 2, 3), "pipeline preserves source");
         if (!File.Exists(result.SkinnedStreams.ManifestPath))
             throw new Exception("Final stream manifest path was not relocated after staging publish.");
