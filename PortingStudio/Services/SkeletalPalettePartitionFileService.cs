@@ -264,11 +264,7 @@ public sealed class SkeletalPalettePartitionFileService
         if (File.Exists(fullPath))
             FileSystemPathSafety.RejectReparsePoints(fullPath, "Skeletal palette output file");
 
-        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(
-            new SkeletalPalettePartitionDocument(CurrentSchema, sourceFileName, partition), Options);
-        if (payload.Length == 0 || payload.LongLength > MaximumFileBytes)
-            throw new InvalidDataException($"Skeletal palette output exceeds {MaximumFileBytes / (1024 * 1024)} MiB.");
-
+        var document = new SkeletalPalettePartitionDocument(CurrentSchema, sourceFileName, partition);
         string temporary = Path.Combine(directory,
             "." + Path.GetFileName(fullPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
@@ -278,7 +274,10 @@ public sealed class SkeletalPalettePartitionFileService
                 temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 64 * 1024, FileOptions.WriteThrough))
             {
-                stream.Write(payload);
+                using (var bounded = new BoundedWriteStream(stream, MaximumFileBytes, cancellationToken))
+                    JsonSerializer.Serialize(bounded, document, Options);
+                if (stream.Length == 0)
+                    throw new InvalidDataException("Skeletal palette serialization produced an empty file.");
                 stream.Flush(true);
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -291,6 +290,45 @@ public sealed class SkeletalPalettePartitionFileService
             catch (UnauthorizedAccessException) { }
         }
     }
+
+    private sealed class BoundedWriteStream(Stream inner, long maximumBytes, CancellationToken cancellationToken) : Stream
+    {
+        private long _written;
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => _written;
+        public override long Position { get => _written; set => throw new NotSupportedException(); }
+        public override void Flush() { cancellationToken.ThrowIfCancellationRequested(); inner.Flush(); }
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count < 0 || _written > maximumBytes - count)
+                throw new InvalidDataException($"Serialized skeletal output exceeds the {maximumBytes / (1024 * 1024)} MiB file limit.");
+            inner.Write(buffer, offset, count);
+            _written += count;
+        }
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_written > maximumBytes - buffer.Length)
+                throw new InvalidDataException($"Serialized skeletal output exceeds the {maximumBytes / (1024 * 1024)} MiB file limit.");
+            inner.Write(buffer);
+            _written += buffer.Length;
+        }
+        public override void WriteByte(byte value)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_written >= maximumBytes)
+                throw new InvalidDataException($"Serialized skeletal output exceeds the {maximumBytes / (1024 * 1024)} MiB file limit.");
+            inner.WriteByte(value);
+            _written++;
+        }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+
     private static byte[] ReadBounded(string path, CancellationToken cancellationToken)
     {
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
