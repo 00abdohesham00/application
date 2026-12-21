@@ -1,0 +1,203 @@
+using System.Numerics;
+using PortingStudio.Services;
+
+int passed = 0;
+int failed = 0;
+
+void Check(string name, Action action)
+{
+    try
+    {
+        action();
+        passed++;
+        Console.WriteLine($"PASS {name}");
+    }
+    catch (Exception ex)
+    {
+        failed++;
+        Console.WriteLine($"FAIL {name}: {ex.GetType().Name}: {ex.Message}");
+    }
+}
+
+static void Near(float actual, float expected, string label, float epsilon = 1e-5f)
+{
+    if (!float.IsFinite(actual) || Math.Abs(actual - expected) > epsilon)
+        throw new Exception($"{label}: expected {expected:R}, got {actual:R}.");
+}
+
+static void Near(Vector3 actual, Vector3 expected, string label, float epsilon = 1e-5f)
+{
+    Near(actual.X, expected.X, label + ".X", epsilon);
+    Near(actual.Y, expected.Y, label + ".Y", epsilon);
+    Near(actual.Z, expected.Z, label + ".Z", epsilon);
+}
+
+static SkeletalMeshData MakeMesh()
+{
+    return new SkeletalMeshData(
+        new[] { new Vector3(1, 2, 3), new Vector3(2, 2, 3), new Vector3(1, 3, 3) },
+        new[]
+        {
+            new SkeletonJoint("root", -1, Matrix4x4.Identity),
+            new SkeletonJoint("child", 0, Matrix4x4.CreateTranslation(0, 1, 0))
+        },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1) },
+            new[] { new BoneWeight(0, 1) },
+            new[] { new BoneWeight(1, 1) }
+        },
+        new[] { 0, 1, 2 },
+        new[] { Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ },
+        new[] { new Vector4(1, 0, 0, 1), new Vector4(1, 0, 0, 1), new Vector4(1, 0, 0, 1) },
+        new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY });
+}
+
+static SkeletalAnimationClip MakeAnimation() => new(
+    "walk",
+    1,
+    new[]
+    {
+        new JointAnimationTrack(0, new[]
+        {
+            new JointTransformKeyframe(0, new Vector3(1, 2, 3),
+                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2),
+                Vector3.One)
+        })
+    });
+
+Check("uniform scale converts positions but leaves normalized directions normalized", () =>
+{
+    var result = new CoordinateSystemConversionService().Convert(
+        MakeMesh(), new MeshCoordinateTransform(Scale: 2));
+    Near(result.Mesh.Positions[0], new Vector3(2, 4, 6), "scaled position");
+    Near(result.Mesh.Normals![0], Vector3.UnitZ, "normal");
+    Near(new Vector3(result.Mesh.Tangents![0].X, result.Mesh.Tangents[0].Y, result.Mesh.Tangents[0].Z),
+        Vector3.UnitX, "tangent");
+});
+
+Check("single-axis reflection reverses triangle winding and tangent handedness", () =>
+{
+    var result = new CoordinateSystemConversionService().Convert(
+        MakeMesh(), new MeshCoordinateTransform(FlipX: true));
+    if (!result.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }))
+        throw new Exception("Expected the second and third triangle indices to be swapped.");
+    Near(result.Mesh.Positions[0], new Vector3(-1, 2, 3), "reflected position");
+    Near(result.Mesh.Tangents![0].W, -1, "reflected tangent handedness");
+    if (!result.Warnings.Any(w => w.Contains("reverses handedness", StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("Missing handedness warning.");
+});
+
+Check("double-axis reflection preserves winding and tangent handedness", () =>
+{
+    var result = new CoordinateSystemConversionService().Convert(
+        MakeMesh(), new MeshCoordinateTransform(FlipX: true, FlipY: true));
+    if (!result.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 1, 2 }))
+        throw new Exception("Even reflection count must preserve triangle winding.");
+    Near(result.Mesh.Tangents![0].W, 1, "tangent handedness");
+});
+
+Check("inverse-bind matrices use basis conjugation", () =>
+{
+    SkeletalMeshData source = MakeMesh();
+    var transform = new MeshCoordinateTransform(Scale: 2, FlipX: true);
+    var result = new CoordinateSystemConversionService().Convert(source, transform);
+    Matrix4x4 basis = Matrix4x4.CreateScale(-2, 2, 2);
+    Matrix4x4.Invert(basis, out Matrix4x4 inverse);
+    Matrix4x4 expected = inverse * source.Joints[1].InverseBindMatrix * basis;
+    Matrix4x4 actual = result.Mesh.Joints[1].InverseBindMatrix;
+    Near(actual.M11, expected.M11, "inverseBind.M11");
+    Near(actual.M24, expected.M24, "inverseBind.M24");
+    Near(actual.M42, expected.M42, "inverseBind.M42");
+    Near(actual.M44, expected.M44, "inverseBind.M44");
+});
+
+Check("skin weights, joint hierarchy and UV coordinates are preserved", () =>
+{
+    SkeletalMeshData source = MakeMesh();
+    var result = new CoordinateSystemConversionService().Convert(
+        source, new MeshCoordinateTransform(Scale: 3, FlipZ: true));
+    if (result.Mesh.Joints.Select(j => (j.Name, j.ParentIndex))
+            .SequenceEqual(source.Joints.Select(j => (j.Name, j.ParentIndex))) is false)
+        throw new Exception("Joint names or parent links changed.");
+    if (!result.Mesh.VertexWeights.SelectMany(x => x)
+            .SequenceEqual(source.VertexWeights.SelectMany(x => x)))
+        throw new Exception("Skin weights changed.");
+    if (!result.Mesh.TextureCoordinates!.SequenceEqual(source.TextureCoordinates!))
+        throw new Exception("Texture coordinates changed.");
+});
+
+Check("animation translation and rotation are converted with the mesh basis", () =>
+{
+    SkeletalMeshData sourceMesh = MakeMesh();
+    SkeletalAnimationClip sourceAnimation = MakeAnimation();
+    var transform = new MeshCoordinateTransform(Scale: 2, FlipX: true);
+    var result = new CoordinateSystemConversionService().Convert(
+        sourceMesh, transform, sourceAnimation);
+    SkeletalAnimationClip converted = result.Animation
+        ?? throw new Exception("Animation was not returned.");
+    Near(converted.Tracks[0].Keyframes[0].Translation, new Vector3(-2, 4, 6),
+        "animation translation");
+    Matrix4x4 basis = Matrix4x4.CreateScale(-2, 2, 2);
+    Matrix4x4.Invert(basis, out Matrix4x4 inverse);
+    Matrix4x4 expected = inverse *
+        Matrix4x4.CreateFromQuaternion(sourceAnimation.Tracks[0].Keyframes[0].Rotation) *
+        basis;
+    Matrix4x4 actual = Matrix4x4.CreateFromQuaternion(converted.Tracks[0].Keyframes[0].Rotation);
+    Near(actual.M11, expected.M11, "animation rotation M11");
+    Near(actual.M12, expected.M12, "animation rotation M12");
+    Near(actual.M21, expected.M21, "animation rotation M21");
+    Near(actual.M22, expected.M22, "animation rotation M22");
+});
+
+Check("texture-V flipping is rejected by skeletal coordinate conversion", () =>
+{
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            MakeMesh(), new MeshCoordinateTransform(FlipTextureV: true));
+        throw new Exception("Expected ArgumentException.");
+    }
+    catch (ArgumentException) { }
+});
+
+Check("invalid scale is rejected before conversion", () =>
+{
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            MakeMesh(), new MeshCoordinateTransform(Scale: 0));
+        throw new Exception("Expected ArgumentOutOfRangeException.");
+    }
+    catch (ArgumentOutOfRangeException) { }
+});
+
+Check("pre-cancelled conversion publishes no result", () =>
+{
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            MakeMesh(), new MeshCoordinateTransform(Scale: 2),
+            cancellationToken: new CancellationToken(true));
+        throw new Exception("Expected OperationCanceledException.");
+    }
+    catch (OperationCanceledException) { }
+});
+
+Check("conversion rejects invalid source mesh data", () =>
+{
+    SkeletalMeshData invalid = MakeMesh() with
+    {
+        TriangleIndices = new[] { 0, 1, 99 }
+    };
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            invalid, new MeshCoordinateTransform());
+        throw new Exception("Expected InvalidDataException.");
+    }
+    catch (InvalidDataException) { }
+});
+
+Console.WriteLine($"Skeletal coordinate conversion checks: {passed} passed, {failed} failed.");
+return failed == 0 ? 0 : 1;
