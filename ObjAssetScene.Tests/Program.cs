@@ -106,6 +106,63 @@ f 1/1/1 2/2/1 3/3/1
         psmbResult.Losses.Any(x => x.Contains("Texture", StringComparison.OrdinalIgnoreCase) && x.Contains("payload", StringComparison.OrdinalIgnoreCase)) &&
         psmbResult.Losses.Any(x => x.Contains("MaterialLibraryProvenance", StringComparison.OrdinalIgnoreCase)));
 
+    // Concave OBJ faces must be tessellated without the gaps/overlaps caused
+    // by a naïve fan, and reversed winding must remain reversed.
+    string WritePolygon(string name, IReadOnlyList<(double X, double Y)> points)
+    {
+        string path = Path.Combine(temp, name + ".obj");
+        var text = new StringBuilder();
+        foreach (var point in points)
+            text.Append("v ").Append(point.X.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .Append(' ').Append(point.Y.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .AppendLine(" 0");
+        text.Append("f ").AppendLine(string.Join(" ", Enumerable.Range(1, points.Count)));
+        File.WriteAllText(path, text.ToString());
+        return path;
+    }
+
+    double SignedMeshArea(ObjMeshPart part)
+    {
+        double area = 0;
+        for (int i = 0; i + 2 < part.Mesh.TriangleIndices.Count; i += 3)
+        {
+            var a = part.Mesh.Positions[part.Mesh.TriangleIndices[i]];
+            var b = part.Mesh.Positions[part.Mesh.TriangleIndices[i + 1]];
+            var c = part.Mesh.Positions[part.Mesh.TriangleIndices[i + 2]];
+            area += ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) * 0.5;
+        }
+        return area;
+    }
+
+    var concavePolygon = new (double X, double Y)[]
+    {
+        (0, 0), (2, 0), (2, 2), (1, 1), (0, 2)
+    };
+    ObjMeshData concaveImport = new ObjMeshLoader().Load(
+        WritePolygon("concave-ccw", concavePolygon));
+    Check("concave OBJ polygon triangulates to n-2 triangles with conserved area",
+        concaveImport.Parts.Count == 1 &&
+        concaveImport.Parts[0].Mesh.TriangleIndices.Count == 9 &&
+        Math.Abs(SignedMeshArea(concaveImport.Parts[0]) - 3.0) < 1e-8);
+
+    ObjMeshData reversedConcaveImport = new ObjMeshLoader().Load(
+        WritePolygon("concave-cw", concavePolygon.Reverse().ToArray()));
+    Check("concave OBJ polygon preserves reversed source winding and area",
+        reversedConcaveImport.Parts.Count == 1 &&
+        reversedConcaveImport.Parts[0].Mesh.TriangleIndices.Count == 9 &&
+        Math.Abs(SignedMeshArea(reversedConcaveImport.Parts[0]) + 3.0) < 1e-8);
+
+    var selfIntersectingPolygon = new (double X, double Y)[]
+    {
+        (0, 0), (2, 2), (0, 2), (2, 0)
+    };
+    ObjMeshData selfIntersectingImport = new ObjMeshLoader().Load(
+        WritePolygon("self-intersecting", selfIntersectingPolygon));
+    Check("self-intersecting OBJ polygon is rejected with a warning",
+        selfIntersectingImport.Parts.Count == 0 &&
+        selfIntersectingImport.Warnings.Any(w =>
+            w.Contains("could not be triangulated safely", StringComparison.OrdinalIgnoreCase)));
+
     bool interchangeRoundTrip = false;
     try
     {

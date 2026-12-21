@@ -868,7 +868,45 @@ public sealed class ObjMeshLoader
             return false;
 
         triangles.Add((corners[remaining[0]], corners[remaining[1]], corners[remaining[2]]));
-        return triangles.Count == corners.Count - 2;
+        if (triangles.Count != corners.Count - 2)
+        {
+            triangles.Clear();
+            return false;
+        }
+
+        // Treat triangulation as a geometry conversion boundary: verify that
+        // the generated triangles preserve polygon winding and cover exactly
+        // the polygon's projected area. This guards against regressions that
+        // could otherwise emit overlapping triangles or leave gaps in concave
+        // source faces while still producing the expected triangle count.
+        double triangulatedAreaTwice = 0;
+        foreach ((FaceCorner aCorner, FaceCorner bCorner, FaceCorner cCorner) in triangles)
+        {
+            double triangleAreaTwice = Cross2D(
+                projected[corners.IndexOf(aCorner)],
+                projected[corners.IndexOf(bCorner)],
+                projected[corners.IndexOf(cCorner)]);
+            if (!double.IsFinite(triangleAreaTwice) ||
+                orientation * triangleAreaTwice <= areaEpsilon)
+            {
+                triangles.Clear();
+                return false;
+            }
+
+            triangulatedAreaTwice += triangleAreaTwice;
+        }
+
+        double areaTolerance = Math.Max(
+            Math.Abs(signedAreaTwice) * 1e-10,
+            areaEpsilon * corners.Count);
+        if (!double.IsFinite(triangulatedAreaTwice) ||
+            Math.Abs(triangulatedAreaTwice - signedAreaTwice) > areaTolerance)
+        {
+            triangles.Clear();
+            return false;
+        }
+
+        return true;
     }
 
     private static double Cross2D(Point a, Point b, Point c) =>
