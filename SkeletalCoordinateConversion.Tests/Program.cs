@@ -366,6 +366,13 @@ Check("end-to-end skeletal intermediate pipeline stages and verifies every outpu
         if (tampered.IsValid || !tampered.Issues.Any(issue =>
             issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)))
             throw new Exception("Pipeline verifier did not detect a tampered converted skeletal artifact.");
+
+        File.WriteAllText(Path.Combine(result.OutputDirectory, "unmanifested.txt"), "unexpected");
+        SkeletalConversionPipelineVerification extraFile =
+            new SkeletalConversionPipelineService().Verify(result.OutputDirectory);
+        if (extraFile.IsValid || !extraFile.Issues.Any(issue =>
+            issue.Contains("unmanifested", StringComparison.OrdinalIgnoreCase)))
+            throw new Exception("Pipeline verifier did not reject an unmanifested package file.");
     }
     finally
     {
