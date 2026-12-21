@@ -329,6 +329,20 @@ try
     Check("non-normalized quaternion rejected", Has(AssetSceneValidator.Validate(WithJoints(badQ)), "SKL-QUAT"));
     Check("parent after child is allowed", AssetSceneValidator.Validate(WithJoints(J(1), J(-1))).IsValid);
 
+    // A malformed skeleton must produce diagnostics, not escape the validator as a null dereference.
+    var nullJointSkeleton = sk with { Joints = null! };
+    var malformedSkeletonScene = good with
+    {
+        Skeletons = new[] { nullJointSkeleton },
+        Meshes = new[] { m0 with
+        {
+            SubMeshes = new[] { new SubMesh("palette-null-skeleton", "material:m", 0, 3, 0, new[] { 0 }) }
+        } }
+    };
+    ValidationReport nullJointReport = AssetSceneValidator.Validate(malformedSkeletonScene);
+    Check("null skeleton joints report validation errors without throwing through mesh palettes or animation channels",
+        Has(nullJointReport, "SKL-NULL") && nullJointReport.ErrorCount > 0);
+
     // clip faults
     var cl = good.Clips[0]; var ch = cl.Channels[0];
     AssetScene WithChannel(AnimationChannel c) => good with { Clips = new[] { cl with { Channels = new[] { c } } } };

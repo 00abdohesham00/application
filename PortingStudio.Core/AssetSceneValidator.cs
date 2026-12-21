@@ -177,7 +177,9 @@ public static class AssetSceneValidator
                 r.Error("ANM-CHANNEL-ENUM", cl, "Animation channel path or interpolation is unsupported.");
                 continue;
             }
-            if (sk != null && (ch.JointIndex < 0 || ch.JointIndex >= sk.Joints.Count)) r.Error("ANM-JOINT", cl, $"Joint index {ch.JointIndex} out of range.");
+            if (sk?.Joints is { } skeletonJoints &&
+                (ch.JointIndex < 0 || ch.JointIndex >= skeletonJoints.Count))
+                r.Error("ANM-JOINT", cl, $"Joint index {ch.JointIndex} out of range.");
             var width = ch.Path == ChannelPath.Rotation ? 4 : 3;
             var perKey = ch.Interpolation == Interpolation.Cubic ? 3 : 1;
             if (ch.Times.Length == 0) { r.Error("ANM-EMPTY", cl, "Channel has no keys."); continue; }
@@ -352,7 +354,8 @@ public static class AssetSceneValidator
                     r.Error("MSH-PALETTE-EMPTY", sl, "A declared joint palette must contain at least one skeleton joint.");
                 if (m.SkeletonId is null)
                     r.Error("MSH-PALETTE-SKL-REF", sl, "A joint palette requires the mesh to reference a skeleton.");
-                if (sk != null && sm.JointPalette.Any(j => j < 0 || j >= sk.Joints.Count))
+                if (sk?.Joints is { } skeletonJoints &&
+                    sm.JointPalette.Any(j => j < 0 || j >= skeletonJoints.Count))
                     r.Error("MSH-PALETTE", sl, "Joint palette references a joint outside the skeleton.");
             }
 
@@ -401,7 +404,7 @@ public static class AssetSceneValidator
         if ((long)element.Offset + componentSize * 4 > stream.Stride)
             return; // MSH-ELEMENT-RANGE is already reported by the stream validator.
 
-        int targetCount = subMesh.JointPalette?.Count ?? skeleton?.Joints.Count ?? 0;
+        int targetCount = subMesh.JointPalette?.Count ?? skeleton?.Joints?.Count ?? 0;
         if (targetCount == 0)
             return; // Missing skeleton references and empty palettes have their own diagnostics.
 
