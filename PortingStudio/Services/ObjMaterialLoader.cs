@@ -21,6 +21,16 @@ public sealed record ObjMaterialDefinition(
     public double Opacity { get; init; } = 1.0;
     public int IlluminationModel { get; init; }
     public double? HaloDissolveFactor { get; init; }
+    public string? AmbientTexturePath { get; init; }
+    public string? SpecularTexturePath { get; init; }
+    public string? OpacityTexturePath { get; init; }
+    public string? BumpTexturePath { get; init; }
+    public string? EmissiveTexturePath { get; init; }
+    public string? DisplacementTexturePath { get; init; }
+    public string? ShininessTexturePath { get; init; }
+    public string? RoughnessTexturePath { get; init; }
+    public string? MetallicTexturePath { get; init; }
+    public string? AmbientOcclusionTexturePath { get; init; }
 }
 
 public sealed class ObjMaterialLoader
@@ -240,36 +250,73 @@ public sealed class ObjMaterialLoader
                     }
                     break;
 
-                case "map_Kd":
-                {
-                    if (current == null)
-                        break;
-
-                    string? textureName =
-                        ExtractTextureFilename(value);
-
-                    if (string.IsNullOrWhiteSpace(textureName))
-                        break;
-
-                    string? texturePath = ResolveTexturePath(
-                        libraryDirectory,
-                        textureName,
-                        allowedRootDirectory);
-
-                    if (texturePath != null)
-                    {
-                        current = current with
-                        {
-                            DiffuseTexturePath = texturePath
-                        };
-                    }
-
+                case "map_Ka":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { AmbientTexturePath = path });
                     break;
-                }
+                case "map_Kd":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { DiffuseTexturePath = path });
+                    break;
+                case "map_Ks":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { SpecularTexturePath = path });
+                    break;
+                case "map_d":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { OpacityTexturePath = path });
+                    break;
+                case "map_Bump":
+                case "map_bump":
+                case "bump":
+                case "norm":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { BumpTexturePath = path });
+                    break;
+                case "map_Ke":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { EmissiveTexturePath = path });
+                    break;
+                case "disp":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { DisplacementTexturePath = path });
+                    break;
+                case "map_Ns":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { ShininessTexturePath = path });
+                    break;
+                case "map_Pr":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { RoughnessTexturePath = path });
+                    break;
+                case "map_Pm":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { MetallicTexturePath = path });
+                    break;
+                case "map_AO":
+                    current = UpdateTexturePath(current, value, libraryDirectory, allowedRootDirectory,
+                        (material, path) => material with { AmbientOcclusionTexturePath = path });
+                    break;
             }
         }
 
         SaveCurrentMaterial(current, materials);
+    }
+
+    private static ObjMaterialDefinition? UpdateTexturePath(
+        ObjMaterialDefinition? current,
+        string value,
+        string libraryDirectory,
+        string? allowedRootDirectory,
+        Func<ObjMaterialDefinition, string, ObjMaterialDefinition> update)
+    {
+        if (current is null)
+            return null;
+        string? textureName = ExtractTextureFilename(value);
+        if (string.IsNullOrWhiteSpace(textureName))
+            return current;
+        string? texturePath = ResolveTexturePath(libraryDirectory, textureName, allowedRootDirectory);
+        return texturePath is null ? current : update(current, texturePath);
     }
 
     private static void SaveCurrentMaterial(
