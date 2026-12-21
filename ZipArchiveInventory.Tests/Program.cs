@@ -346,6 +346,10 @@ try
         d 1.0
         illum 2
         map_Kd albedo.png
+        map_Bump -bm 0.5 albedo.png
+        map_Ke albedo.png
+        map_d albedo.png
+        map_Pr albedo.png
         """;
     using (var stream = File.Create(objConversionArchivePath))
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
@@ -376,7 +380,7 @@ try
         objConversionReport.VerticesWritten == 3 &&
         objConversionReport.TrianglesWritten == 1 &&
         objConversionReport.MaterialsImported == 1 &&
-        objConversionReport.TexturesImported == 1 &&
+        objConversionReport.TexturesImported == 2 &&
         objConversionReport.Items.Any(item => item.ArchivePath == "models/bad.obj" &&
             !item.AssetSceneValidationPassed && !item.PsmbProductionReaderValidationPassed) &&
         objAssetScene is not null &&
@@ -386,17 +390,28 @@ try
     if (objAssetScene is not null)
     {
         MaterialAsset objMaterial = objAssetScene.Materials.Single();
-        TextureAsset objTexture = objAssetScene.Textures.Single();
-        Check("Preserves archive-relative OBJ provenance, unknown coordinates and MTL diffuse texture binding",
+        TextureAsset diffuseTexture = objAssetScene.Textures.Single(item => item.ColorSpace == ColorSpace.Srgb);
+        TextureAsset normalTexture = objAssetScene.Textures.Single(item => item.ColorSpace == ColorSpace.Linear);
+        Check("Preserves archive-relative OBJ provenance and MTL diffuse, normal, emissive, opacity and roughness maps",
             objAssetScene.Meshes.Single().Coordinates == CoordinateSystem.Unknown &&
             objMaterial.Name == "HeroMaterial" &&
             objMaterial.TextureSlots.TryGetValue("diffuse", out string? diffuseTextureId) &&
-            diffuseTextureId == objTexture.Id &&
-            objTexture.Provenance.Source.LogicalPath == "models/albedo.png" &&
+            diffuseTextureId == diffuseTexture.Id &&
+            objMaterial.TextureSlots.TryGetValue("normal", out string? normalTextureId) &&
+            normalTextureId == normalTexture.Id &&
+            objMaterial.TextureSlots.ContainsKey("emissive") &&
+            objMaterial.TextureSlots.ContainsKey("opacity") &&
+            objMaterial.TextureSlots.ContainsKey("roughness") &&
+            diffuseTexture.Provenance.Source.LogicalPath == "models/albedo.png" &&
+            normalTexture.Provenance.Source.LogicalPath == "models/albedo.png" &&
             objAssetScene.Meshes.Single().Provenance.Source.LogicalPath == "models/hero.obj" &&
-            objTexture.Format == TextureFormat.Bgra8 &&
-            objTexture.ColorSpace == ColorSpace.Srgb &&
-            objTexture.Width == 1 && objTexture.Height == 1 && objTexture.Data.Length == 4);
+            diffuseTexture.Format == TextureFormat.Bgra8 &&
+            diffuseTexture.Alpha == AlphaMode.Straight &&
+            diffuseTexture.ColorSpace == ColorSpace.Srgb &&
+            normalTexture.Alpha == AlphaMode.None &&
+            normalTexture.ColorSpace == ColorSpace.Linear &&
+            diffuseTexture.Width == 1 && diffuseTexture.Height == 1 && diffuseTexture.Data.Length == 4 &&
+            normalTexture.Data.SequenceEqual(diffuseTexture.Data));
     }
 
     string ddsConversionArchivePath = Path.Combine(root, "dds-conversion.zip");
