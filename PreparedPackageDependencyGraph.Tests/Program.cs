@@ -30,6 +30,10 @@ try
 
     File.WriteAllText(Path.Combine(models, "hero.obj"),
         "# deterministic dependency fixture\nmtllib ../materials/hero.mtl\no hero\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl Body\nf 1 2 3\n");
+    File.WriteAllText(Path.Combine(models, "prop.obj"),
+        "mtllib missing.mtl\no prop\nv 0 0 0\n");
+    File.WriteAllText(Path.Combine(models, "unsafe.obj"),
+        "mtllib ../../outside.mtl\no unsafe\nv 0 0 0\n");
     File.WriteAllText(Path.Combine(materials, "hero.mtl"),
         "newmtl Body\nKd 1 1 1\nmap_Kd ../textures/albedo.png\nmap_Ke \"../textures/emissive map.png\"\n" +
         "newmtl MissingMap\nKd 0.5 0.5 0.5\nmap_Kd ../textures/missing.png\n");
@@ -44,7 +48,7 @@ try
         ?? throw new InvalidDataException("Dependency graph JSON could not be reopened.");
 
     Check("Inventories model, material and texture files",
-        result.FilesInventoried == 4 && graph.Nodes.Count == 4);
+        result.FilesInventoried == 6 && graph.Nodes.Count == 6);
     Check("Resolves OBJ-to-MTL dependency",
         graph.Edges.Any(edge => edge.SourcePath == "models/hero.obj" &&
             edge.Relationship == "mtllib" && edge.ResolvedTargetPath == "materials/hero.mtl" && edge.Resolved));
@@ -59,7 +63,13 @@ try
     Check("Reports missing material texture as unresolved",
         graph.Edges.Any(edge => edge.SourcePath == "materials/hero.mtl" &&
             edge.Reference == "../textures/missing.png" && !edge.Resolved) &&
-        graph.UnresolvedReferenceCount == 1 && !graph.IsDependencyClosed);
+        graph.UnresolvedReferenceCount == 3 && !graph.IsDependencyClosed);
+    Check("Reports missing OBJ material library as unresolved",
+        graph.Edges.Any(edge => edge.SourcePath == "models/prop.obj" &&
+            edge.Relationship == "mtllib" && edge.Reference == "missing.mtl" && !edge.Resolved));
+    Check("Rejects OBJ material-library path traversal",
+        graph.Edges.Any(edge => edge.SourcePath == "models/unsafe.obj" &&
+            edge.Relationship == "mtllib" && edge.Reference == "../../outside.mtl" && !edge.Resolved));
     Check("Writes material shader translation planning metadata",
         graph.MaterialShaderPlanRelativePath == "Xbox360-Preparation/Dependencies/material-shader-translation-plan.json" &&
         File.Exists(Path.Combine(root, graph.MaterialShaderPlanRelativePath.Replace('/', Path.DirectorySeparatorChar))));
