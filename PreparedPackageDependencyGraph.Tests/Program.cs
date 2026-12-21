@@ -79,6 +79,21 @@ try
         graph.Schema == "PortingStudio.PreparedPackageDependencyGraph.v1" &&
         graph.Edges.Count == result.EdgesAnalyzed && graph.Warnings.Count > 0);
 
+    PreparedPackageDependencyGraphVerificationResult verification =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    Check("Verifies generated graph nodes, resolved edges and shader plan",
+        verification.IsValid && verification.NodesVerified == 6 &&
+        verification.ResolvedEdgesVerified == 3 && verification.UnresolvedEdgesVerified == 3);
+
+    string albedoPath = Path.Combine(textures, "albedo.png");
+    byte[] originalAlbedo = File.ReadAllBytes(albedoPath);
+    File.AppendAllText(albedoPath, "tamper");
+    PreparedPackageDependencyGraphVerificationResult tampered =
+        new PreparedPackageDependencyGraphVerifier().Verify(root);
+    File.WriteAllBytes(albedoPath, originalAlbedo);
+    Check("Detects package files whose size changes after graph generation",
+        !tampered.IsValid && tampered.Issues.Any(issue => issue.Contains("size changed", StringComparison.OrdinalIgnoreCase)));
+
     byte[] graphHashBeforeRepeat = SHA256.HashData(File.ReadAllBytes(result.OutputPath));
     bool existingOutputRejected = false;
     try { _ = new PreparedPackageDependencyGraphService().AnalyzeAndWrite(root); }
