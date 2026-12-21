@@ -4983,7 +4983,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dependencyGraph.MaterialLibrariesAnalyzed == 1 &&
         dependencyGraph.EdgesAnalyzed == 4 &&
         dependencyGraph.UnresolvedReferences == 0 &&
-        dependencyGraphJson.Contains("PortingStudio.PreparedPackageDependencyGraph.v1") &&
+        dependencyGraphJson.Contains("PortingStudio.PreparedPackageDependencyGraph.v2") &&
         dependencyGraphJson.Contains("IsDependencyClosed") &&
         dependencyGraphJson.Contains("tiny.ppm") &&
         dependencyGraphJson.Contains("MaterialShaderPlanRelativePath") &&
