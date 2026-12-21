@@ -94,8 +94,16 @@ public sealed class PreparedPackageDependencyGraphVerifier
                 FileSystemPathSafety.RejectReparsePoints(fullPath, "Dependency graph node");
                 var current = new FileInfo(fullPath);
                 current.Refresh();
-                if (!current.Exists || current.Length != node.SizeBytes)
+                if (!current.Exists)
+                {
+                    AddIssue($"Inventoried file is missing: {node.RelativePath}");
+                    continue;
+                }
+                if (current.Length != node.SizeBytes)
+                {
                     AddIssue($"Inventoried file size changed: {node.RelativePath}");
+                    continue; // Do not hash an unexpectedly enlarged file.
+                }
                 if (string.IsNullOrWhiteSpace(node.Sha256) || node.Sha256.Length != 64 ||
                     node.Sha256.Any(character => !Uri.IsHexDigit(character)))
                     AddIssue($"Inventoried file SHA-256 is missing or malformed: {node.RelativePath}");
@@ -103,6 +111,11 @@ public sealed class PreparedPackageDependencyGraphVerifier
                 {
                     using var contentStream = new FileStream(fullPath, FileMode.Open, FileAccess.Read,
                         FileShare.Read, bufferSize: 1024 * 1024, FileOptions.SequentialScan);
+                    if (contentStream.Length != node.SizeBytes)
+                    {
+                        AddIssue($"Inventoried file size changed while opening for hash verification: {node.RelativePath}");
+                        continue;
+                    }
                     string actualHash = Convert.ToHexString(SHA256.HashData(contentStream));
                     if (!string.Equals(actualHash, node.Sha256, StringComparison.OrdinalIgnoreCase))
                         AddIssue($"Inventoried file content hash changed: {node.RelativePath}");
