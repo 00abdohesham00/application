@@ -365,6 +365,24 @@ try
             Data = new byte[24]
         })), "TEX-MIPS-COUNT"));
     Check("cube with 4 faces rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Kind = SurfaceKind.Cube, ArraySize = 4 })), "TEX-CUBE"));
+    var cubeArray = t0 with
+    {
+        Kind = SurfaceKind.Cube,
+        ArraySize = 6,
+        Mips = new[] { new MipLevel(0, 2, 2, 1, 0, 16) },
+        Data = new byte[96]
+    };
+    Check("six-face cube mip validates against all face payloads",
+        AssetSceneValidator.Validate(WithTex(cubeArray)).IsValid);
+    Check("short cube array payload rejected using all six faces",
+        Has(AssetSceneValidator.Validate(WithTex(cubeArray with { Data = new byte[95] })), "TEX-DATA-SHORT"));
+    Check("array mip overlap accounts for every slice",
+        Has(AssetSceneValidator.Validate(WithTex(t0 with
+        {
+            ArraySize = 2,
+            Mips = new[] { t0.Mips[0], t0.Mips[1] with { Offset = 20 } },
+            Data = new byte[40]
+        })), "TEX-MIP-OVERLAP"));
     Check("zero dimension rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Width = 0 })), "TEX-DIM"));
     Check("overlapping mips rejected", Has(AssetSceneValidator.Validate(WithTex(t0 with { Mips = new[] { t0.Mips[0], t0.Mips[1] with { Offset = 8 } } })), "TEX-MIP-OVERLAP"));
     Check("BC1 4x4 block math", TextureMath.MipBytes(TextureFormat.Bc1, 4, 4, 1) == 8 && TextureMath.MipBytes(TextureFormat.Bc3, 5, 5, 1) == 64);

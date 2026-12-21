@@ -241,9 +241,18 @@ public static class AssetSceneValidator
             if (m.Level != i || m.Width != ew || m.Height != eh || m.Depth != ed) { r.Error("TEX-MIP-DIM", loc, $"Mip {i} dimensions are inconsistent."); continue; }
             var expect = TextureMath.MipBytes(t.Format, m.Width, m.Height, m.Depth);
             if (expect < 0 || m.Length != expect) r.Error("TEX-MIP-SIZE", loc, $"Mip {i} length {m.Length} does not match expected {expect}.");
-            if (m.Offset < 0 || m.Length < 0 || m.Offset > long.MaxValue - m.Length) { r.Error("TEX-MIP-RANGE", loc, $"Mip {i} range overflows."); continue; }
-            if (m.Offset < end && t.Layout == MemoryLayout.Linear) r.Error("TEX-MIP-OVERLAP", loc, $"Mip {i} overlaps previous data.");
-            end = Math.Max(end, m.Offset + m.Length);
+            // MipLevel.Length describes one 2D surface (or one volume mip).
+            // Array/cube slices are stored consecutively within each mip range.
+            long mipStorageLength = (long)m.Length * t.ArraySize;
+            if (m.Offset < 0 || m.Length < 0 || mipStorageLength < 0 ||
+                m.Offset > long.MaxValue - mipStorageLength)
+            {
+                r.Error("TEX-MIP-RANGE", loc, $"Mip {i} array/surface range overflows.");
+                continue;
+            }
+            if (m.Offset < end && t.Layout == MemoryLayout.Linear)
+                r.Error("TEX-MIP-OVERLAP", loc, $"Mip {i} overlaps previous array/surface data.");
+            end = Math.Max(end, m.Offset + mipStorageLength);
         }
         if (end > t.Data.Length) r.Error("TEX-DATA-SHORT", loc, $"Mip data ends at {end} but payload is {t.Data.Length} bytes.");
         if (t.Layout != MemoryLayout.Linear) r.Warn("TEX-LAYOUT", loc, $"Layout {t.Layout} is not linear; per-mip checks assume contiguous blocks only.");
