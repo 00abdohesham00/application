@@ -253,6 +253,26 @@ namespace PortingStudio.Services
                     return new(false, new[] { "Pipeline manifest contains an unsafe artifact path." }, manifest, null);
 
                 cancellationToken.ThrowIfCancellationRequested();
+                var expectedRootEntries = new HashSet<string>(
+                    [ManifestFileName, manifest.ConvertedSkeletalFile,
+                     manifest.PalettePartitionFile, manifest.SkinnedStreamDirectory],
+                    OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                foreach (string entry in Directory.EnumerateFileSystemEntries(root))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    FileAttributes attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        throw new InvalidDataException("Skeletal pipeline packages cannot contain reparse points.");
+                    string name = Path.GetFileName(entry);
+                    if (!expectedRootEntries.Contains(name))
+                        issues.Add($"Unexpected unmanifested item is present in the pipeline package: {name}");
+                    bool shouldBeDirectory = string.Equals(
+                        name, manifest.SkinnedStreamDirectory,
+                        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                    bool isDirectory = (attributes & FileAttributes.Directory) != 0;
+                    if (shouldBeDirectory != isDirectory)
+                        issues.Add($"Pipeline package item has the wrong file/directory type: {name}");
+                }
                 string convertedPath = Path.Combine(root, manifest.ConvertedSkeletalFile);
                 string palettePath = Path.Combine(root, manifest.PalettePartitionFile);
                 string streamDirectory = Path.Combine(root, manifest.SkinnedStreamDirectory);
