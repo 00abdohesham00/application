@@ -57,6 +57,8 @@ public sealed class PreparedPackageDependencyGraphVerifier
             string.IsNullOrWhiteSpace(graph.PackageRootName) ||
             graph.Nodes is null || graph.Edges is null || graph.Warnings is null ||
             graph.Nodes.Count > MaximumNodes || graph.Edges.Count > MaximumEdges ||
+            graph.Warnings.Count > MaximumIssues ||
+            graph.Warnings.Any(warning => string.IsNullOrWhiteSpace(warning) || warning.Length > 4096) ||
             graph.UnresolvedReferenceCount < 0)
             throw new InvalidDataException("Dependency graph schema or bounded collections are invalid.");
 
@@ -75,7 +77,9 @@ public sealed class PreparedPackageDependencyGraphVerifier
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (node is null || !IsSafeRelative(node.RelativePath) ||
-                string.IsNullOrWhiteSpace(node.Kind) || node.SizeBytes < 0 ||
+                node.RelativePath.Length > 4096 ||
+                string.IsNullOrWhiteSpace(node.Kind) || node.Kind.Length > 128 ||
+                node.SizeBytes < 0 ||
                 !nodes.TryAdd(node.RelativePath, node))
             {
                 AddIssue("Graph contains an unsafe, invalid or duplicate node.");
@@ -195,7 +199,10 @@ public sealed class PreparedPackageDependencyGraphVerifier
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (edge is null || string.IsNullOrWhiteSpace(edge.Relationship) ||
-                string.IsNullOrWhiteSpace(edge.Reference) || !nodes.ContainsKey(edge.SourcePath))
+                edge.Relationship.Length > 256 ||
+                string.IsNullOrWhiteSpace(edge.Reference) || edge.Reference.Length > 8192 ||
+                string.IsNullOrWhiteSpace(edge.SourcePath) || edge.SourcePath.Length > 4096 ||
+                !nodes.ContainsKey(edge.SourcePath))
             {
                 AddIssue("Graph contains an invalid edge or an edge whose source is not inventoried.");
                 continue;
