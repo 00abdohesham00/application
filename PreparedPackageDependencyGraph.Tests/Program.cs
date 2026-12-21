@@ -85,6 +85,18 @@ try
         verification.IsValid && verification.NodesVerified == 6 &&
         verification.ResolvedEdgesVerified == 3 && verification.UnresolvedEdgesVerified == 3);
 
+    byte[] graphBeforeDuplicate = File.ReadAllBytes(result.OutputPath);
+    string duplicatePropertyText = System.Text.Encoding.UTF8.GetString(graphBeforeDuplicate)
+        .Replace("\\"Schema\\": \\"PortingStudio.PreparedPackageDependencyGraph.v1\\"",
+            "\\"Schema\\": \\"PortingStudio.PreparedPackageDependencyGraph.v1\\", \\"Schema\\": \\"PortingStudio.PreparedPackageDependencyGraph.v1\\"",
+            StringComparison.Ordinal);
+    File.WriteAllText(result.OutputPath, duplicatePropertyText);
+    bool duplicatePropertyRejected = false;
+    try { _ = new PreparedPackageDependencyGraphVerifier().Verify(root); }
+    catch (JsonException) { duplicatePropertyRejected = true; }
+    File.WriteAllBytes(result.OutputPath, graphBeforeDuplicate);
+    Check("Rejects duplicate dependency graph JSON properties", duplicatePropertyRejected);
+
     string unexpectedPath = Path.Combine(root, "textures", "added-after-graph.png");
     File.WriteAllBytes(unexpectedPath, new byte[] { 1, 2, 3 });
     PreparedPackageDependencyGraphVerificationResult addedFile =
