@@ -503,7 +503,21 @@ public static class SceneConverter
             }).ToList();
             string? skl = m.SkeletonId;
             if (skl != null && !sklIds.Contains(skl))
-            { rep.Warn(DiagnosticKind.Discarded, "REF-SKELETON-DROPPED", m.Id, $"Skeleton reference '{skl}' was dropped because that skeleton was not converted; skinning streams remain."); skl = null; }
+            {
+                rep.Warn(DiagnosticKind.Discarded, "REF-SKELETON-DROPPED", m.Id,
+                    $"Skeleton reference '{skl}' was dropped because that skeleton was not converted; raw skinning streams remain.");
+                skl = null;
+            }
+            if (skl is null && subs.Any(sub => sub.JointPalette is not null))
+            {
+                foreach (var sub in subs.Where(sub => sub.JointPalette is not null))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    rep.Warn(DiagnosticKind.Discarded, "REF-PALETTE-DROPPED", m.Id,
+                        $"Joint palette for submesh '{sub.Name}' was dropped because its skeleton reference is absent; raw blend-index streams remain unchanged.");
+                }
+                subs = subs.Select(sub => sub.JointPalette is null ? sub : sub with { JointPalette = null }).ToList();
+            }
             meshes[i] = m with { SubMeshes = subs, SkeletonId = skl };
         }
         foreach (var c in clips.Where(c => !sklIds.Contains(c.SkeletonId)).ToList())

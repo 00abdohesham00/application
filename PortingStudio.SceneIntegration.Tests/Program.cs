@@ -227,7 +227,11 @@ try
     Check("removed texture is reported", rt.Complete && rt.Asset!.Textures.Count == 1 && rt.Report.Has("TEX-REMOVED"));
     var rmSkl = sc with { Skeletons = new List<SceneSkeleton>(), Meshes = sc.Meshes.Select(m => m with { SkeletonId = null }).ToList(), Animations = new List<SceneAnimation>() };
     var rk = SceneConverter.FromScene(rmSkl, side, buf);
-    Check("removed skeleton/animation reported; mesh skeleton link cleared by the edit", rk.Complete && rk.Asset!.Skeletons.Count == 0 && rk.Asset.Clips.Count == 0 && rk.Report.Has("SKL-REMOVED") && rk.Report.Has("ANM-REMOVED") && rk.Asset.Meshes[0].SkeletonId == null);
+    Check("removed skeleton/animation reported; mesh link and now-unresolvable palettes cleared by the edit",
+        rk.Complete && rk.Asset!.Skeletons.Count == 0 && rk.Asset.Clips.Count == 0 &&
+        rk.Report.Has("SKL-REMOVED") && rk.Report.Has("ANM-REMOVED") &&
+        rk.Report.Has("REF-PALETTE-DROPPED") && rk.Asset.Meshes[0].SkeletonId == null &&
+        rk.Asset.Meshes[0].SubMeshes.All(sub => sub.JointPalette is null));
 
     // tampering the SceneModel so it no longer agrees with the sidecar
     Check("changed vertex offset is rejected (not guessed)", SceneConverter.FromScene(sc with { Meshes = sc.Meshes.Select(m => m.Id == "mesh:main#sub0" ? m with { VertexOffset = m.VertexOffset + 16 } : m).ToList() }, side, buf).Report.Has("MSH-SCENE-MISMATCH"));
