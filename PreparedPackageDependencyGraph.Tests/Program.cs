@@ -1,0 +1,72 @@
+using System.Text.Json;
+using PortingStudio.Services;
+
+string root = Path.Combine(Path.GetTempPath(), "PortingStudioDependencyGraph_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+int passed = 0;
+int failed = 0;
+void Check(string name, bool condition)
+{
+    if (condition)
+    {
+        passed++;
+        Console.WriteLine("PASS " + name);
+    }
+    else
+    {
+        failed++;
+        Console.WriteLine("FAIL " + name);
+    }
+}
+
+try
+{
+    string models = Path.Combine(root, "models");
+    string materials = Path.Combine(root, "materials");
+    string textures = Path.Combine(root, "textures");
+    Directory.CreateDirectory(models);
+    Directory.CreateDirectory(materials);
+    Directory.CreateDirectory(textures);
+
+    File.WriteAllText(Path.Combine(models, "hero.obj"),
+        "# deterministic dependency fixture\nmtllib ../materials/hero.mtl\no hero\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl Body\nf 1 2 3\n");
+    File.WriteAllText(Path.Combine(materials, "hero.mtl"),
+        "newmtl Body\nKd 1 1 1\nmap_Kd ../textures/albedo.png\n" +
+        "newmtl MissingMap\nKd 0.5 0.5 0.5\nmap_Kd ../textures/missing.png\n");
+    // Dependency graph analysis checks path resolution and existence; it does not decode image payloads.
+    File.WriteAllBytes(Path.Combine(textures, "albedo.png"), new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+
+    PreparedPackageDependencyGraphResult result =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(root);
+    PreparedPackageDependencyGraph graph =
+        JsonSerializer.Deserialize<PreparedPackageDependencyGraph>(File.ReadAllText(result.OutputPath))
+        ?? throw new InvalidDataException("Dependency graph JSON could not be reopened.");
+
+    Check("Inventories model, material and texture files",
+        result.FilesInventoried == 3 && graph.Nodes.Count == 3);
+    Check("Resolves OBJ-to-MTL dependency",
+        graph.Edges.Any(edge => edge.SourcePath == "models/hero.obj" &&
+            edge.Relationship == "mtllib" && edge.ResolvedTargetPath == "materials/hero.mtl" && edge.Resolved));
+    Check("Resolves MTL-to-texture dependency",
+        graph.Edges.Any(edge => edge.SourcePath == "materials/hero.mtl" &&
+            edge.Relationship.Equals("map_Kd", StringComparison.OrdinalIgnoreCase) &&
+            edge.ResolvedTargetPath == "textures/albedo.png" && edge.Resolved));
+    Check("Reports missing material texture as unresolved",
+        graph.Edges.Any(edge => edge.SourcePath == "materials/hero.mtl" &&
+            edge.Reference == "../textures/missing.png" && !edge.Resolved) &&
+        graph.UnresolvedReferenceCount == 1 && !graph.IsDependencyClosed);
+    Check("Writes material shader translation planning metadata",
+        graph.MaterialShaderPlanRelativePath == "Xbox360-Preparation/Dependencies/material-shader-translation-plan.json" &&
+        File.Exists(Path.Combine(root, graph.MaterialShaderPlanRelativePath.Replace('/', Path.DirectorySeparatorChar))));
+    Check("Reopens dependency graph JSON with bounded graph records",
+        graph.Schema == "PortingStudio.PreparedPackageDependencyGraph.v1" &&
+        graph.Edges.Count == result.EdgesAnalyzed && graph.Warnings.Count > 0);
+
+    Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
+    if (failed != 0) Environment.ExitCode = 1;
+}
+finally
+{
+    try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+    catch (Exception ex) { Console.Error.WriteLine("Cleanup warning: " + ex.Message); }
+}
