@@ -152,6 +152,24 @@ f 1/1/1 2/2/1 3/3/1
         reversedConcaveImport.Parts[0].Mesh.TriangleIndices.Count == 9 &&
         Math.Abs(SignedMeshArea(reversedConcaveImport.Parts[0]) + 3.0) < 1e-8);
 
+    var nonPlanarPolygon = new (double X, double Y, double Z)[]
+    {
+        (0, 0, 0), (2, 0, 0), (2, 2, 0.25), (0, 2, 0)
+    };
+    string nonPlanarPath = Path.Combine(temp, "non-planar.obj");
+    var nonPlanarText = new StringBuilder();
+    foreach (var point in nonPlanarPolygon)
+        nonPlanarText.Append("v ").Append(point.X.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Append(' ').Append(point.Y.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Append(' ').Append(point.Z.ToString(System.Globalization.CultureInfo.InvariantCulture)).AppendLine();
+    nonPlanarText.AppendLine("f 1 2 3 4");
+    File.WriteAllText(nonPlanarPath, nonPlanarText.ToString());
+    ObjMeshData nonPlanarImport = new ObjMeshLoader().Load(nonPlanarPath);
+    Check("materially non-planar OBJ polygon is rejected rather than flattened during projection",
+        nonPlanarImport.Parts.Count == 0 &&
+        nonPlanarImport.Warnings.Any(w =>
+            w.Contains("could not be triangulated safely", StringComparison.OrdinalIgnoreCase)));
+
     var selfIntersectingPolygon = new (double X, double Y)[]
     {
         (0, 0), (2, 2), (0, 2), (2, 0)

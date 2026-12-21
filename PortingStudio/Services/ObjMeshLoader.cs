@@ -735,6 +735,35 @@ public sealed class ObjMeshLoader
         if (!foundPlane)
             return false;
 
+        // A single OBJ face represents one polygon. Projecting a materially
+        // non-planar face can change its shape and make the chosen diagonal
+        // produce geometry that was never present in the source. Keep small
+        // floating-point deviations, but reject faces whose vertices do not
+        // share the plane established above.
+        double spatialScale = 0;
+        double maximumPlaneDistance = 0;
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Point3D point = vertices[corners[i].VertexIndex];
+            double dx = SafeDifference(point.X, origin.X);
+            double dy = SafeDifference(point.Y, origin.Y);
+            double dz = SafeDifference(point.Z, origin.Z);
+            if (!double.IsFinite(dx) || !double.IsFinite(dy) || !double.IsFinite(dz))
+                return false;
+
+            spatialScale = Math.Max(spatialScale,
+                Math.Max(Math.Abs(dx), Math.Max(Math.Abs(dy), Math.Abs(dz))));
+            double distance = Math.Abs(
+                polygonNormal.X * dx + polygonNormal.Y * dy + polygonNormal.Z * dz);
+            if (!double.IsFinite(distance))
+                return false;
+            maximumPlaneDistance = Math.Max(maximumPlaneDistance, distance);
+        }
+
+        double planarityTolerance = Math.Max(spatialScale * 1e-8, 1e-300);
+        if (spatialScale == 0 || maximumPlaneDistance > planarityTolerance)
+            return false;
+
         double ax = Math.Abs(polygonNormal.X);
         double ay = Math.Abs(polygonNormal.Y);
         double az = Math.Abs(polygonNormal.Z);
