@@ -312,6 +312,8 @@ public static class AssetSceneValidator
                 r.Error("MSH-MAT-REF", sl, $"Material '{sm.MaterialId}' not found.");
             if (sm.BaseVertex < 0)
                 r.Error("MSH-BASEVERTEX", sl, "Negative base vertex.");
+            else if (sm.BaseVertex > vertexCount)
+                r.Error("MSH-BASEVERTEX", sl, $"Base vertex {sm.BaseVertex} exceeds the mesh vertex count {vertexCount}.");
             if (ib.Primitive == PrimitiveType.TriangleList && sm.IndexCount % 3 != 0)
                 r.Error("MSH-SUBMESH-TRI", sl, "Triangle-list submesh index count must be a multiple of three.");
 

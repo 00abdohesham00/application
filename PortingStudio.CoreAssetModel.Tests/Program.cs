@@ -215,8 +215,19 @@ try
     Check("base-vertex-adjusted submesh index outside vertex stream rejected",
         Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("base-overflow", "material:m", 0, 3, 1) } } } }),
             "MSH-SUBMESH-INDEX-RANGE"));
-    Check("base-vertex-adjusted submesh indices inside vertex stream accepted",
-        AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("base-valid", "material:m", 0, 3, 0) } } } }).IsValid);
+    var baseValidIndices = (byte[])m0.Indices.Data.Clone();
+    BitConverter.GetBytes((ushort)0).CopyTo(baseValidIndices, 4);
+    Check("positive base-vertex offset with valid effective indices accepted",
+        AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            Indices = m0.Indices with { Data = baseValidIndices },
+            SubMeshes = new[] { new SubMesh("base-valid", "material:m", 0, 3, 1) }
+        } } }).IsValid);
+    Check("base vertex beyond vertex stream reports established diagnostic",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with
+        {
+            SubMeshes = new[] { new SubMesh("base-too-large", "material:m", 0, 3, 9) }
+        } } }), "MSH-BASEVERTEX"));
     Check("triangle-list submesh with partial triangle rejected",
         Has(AssetSceneValidator.Validate(good with { Meshes = new[] { m0 with { SubMeshes = new[] { new SubMesh("partial", "material:m", 0, 2, 0) } } } }),
             "MSH-SUBMESH-TRI"));
